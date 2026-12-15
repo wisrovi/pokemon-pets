@@ -2448,6 +2448,9 @@ function wireStaticUiEvents() {
         const pet = Game.pets[inspectedPetIndex];
         if (pet?.ai) {
             pet.ai.playWithFriend(PetMoods.HEART);
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('heart', pet.pos.x + pet.size.x / 2, pet.pos.y + 6, 5);
+            }
         }
         vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
     });
