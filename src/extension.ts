@@ -609,6 +609,7 @@ function refreshPokedex(): void {
         heldItem: p.heldItem,
         nature: p.nature,
         isShiny: p.isShiny,
+        evolutionHint: evolution.getEvolutionHint(p),
     })) });
 }
 
@@ -1573,6 +1574,7 @@ function handleRequestPokedexSilent(): void {
         heldItem: p.heldItem,
         nature: p.nature,
         isShiny: p.isShiny,
+        evolutionHint: evolution.getEvolutionHint(p),
     })) });
 }
 
