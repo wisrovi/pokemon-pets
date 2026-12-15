@@ -4,6 +4,7 @@ class Decoration extends GameObject {
 
     #price = 0;
     #isLamp = false;
+    #isWater = false;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -11,6 +12,7 @@ class Decoration extends GameObject {
     
     get price() { return this.#price; }
     get isLamp() { return this.#isLamp; }
+    get isWater() { return this.#isWater; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -35,6 +37,9 @@ class Decoration extends GameObject {
 
         if (typeof preset.price === 'number') this.#price = preset.price;
         if (preset.isLamp === true) this.#isLamp = true;
+        if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
+            this.#isWater = true;
+        }
         if (typeof preset.lightRadius === 'number') this.#lightRadius = preset.lightRadius;
         if (typeof preset.spriteOffset === 'object') this.#daySpriteY = preset.spriteOffset.y;
         if (typeof preset.nightSpriteOffsetY === 'number') this.#nightSpriteY = preset.nightSpriteOffsetY;
@@ -47,6 +52,7 @@ class Decoration extends GameObject {
 
         Game.decoration.push(this);
         if (this.#isLamp) { Game.lampMaskDirty = true; }
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
     }
 
     // Returns the decoration-only index (excluding plants) for backend sync
@@ -82,8 +88,10 @@ class Decoration extends GameObject {
         GameObject.prototype.remove.call(this);
         if (this.#isLamp) { Game.lampMaskDirty = true; }
         Game.decoration.removeItem(this);
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
         this.#pendingPurchase = null;
         this.#moving = false;
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
     }
 
     // Cancels an unplaced purchase: nothing was charged yet, so simply vanish
@@ -188,6 +196,7 @@ class Decoration extends GameObject {
             this.#dirty = false;
         }
         this.#moving = false;
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
     }
 
     snapPos(pos) {
