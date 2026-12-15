@@ -39,6 +39,23 @@ export type Decoration = {
     name: string;
 };
 
+export type CapturedBall = {
+    id: string;
+    x: number;
+    y: number;
+    pet: Pet;
+};
+
+export type PokemonHouse = {
+    id: string;
+    x: number;
+    y: number;
+    ownerName: string;
+    style: 'wood' | 'stone' | 'tent';
+    progress: number;   // 0..100 (100 = built)
+    level: number;      // 1..3
+};
+
 export type PlantInstance = {
     x: number;
     y: number;
@@ -111,6 +128,9 @@ export class Save {
     public version: number = SAVE_VERSION;
     public money: number = 0;
     public pets: Pet[] = [];
+    public capturedBalls: CapturedBall[] = [];
+    public storedBalls: Pet[] = [];
+    public houses: PokemonHouse[] = [];
     public decoration: Decoration[] = [];
     public plants: PlantInstance[] = [];
     public inventory: Inventory = {};
