@@ -272,6 +272,7 @@ class GameObject {
 
     //Rendering
     draw(ctx, options = {}) {
+        if (!this.image || !this.image.complete || this.image.naturalWidth === 0) { return; }
         //Get info
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
 
@@ -323,7 +324,16 @@ class GameObject {
     //Movement
     get maxPosX() { return Math.floor(Game.windowSizeScaled.x - this.size.x); }
     get maxPosY() { return Math.floor(Game.windowSizeScaled.y - this.size.y); }
-    get randomPoint() { return new Vec2(Util.randomInclusive(this.maxPosX), Util.randomInclusive(this.maxPosY)); }
+    get randomPoint() {
+        if (this.isCharacter && typeof Navigation !== 'undefined') {
+            const allowWater = Boolean(this.isWaterType);
+            const pt = Navigation.getRandomWalkablePoint(
+                this.size.x, this.size.y, this.maxPosX, this.maxPosY, Game.getObstacles(allowWater)
+            );
+            return new Vec2(pt.x, pt.y);
+        }
+        return new Vec2(Util.randomInclusive(this.maxPosX), Util.randomInclusive(this.maxPosY));
+    }
 
     moveTo(pos, options = {}) {
         //Capture the current position BEFORE clamping: `pos` may alias
@@ -353,9 +363,36 @@ class GameObject {
 
     //Moves by a delta without allocating a new Vec2 (hot path for AI steps)
     moveBy(dx, dy) {
-        const x = Util.clamp(this.#pos.x + dx, 0, this.maxPosX);
-        const y = Util.clamp(this.#pos.y + dy, 0, this.maxPosY);
-        const moved = x !== this.#pos.x || y !== this.#pos.y;
+        const curX = this.#pos.x;
+        const curY = this.#pos.y;
+        let x = Util.clamp(curX + dx, 0, this.maxPosX);
+        let y = Util.clamp(curY + dy, 0, this.maxPosY);
+
+        if (this.isCharacter && typeof Navigation !== 'undefined') {
+            const obstacles = Game.getObstacles(Boolean(this.isWaterType));
+            if (obstacles.length > 0) {
+                const w = this.size.x;
+                const h = this.size.y;
+                const curOverlap = Navigation.overlapAreaAt(curX, curY, w, h, obstacles);
+                const nextOverlap = Navigation.overlapAreaAt(x, y, w, h, obstacles);
+
+                // Block if moving into an obstacle (unless escaping a pre-existing overlap)
+                if (nextOverlap > 0 && nextOverlap >= curOverlap) {
+                    // Try sliding along X or Y independently
+                    const canSlideX = dx !== 0 && !Navigation.collidesAt(x, curY, w, h, obstacles);
+                    const canSlideY = dy !== 0 && !Navigation.collidesAt(curX, y, w, h, obstacles);
+                    if (canSlideX) {
+                        y = curY;
+                    } else if (canSlideY) {
+                        x = curX;
+                    } else {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        const moved = x !== curX || y !== curY;
         this.#pos.setXY(x, y);
         if (moved) { Game.markSortDirty(); }
         return moved;
@@ -410,6 +447,183 @@ class Ball extends GameObject {
 
         //Hide ball
         this.setActive(false);
+    }
+
+}
+
+//Captured Pokeball resting on the garden floor
+class CapturedPokeball extends GameObject {
+
+    #ballId = '';
+    #petData = null;
+
+    get isCapturedBall() { return true; }
+    get ballId() { return this.#ballId; }
+    get petData() { return this.#petData; }
+
+    constructor(ballData) {
+        super({
+            active: true,
+            name: ballData.pet?.name ?? 'Poké Ball',
+            pos: new Vec2(ballData.x ?? 40, ballData.y ?? 40),
+            size: new Vec2(10, 20),
+            image: 'ball.png',
+            animations: {
+                'idle': new Animation([[0, 0], [0, 2], [0, 0]], 18, { loop: true, pixelOffset: true }),
+            },
+        });
+        this.#ballId = ballData.id;
+        this.#petData = ballData.pet;
+        this.animate('idle', true);
+    }
+
+    mouseUp(pos) {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        if (typeof openCapturedBallMenu === 'function') {
+            openCapturedBallMenu(this);
+        }
+        return true;
+    }
+
+}
+
+//Pokemon House object (pixel-art shelter built by/for Pokemon)
+class PokemonHouseObject extends GameObject {
+
+    #houseId = '';
+    #ownerName = '';
+    #style = 'wood';
+    #progress = 0;
+
+    get isHouse() { return true; }
+    get houseId() { return this.#houseId; }
+    get ownerName() { return this.#ownerName; }
+    get style() { return this.#style; }
+    get progress() { return this.#progress; }
+    set progress(val) { this.#progress = Math.max(0, Math.min(100, val)); }
+
+    constructor(houseData) {
+        super({
+            active: true,
+            name: `${houseData.ownerName}'s House`,
+            pos: new Vec2(houseData.x ?? 48, houseData.y ?? 48),
+            size: new Vec2(32, 32),
+        });
+        this.#houseId = houseData.id;
+        this.#ownerName = houseData.ownerName ?? 'Pokemon';
+        this.#style = houseData.style ?? 'wood';
+        this.#progress = houseData.progress ?? 0;
+    }
+
+    isPosInSprite(pos, canvas, ctx) {
+        // Houses are drawn procedurally on canvas; bounding box hit is exact enough
+        return this.isPosInBounds(pos);
+    }
+
+    mouseUp(pos) {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        if (this.#progress < 100) {
+            const next = Math.min(100, this.#progress + 25);
+            this.#progress = next;
+            vscode.postMessage({ type: 'update_house_progress', id: this.#houseId, progress: next });
+            Game.showMessage(`Helping build ${this.#ownerName}'s house (${next}%)!`);
+            return true;
+        }
+        const owner = Game.pets.find(p => p.name === this.#ownerName);
+        if (owner) {
+            const doorPos = new Vec2(this.pos.x, Math.min(owner.maxPosY, this.pos.y + 18));
+            owner.ai.moveTowards(doorPos);
+            owner.ai.showMood();
+            vscode.postMessage({ type: 'pet_rest_in_house', ownerName: this.#ownerName });
+        } else {
+            Game.showMessage(`${this.#ownerName}'s House`);
+        }
+        return true;
+    }
+
+    draw(ctx, options = {}) {
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + 2, y + 28, 28, 4);
+
+        if (this.#progress < 100) {
+            // Construction site
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(x + 3, y + 16, 3, 14);
+            ctx.fillRect(x + 26, y + 16, 3, 14);
+            if (this.#progress >= 30) {
+                ctx.fillStyle = '#d2b48c';
+                ctx.fillRect(x + 5, y + 18, 22, 12);
+            }
+            if (this.#progress >= 65) {
+                ctx.fillStyle = '#a0522d';
+                ctx.fillRect(x + 2, y + 12, 28, 6);
+            }
+            // Progress bar
+            ctx.fillStyle = '#222';
+            ctx.fillRect(x + 4, y + 4, 24, 4);
+            ctx.fillStyle = '#4cd964';
+            ctx.fillRect(x + 5, y + 5, Math.round(22 * (this.#progress / 100)), 2);
+            return;
+        }
+
+        const isNight = Game.nightOverlayActive;
+        const windowColor = isNight ? '#ffd93d' : '#7ec8e3';
+
+        if (this.#style === 'tent') {
+            // Camping tent
+            ctx.fillStyle = '#2e8b57';
+            ctx.beginPath();
+            ctx.moveTo(x + 16, y + 4);
+            ctx.lineTo(x + 30, y + 29);
+            ctx.lineTo(x + 2, y + 29);
+            ctx.closePath();
+            ctx.fill();
+            // Flag
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(x + 16, y + 1, 5, 3);
+            // Entrance
+            ctx.fillStyle = '#1e272e';
+            ctx.beginPath();
+            ctx.moveTo(x + 16, y + 15);
+            ctx.lineTo(x + 21, y + 29);
+            ctx.lineTo(x + 11, y + 29);
+            ctx.closePath();
+            ctx.fill();
+            return;
+        }
+
+        const roofColor = this.#style === 'stone' ? '#4a69bd' : '#d94f3d';
+        const roofTrim = this.#style === 'stone' ? '#3b5398' : '#b3392b';
+        const wallColor = this.#style === 'stone' ? '#dcdde1' : '#f5e6c8';
+
+        // Walls
+        ctx.fillStyle = wallColor;
+        ctx.fillRect(x + 4, y + 14, 24, 16);
+        // Roof
+        ctx.fillStyle = roofColor;
+        ctx.fillRect(x + 2, y + 8, 28, 7);
+        ctx.fillRect(x + 5, y + 4, 22, 4);
+        ctx.fillStyle = roofTrim;
+        ctx.fillRect(x + 2, y + 14, 28, 2);
+        // Chimney
+        ctx.fillStyle = '#7f8c8d';
+        ctx.fillRect(x + 22, y + 2, 4, 6);
+        // Door
+        ctx.fillStyle = '#6f4e37';
+        ctx.fillRect(x + 13, y + 20, 7, 10);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + 18, y + 25, 1, 1);
+        // Window
+        ctx.fillStyle = windowColor;
+        ctx.fillRect(x + 6, y + 18, 5, 5);
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(x + 8, y + 18, 1, 5);
+        ctx.fillRect(x + 6, y + 20, 5, 1);
     }
 
 }
@@ -550,6 +764,9 @@ class Game {
     static #decoration = []; //List of all the decoration (do not sort, positions must be the same as in extension.ts)
     static #plants = [];     //List of all the growable plants (do not sort, indices must match extension.ts)
     static #wildPokemons = [];   //List of all the wild pokemons
+    static #capturedBalls = [];  //List of CapturedPokeball objects on the floor
+    static #storedBalls = [];    //List of Pet objects stored in backpack/PC
+    static #houses = [];         //List of PokemonHouse objects in the garden
     static #wildPokemonSpawner = new Timeout(() => vscode.postMessage({ type: 'spawn_wild_pokemon' }));
 
     static get objects() { return this.#objects; }
@@ -560,6 +777,10 @@ class Game {
     static set decoration(value) { this.#decoration = value; }
     static get plants() { return this.#plants; }
     static get wildPokemons() { return this.#wildPokemons; }
+    static get capturedBalls() { return this.#capturedBalls; }
+    static get storedBalls() { return this.#storedBalls; }
+    static set storedBalls(value) { this.#storedBalls = Array.isArray(value) ? value : []; }
+    static get houses() { return this.#houses; }
     static get wildPokemonSpawner() { return this.#wildPokemonSpawner; }
 
     static sortObjects = () => {
@@ -570,8 +791,33 @@ class Game {
     };
 
     static #sortDirty = true;
+    static #obstaclesCacheFrame = -1;
+    static #obstaclesCacheLand = [];
+    static #obstaclesCacheWater = [];
 
     static markSortDirty() { this.#sortDirty = true; }
+    static invalidateObstacles() { this.#obstaclesCacheFrame = -1; }
+    static getObstacles(allowWater = false) {
+        if (typeof Navigation === 'undefined') { return []; }
+        if (this.#obstaclesCacheFrame !== this.#frames) {
+            const all = [...this.#decoration, ...this.#houses];
+            this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false });
+            this.#obstaclesCacheWater = Navigation.getObstacleRects(all, { allowWater: true });
+            this.#obstaclesCacheFrame = this.#frames;
+        }
+        return allowWater ? this.#obstaclesCacheWater : this.#obstaclesCacheLand;
+    }
+
+    static isInWater(x, y, width, height) {
+        if (typeof Navigation === 'undefined') { return false; }
+        const foot = Navigation.getFootBox(x, y, width, height);
+        for (const decor of this.#decoration) {
+            if (!decor || !decor.active || !decor.isWater || decor.moving || decor.isPendingPurchase) { continue; }
+            const rect = { x: decor.pos.x, y: decor.pos.y, width: decor.size.x, height: decor.size.y };
+            if (Navigation.rectsOverlap(foot, rect)) { return true; }
+        }
+        return false;
+    }
 
     //Money
     static #money = 0;
@@ -679,15 +925,19 @@ class Game {
         //Calculate the amount of updates needed to perform
         const updates = Math.floor(this.#deltaAccumulation / interval);
 
-        //Perform updates
-        for (let update = 0; update < updates; update++) { this.update(); }
+        try {
+            //Perform updates
+            for (let update = 0; update < updates; update++) { this.update(); }
 
-        //Draw only when the simulation stepped - the world cannot have
-        //changed between steps, so redrawing at display refresh rate (e.g.
-        //120 Hz) would just repaint identical frames
-        if (updates > 0 || this.#drawDirty) {
-            this.#drawDirty = false;
-            this.draw();
+            //Draw only when the simulation stepped - the world cannot have
+            //changed between steps, so redrawing at display refresh rate (e.g.
+            //120 Hz) would just repaint identical frames
+            if (updates > 0 || this.#drawDirty) {
+                this.#drawDirty = false;
+                this.draw();
+            }
+        } catch (err) {
+            console.error('Game loop error:', err);
         }
 
         //Update delta accumulation
