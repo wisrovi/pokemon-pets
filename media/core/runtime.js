@@ -456,10 +456,12 @@ class CapturedPokeball extends GameObject {
 
     #ballId = '';
     #petData = null;
+    #ballType = 'poke';
 
     get isCapturedBall() { return true; }
     get ballId() { return this.#ballId; }
     get petData() { return this.#petData; }
+    get ballType() { return this.#ballType; }
 
     constructor(ballData) {
         super({
@@ -474,7 +476,21 @@ class CapturedPokeball extends GameObject {
         });
         this.#ballId = ballData.id;
         this.#petData = ballData.pet;
+        this.#ballType = ballData.ballType ?? 'poke';
         this.animate('idle', true);
+    }
+
+    draw(ctx, options = {}) {
+        super.draw(ctx, options);
+        if (this.#ballType === 'poke') { return; }
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+        // Subtle pixel-art cap tint to distinguish Great / Ultra / Master Balls
+        ctx.fillStyle = this.#ballType === 'master' ? '#9b59b6'
+            : this.#ballType === 'ultra' ? '#f1c40f'
+            : '#3498db';
+        ctx.fillRect(x + 3, y + 1, 4, 2);
     }
 
     mouseUp(pos) {
