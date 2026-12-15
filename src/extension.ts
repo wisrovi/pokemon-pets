@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
-import { CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
+import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -922,10 +922,15 @@ function handleWildPokemonCaught(): void {
     bumpProgress('wildCaught');
 }
 
+function parseBallType(raw: unknown): BallTier {
+    return raw === 'great' || raw === 'ultra' || raw === 'master' ? raw : 'poke';
+}
+
 function handleCapturePet(message: any): void {
     if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
     const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 40;
     const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 40;
+    const ballType = parseBallType(message.ballType);
     const [pet] = saveManager.save.pets.splice(message.index, 1);
     if (!pet) { return; }
 
@@ -934,6 +939,7 @@ function handleCapturePet(message: any): void {
         x,
         y,
         pet,
+        ballType,
     };
     saveManager.save.capturedBalls.push(ball);
     saveManager.scheduleSave();
@@ -952,6 +958,9 @@ function handleCaptureWildPokemon(message: any): void {
 
     const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 40;
     const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 40;
+    const ballType = parseBallType(message.ballType);
+    const friendshipBonus = ballType === 'master' ? 60 : ballType === 'ultra' ? 30 : ballType === 'great' ? 15 : 0;
+    const shinyOdds = ballType === 'master' ? 2 / 64 : 1 / 64;
     const titleName = rawSpecie.charAt(0).toUpperCase() + rawSpecie.slice(1).toLowerCase();
     const spriteName = rawSpecie.toLowerCase().replaceAll(' ', '_');
     const newPet: Pet = {
@@ -964,9 +973,9 @@ function handleCaptureWildPokemon(message: any): void {
         candyFed: 0,
         hp: 50,
         stamina: 50,
-        friendship: 70,
+        friendship: 70 + friendshipBonus,
         nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
-        isShiny: Math.random() < (1 / 64),
+        isShiny: Math.random() < shinyOdds,
     };
 
     const ball: CapturedBall = {
@@ -974,6 +983,7 @@ function handleCaptureWildPokemon(message: any): void {
         x,
         y,
         pet: newPet,
+        ballType,
     };
     saveManager.save.capturedBalls.push(ball);
     saveManager.scheduleSave();
