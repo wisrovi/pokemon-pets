@@ -494,6 +494,7 @@ class PokemonHouseObject extends GameObject {
     #ownerName = '';
     #style = 'wood';
     #progress = 0;
+    #level = 1;
 
     get isHouse() { return true; }
     get houseId() { return this.#houseId; }
@@ -501,6 +502,7 @@ class PokemonHouseObject extends GameObject {
     get style() { return this.#style; }
     get progress() { return this.#progress; }
     set progress(val) { this.#progress = Math.max(0, Math.min(100, val)); }
+    get level() { return this.#level; }
 
     constructor(houseData) {
         super({
@@ -513,6 +515,7 @@ class PokemonHouseObject extends GameObject {
         this.#ownerName = houseData.ownerName ?? 'Pokemon';
         this.#style = houseData.style ?? 'wood';
         this.#progress = houseData.progress ?? 0;
+        this.#level = Math.max(1, Math.min(3, houseData.level ?? 1));
     }
 
     isPosInSprite(pos, canvas, ctx) {
@@ -527,6 +530,10 @@ class PokemonHouseObject extends GameObject {
             this.#progress = next;
             vscode.postMessage({ type: 'update_house_progress', id: this.#houseId, progress: next });
             Game.showMessage(`Helping build ${this.#ownerName}'s house (${next}%)!`);
+            return true;
+        }
+        if (typeof openHouseMenu === 'function') {
+            openHouseMenu(this);
             return true;
         }
         const owner = Game.pets.find(p => p.name === this.#ownerName);
@@ -624,6 +631,29 @@ class PokemonHouseObject extends GameObject {
         ctx.fillStyle = '#5d4037';
         ctx.fillRect(x + 8, y + 18, 1, 5);
         ctx.fillRect(x + 6, y + 20, 5, 1);
+
+        // Lv.2+ flower box & mailbox
+        if (this.#level >= 2) {
+            ctx.fillStyle = '#5d4037';
+            ctx.fillRect(x + 5, y + 24, 7, 2);
+            ctx.fillStyle = '#ff6b81';
+            ctx.fillRect(x + 6, y + 23, 2, 1);
+            ctx.fillRect(x + 9, y + 23, 2, 1);
+            // Mailbox
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(x + 29, y + 24, 1, 6);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(x + 28, y + 21, 3, 3);
+        }
+
+        // Lv.3 animated chimney smoke & golden crest
+        if (this.#level >= 3) {
+            const puff = Math.floor((Game.frames % 24) / 8);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.fillRect(x + 23 + (puff % 2), y - 1 - puff, 2, 2);
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(x + 15, y + 6, 2, 2);
+        }
     }
 
 }
