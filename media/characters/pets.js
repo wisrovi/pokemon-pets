@@ -11,14 +11,17 @@ class AI {
     #state = AI.IDLE;
     #timer = new Timer();
     #movePos = new Vec2();
+    #finalTarget = new Vec2();
+    #waypoints = [];
+    #repathCount = 0;
     
     get character() { return this.#character; }
     get state() { return this.#state; }
     get timer() { return this.#timer; }
 
     //Config (idle)
-    #idleDurationBase = 2 * Game.fps;       //Minimum duration of idle (in frames)
-    #idleDurationVariation = 2 * Game.fps;  //Variation of duration for idle (in frames)
+    #idleDurationBase = Math.round(1.2 * Game.fps); //Minimum duration of idle (in frames)
+    #idleDurationVariation = Math.round(1.5 * Game.fps); //Variation of duration for idle (in frames)
 
     get idleDuration() { return this.#idleDurationBase + Util.randomInclusive(this.#idleDurationVariation); }
 
@@ -78,24 +81,80 @@ class AI {
         }
 
         //Calculate direction
-        const dx = this.#movePos.x - this.character.pos.x;
-        const dy = this.#movePos.y - this.character.pos.y;
+        let dx = this.#movePos.x - this.character.pos.x;
+        let dy = this.#movePos.y - this.character.pos.y;
+
+        //Waypoint reached -> advance to next waypoint if any
+        if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+            if (this.#waypoints.length > 0) {
+                const next = this.#waypoints.shift();
+                this.#movePos = new Vec2(next.x, next.y);
+                dx = this.#movePos.x - this.character.pos.x;
+                dy = this.#movePos.y - this.character.pos.y;
+            } else {
+                return false;
+            }
+        }
 
         //Try to move (prefer diagonal when both axes differ)
-        if (dx < 0 && dy < 0) { return this.moveUpLeft(); }
-        if (dx > 0 && dy < 0) { return this.moveUpRight(); }
-        if (dx < 0 && dy > 0) { return this.moveDownLeft(); }
-        if (dx > 0 && dy > 0) { return this.moveDownRight(); }
-        if (dx < 0) { return this.moveLeft(); }
-        if (dx > 0) { return this.moveRight(); }
-        if (dy < 0) { return this.moveUp(); }
-        if (dy > 0) { return this.moveDown(); }
-        return false;
+        let moved = false;
+        if (dx < 0 && dy < 0) { moved = this.moveUpLeft(); }
+        else if (dx > 0 && dy < 0) { moved = this.moveUpRight(); }
+        else if (dx < 0 && dy > 0) { moved = this.moveDownLeft(); }
+        else if (dx > 0 && dy > 0) { moved = this.moveDownRight(); }
+        else if (dx < 0) { moved = this.moveLeft(); }
+        else if (dx > 0) { moved = this.moveRight(); }
+        else if (dy < 0) { moved = this.moveUp(); }
+        else if (dy > 0) { moved = this.moveDown(); }
+
+        if (!moved && (dx !== 0 || dy !== 0)) {
+            // Obstacle blocked direct step; try repathing around it once
+            if (this.#repathCount < 2 && typeof Navigation !== 'undefined') {
+                this.#repathCount++;
+                this.#computePathTo(this.#finalTarget);
+                if (this.#movePos.x !== this.character.pos.x || this.#movePos.y !== this.character.pos.y) {
+                    return true;
+                }
+            }
+            this.#waypoints = [];
+            return false;
+        }
+
+        return moved;
+    }
+
+    #computePathTo(point) {
+        this.#finalTarget = new Vec2(point.x, point.y);
+        if (typeof Navigation !== 'undefined' && this.character) {
+            const allowWater = Boolean(this.character.isWaterType);
+            const obstacles = Game.getObstacles(allowWater);
+            if (obstacles.length > 0) {
+                const path = Navigation.findPath(
+                    this.character.pos.x,
+                    this.character.pos.y,
+                    point.x,
+                    point.y,
+                    this.character.size.x,
+                    this.character.size.y,
+                    this.character.maxPosX,
+                    this.character.maxPosY,
+                    obstacles
+                );
+                if (path.length > 0) {
+                    const first = path.shift();
+                    this.#waypoints = path;
+                    this.#movePos = new Vec2(first.x, first.y);
+                    return;
+                }
+            }
+        }
+        this.#waypoints = [];
+        this.#movePos = new Vec2(point.x, point.y);
     }
 
     moveTowards(point) {
-        //Change move point
-        this.#movePos = point;
+        this.#repathCount = 0;
+        this.#computePathTo(point);
 
         //Set state to moving
         this.setState(AI.MOVE);
@@ -189,8 +248,51 @@ class AI {
         //Reset timer
         this.timer.reset();
 
-        //Check action (75% chance to sleep if it can)
-        if (this.#canSleep && !this.#isSleeping && Util.randomExclusive(100) < 75) {
+        //Check if this pet owns a house under construction or completed
+        if (this.character && Array.isArray(Game.houses) && Game.houses.length > 0) {
+            const myHouse = Game.houses.find(h => h.ownerName === this.character.name);
+            if (myHouse && myHouse.progress < 100 && Util.randomExclusive(100) < 65) {
+                const buildSpot = new Vec2(
+                    Util.clamp(myHouse.x, 0, this.character.maxPosX),
+                    Util.clamp(myHouse.y + 18, 0, this.character.maxPosY)
+                );
+                const dist = Math.hypot(this.character.pos.x - buildSpot.x, this.character.pos.y - buildSpot.y);
+                if (dist <= 20) {
+                    const next = Math.min(100, myHouse.progress + 25);
+                    myHouse.progress = next;
+                    vscode.postMessage({ type: 'update_house_progress', id: myHouse.id, progress: next });
+                    this.setState(AI.SPECIAL);
+                    return;
+                }
+                this.moveTowards(buildSpot);
+                return;
+            }
+            if (myHouse && myHouse.progress >= 100 && Util.randomExclusive(100) < 20) {
+                const doorSpot = new Vec2(
+                    Util.clamp(myHouse.x, 0, this.character.maxPosX),
+                    Util.clamp(myHouse.y + 18, 0, this.character.maxPosY)
+                );
+                this.moveTowards(doorSpot);
+                return;
+            }
+        }
+
+        //Water-type Pokemon occasionally swim towards a pond tile
+        if (this.character?.isWaterType && Util.randomExclusive(100) < 35) {
+            const waterTiles = Game.decoration.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
+            if (waterTiles.length > 0) {
+                const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
+                const swimSpot = new Vec2(
+                    Util.clamp(tile.pos.x - Math.floor((this.character.size.x - tile.size.x) / 2), 0, this.character.maxPosX),
+                    Util.clamp(tile.pos.y - (this.character.size.y - tile.size.y), 0, this.character.maxPosY)
+                );
+                this.moveTowards(swimSpot);
+                return;
+            }
+        }
+
+        //Check action (30% chance to sleep if it can -> more active movement!)
+        if (this.#canSleep && !this.#isSleeping && Util.randomExclusive(100) < 30) {
             //Animate sleep
             this.character.animate('sleep');
 
@@ -392,6 +494,19 @@ class PetAI extends AI {
 
     //Click
     click() {
+        //Capture in Pokeball and leave it on the garden floor
+        if (Game.isAction(Action.CAPTURE_BALL)) {
+            const petIndex = Game.pets.indexOf(this.character);
+            if (petIndex >= 0) {
+                const bx = Math.max(0, Math.round(this.character.pos.x + this.character.size.x / 2 - 5));
+                const by = Math.max(0, Math.round(this.character.pos.y + this.character.size.y - 14));
+                this.character.remove();
+                vscode.postMessage({ type: 'capture_pet', index: petIndex, x: bx, y: by });
+            }
+            Game.setAction(Action.NONE);
+            return;
+        }
+
         //Has consumable selected?
         if (Game.isAction(Action.CANDY) && Game.selectedConsumable) {
             const consumableId = Game.selectedConsumable;
@@ -423,6 +538,12 @@ class PetAI extends AI {
 
         //Play special animation
         this.setState(AI.SPECIAL);
+
+        //Show quick interaction HUD when clicked with no active tool
+        if (Game.isAction(Action.NONE) && typeof openPetInspectHud === 'function') {
+            const petIndex = Game.pets.indexOf(this.character);
+            if (petIndex >= 0) { openPetInspectHud(petIndex); }
+        }
     }
 
     //Mood
@@ -523,9 +644,11 @@ class PokemonCharacter extends Character {
     // Pet info
     #specie = '';
     #color = 'Color';
+    _isWaterType = false;
 
     get specie() { return this.#specie; }
     get color() { return this.#color; }
+    get isWaterType() { return this._isWaterType; }
 
     // Constructor
     constructor(name, specie, color, config = {}, config_ai = {}) {
@@ -535,7 +658,10 @@ class PokemonCharacter extends Character {
             ? config.spriteName
             : specie.toLowerCase().replaceAll(' ', '_');
         const spriteSize = typeof config.spriteSize === 'number' ? config.spriteSize : 32;
-        config.image = `pokemons/${spriteName}.png`;
+        const isWildOnly = spriteName === 'meowth' || spriteName === 'golbat';
+        config.image = spriteName.includes('/')
+            ? `${spriteName}.png`
+            : `${isWildOnly ? 'wild-pokemons' : 'pokemons'}/${spriteName}.png`;
         if (typeof config.size !== 'object') { config.size = new Vec2(spriteSize); }
         if (typeof config.animations !== 'object') { config.animations = PokemonAnimations.DEFAULT; }
 
@@ -545,6 +671,8 @@ class PokemonCharacter extends Character {
         // Save pet info
         this.#specie = specie;
         this.#color = color;
+        this._isWaterType = typeof Navigation !== 'undefined' &&
+            (Navigation.isWaterSpecies(specie) || Navigation.isWaterSpecies(config.form));
 
         // Move towards random point
         this.ai.moveTowardsRandom();
@@ -569,6 +697,20 @@ class PokemonCharacter extends Character {
 
     draw(ctx, options = {}) {
         super.draw(ctx, options);
+
+        if (this.isWaterType && typeof Game.isInWater === 'function' &&
+            Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y)) {
+            const cx = Math.round(this.pos.x + this.size.x / 2);
+            const cy = Math.round(this.pos.y + this.size.y - 3);
+            const pulse = (Game.frames % 12) < 6 ? 0 : 1;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(173, 232, 244, 0.85)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 7 + pulse, 2.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
 
         if (this.ai && typeof this.ai.drawMood === 'function') {
             this.ai.drawMood(ctx);
@@ -608,6 +750,9 @@ class Pokemon extends PokemonCharacter {
 
         this.#form = form;
         this.#generation = generation;
+        if (typeof Navigation !== 'undefined' && Navigation.isWaterSpecies(form)) {
+            this._isWaterType = true;
+        }
     }
 
 }
