@@ -264,7 +264,12 @@ export class SaveManager {
             this.save.capturedBalls = valid;
             updated = true;
         }
+        const validBallTypes = new Set(['poke', 'great', 'ultra', 'master']);
         for (const ball of this.save.capturedBalls) {
+            if (ball.ballType !== undefined && !validBallTypes.has(ball.ballType)) {
+                ball.ballType = undefined;
+                updated = true;
+            }
             if (this.validatePet(ball.pet)) { updated = true; }
         }
         return updated;
