@@ -50,12 +50,26 @@ class Navigation {
         if (!Array.isArray(decorations)) { return rects; }
         const allowWater = Boolean(options && options.allowWater);
 
+        // Collect bridge rects first so water tiles covered by bridges become walkable
+        const bridges = [];
+        for (const decor of decorations) {
+            if (!decor || !decor.active || decor.moving || decor.isPendingPurchase) { continue; }
+            if (decor.isBridge) {
+                bridges.push({
+                    x: decor.pos?.x ?? 0,
+                    y: decor.pos?.y ?? 0,
+                    width: decor.size?.x ?? 16,
+                    height: decor.size?.y ?? 16,
+                });
+            }
+        }
+
         for (const decor of decorations) {
             if (!decor || !decor.active) { continue; }
-            if (decor.isPlant || decor.moving || decor.isPendingPurchase) { continue; }
+            if (decor.isPlant || decor.moving || decor.isPendingPurchase || decor.isBridge) { continue; }
 
             const isWater = Boolean(decor.isWater);
-            const isGround = decor.sortingLayer === -1;
+            const isGround = decor.sortingLayer < 0;
             if (isGround && !isWater) { continue; }
             if (isWater && allowWater) { continue; }
 
@@ -63,6 +77,15 @@ class Navigation {
             const h = decor.size?.y ?? 16;
             const x = decor.pos?.x ?? 0;
             const y = decor.pos?.y ?? 0;
+
+            if (isWater) {
+                const cx = x + w / 2;
+                const cy = y + h / 2;
+                const coveredByBridge = bridges.some(b =>
+                    cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height
+                );
+                if (coveredByBridge) { continue; }
+            }
 
             if (isWater || h <= 16) {
                 rects.push({ x, y, width: w, height: h, isWater });
