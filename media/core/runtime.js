@@ -736,6 +736,76 @@ class PokemonEggObject extends GameObject {
     }
 }
 
+class ParticleSystem {
+    static #particles = [];
+    static MAX_PARTICLES = 60;
+
+    static emit(kind, x, y, count = 4) {
+        for (let i = 0; i < count; i++) {
+            if (this.#particles.length >= this.MAX_PARTICLES) {
+                this.#particles.shift();
+            }
+            const angle = (Math.PI * 2 * i) / Math.max(1, count) + (Math.random() - 0.5) * 0.5;
+            const speed = kind === 'zzz' ? 0.25 : 0.4 + Math.random() * 0.6;
+            this.#particles.push({
+                kind,
+                x: x + (Math.random() - 0.5) * 6,
+                y: y + (Math.random() - 0.5) * 4,
+                vx: kind === 'zzz' ? 0.15 : Math.cos(angle) * speed * 0.5,
+                vy: kind === 'heart' || kind === 'zzz' ? -0.45 - Math.random() * 0.25 : -0.6 + Math.sin(angle) * speed * 0.4,
+                life: 0,
+                maxLife: kind === 'zzz' ? 32 : 22,
+            });
+        }
+    }
+
+    static update() {
+        for (let i = this.#particles.length - 1; i >= 0; i--) {
+            const p = this.#particles[i];
+            p.life++;
+            if (p.life >= p.maxLife) {
+                this.#particles.splice(i, 1);
+                continue;
+            }
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.kind === 'splash') {
+                p.vy += 0.08;
+            }
+        }
+    }
+
+    static draw(ctx) {
+        for (const p of this.#particles) {
+            const alpha = Math.max(0, 1 - p.life / p.maxLife);
+            const x = Math.round(p.x);
+            const y = Math.round(p.y);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            if (p.kind === 'heart') {
+                ctx.fillStyle = '#ff5e7e';
+                ctx.fillRect(x - 2, y - 1, 2, 2);
+                ctx.fillRect(x + 1, y - 1, 2, 2);
+                ctx.fillRect(x - 1, y, 3, 2);
+                ctx.fillRect(x, y + 2, 1, 1);
+            } else if (p.kind === 'sparkle') {
+                ctx.fillStyle = '#ffd700';
+                ctx.fillRect(x - 1, y, 3, 1);
+                ctx.fillRect(x, y - 1, 1, 3);
+            } else if (p.kind === 'splash') {
+                ctx.fillStyle = '#74c0fc';
+                ctx.fillRect(x, y, 2, 2);
+            } else if (p.kind === 'zzz') {
+                ctx.fillStyle = '#a5d8ff';
+                ctx.fillRect(x, y, 3, 1);
+                ctx.fillRect(x + 1, y + 1, 1, 1);
+                ctx.fillRect(x, y + 2, 3, 1);
+            }
+            ctx.restore();
+        }
+    }
+}
+
 class WeatherSystem {
     static TYPES = ['clear', 'rain', 'snow', 'blossom'];
     static #mode = 'clear';
@@ -910,6 +980,7 @@ class Game {
         }
 
         WeatherSystem.update();
+        ParticleSystem.update();
     };
 
     //Rendering
@@ -951,8 +1022,9 @@ class Game {
             obj.draw(this.contextBuffer);
         }
 
-        //Draw weather particles over scene (outside decor mode)
+        //Draw weather & particle effects over scene (outside decor mode)
         if (!inDecorMode) {
+            ParticleSystem.draw(this.contextBuffer);
             WeatherSystem.draw(this.contextBuffer);
         }
 
