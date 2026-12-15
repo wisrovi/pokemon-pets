@@ -60,7 +60,7 @@ Use the server to:
 - **8-direction movement & A* Pathfinding** - Pokémon walk in all directions with matching sprites, respect solid walls/fences/houses, and automatically route around water ponds using A* pathfinding (while Water-type Pokémon can swim inside ponds with animated water ripples).
 - **Poké Ball Capture, Floor Persistence & Storage** - Use **Capture Poké Ball** on any pet (or wild Pokémon) to capture it and leave its Poké Ball on the garden floor. Click a Poké Ball on the ground to summon the Pokémon back or pick it up and store it in your Backpack.
 - **Drag & Drop Evolution Stones & Everstone** - Drag evolution stones or an Everstone from the Pokédex stone tray or Backpack directly onto a Pokémon to evolve or equip it, and remove held items anytime.
-- **Pokémon Houses & Autonomous Building** - Build pixel-art houses (`wood`, `stone`, `tent`) for your Pokémon. Pets walk to their construction sites to build them and rest at home to recover HP and Stamina.
+- **Pokémon Houses & Autonomous Building** - Build pixel-art houses (`wood`, `stone`, `tent`) for your Pokémon. Pets autonomously gather wood from plants/decor, carry logs to their construction sites to build them, and rest at home to recover HP and Stamina.
 - **Interactive Pet Inspect HUD** - Click any Pokémon in the garden to pet it (`+friendship`), rename it inline, capture it in a Poké Ball, manage its house, or remove its held stone.
 
 <div align="center"> Maybe I went a little too far with the features 👀 </div>
