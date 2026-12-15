@@ -30,6 +30,7 @@ class WildPokemonAI extends AI {
                 specie: this.character.specie,
                 x: bx,
                 y: by,
+                ballType: Game.selectedBallTier ?? 'poke',
             });
             Game.wildPokemonSpawner.wait(WILD_SPAWN_RESPAWN_MS);
             Game.setAction(Action.NONE);
