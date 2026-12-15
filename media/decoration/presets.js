@@ -241,6 +241,7 @@ class DecorationPreset {
         OBJECT_07: { name: 'Fence', size: new Vec2(32, 16), spriteOffset: new Vec2(128, 128), price: 50 },
         OBJECT_08: { name: 'Fence (Right)', size: new Vec2(16, 32), spriteOffset: new Vec2(160, 128), price: 50 },
         OBJECT_09: { name: 'Fence (Left)', size: new Vec2(16, 32), spriteOffset: new Vec2(176, 128), price: 50 },
+        GATE_01: { name: 'Fence Gate', size: new Vec2(16, 16), spriteOffset: new Vec2(0, 128), price: 75, isGate: true },
         };
 
         static SPECIAL = {
