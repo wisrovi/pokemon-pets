@@ -22,6 +22,7 @@ function createGroundTileSet(keyPrefix, displayName, originX, originY) {
                 spriteOffset: new Vec2(originX + column * 16, originY + row * 16),
                 price: 0,
                 sortingLayer: DecorationLayer.GROUND,
+                isWater: keyPrefix === 'POND',
             },
         ];
     });
@@ -39,6 +40,7 @@ function createGroundTileSet(keyPrefix, displayName, originX, originY) {
                 spriteOffset: new Vec2(originX + column * 16, originY + 48 + row * 16),
                 price: 0,
                 sortingLayer: DecorationLayer.GROUND,
+                isWater: keyPrefix === 'POND',
             },
         ];
     });
