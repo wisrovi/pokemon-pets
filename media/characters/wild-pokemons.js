@@ -22,6 +22,21 @@ class WildPokemonAI extends AI {
         //Already clicked
         if (this.state === AI.SPECIAL) { return; }
 
+        if (Game.isAction(Action.CAPTURE_BALL)) {
+            const bx = Math.max(0, Math.round(this.character.pos.x + this.character.size.x / 2 - 5));
+            const by = Math.max(0, Math.round(this.character.pos.y + this.character.size.y - 14));
+            vscode.postMessage({
+                type: 'capture_wild_pokemon',
+                specie: this.character.specie,
+                x: bx,
+                y: by,
+            });
+            Game.wildPokemonSpawner.wait(WILD_SPAWN_RESPAWN_MS);
+            Game.setAction(Action.NONE);
+            this.setState(AI.SPECIAL);
+            return;
+        }
+
         //Notify extension about the catch (backend computes reward)
         vscode.postMessage({ type: 'wild_pokemon_caught' });
 
