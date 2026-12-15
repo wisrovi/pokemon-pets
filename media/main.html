@@ -76,6 +76,10 @@
                         <img src="{media}sprites/ui/ball.png" alt="Poké Ball">
                         <span>Throw Poké Ball</span>
                     </button>
+                    <button type="button" id="actionsCaptureBallBtn" class="menuButton">
+                        <img src="{media}sprites/ui/ball.png" alt="Capture Poké Ball">
+                        <span>Capture Poké Ball</span>
+                    </button>
                     <button type="button" id="actionsPokedexBtn" class="menuButton">
                         <img src="{media}sprites/ui/pokedex.png" alt="Pokédex">
                         <span>Pokédex</span>
@@ -151,6 +155,37 @@
                 <div id="badgeDetailDock" hidden></div>
             </div>
 
+            <!-- Captured Poké Ball modal -->
+            <div id="ballMenu" class="menu" role="menu">
+                <div class="menuTopBar">
+                    <span id="ballMenuTitle" class="menuTitle">Poké Ball</span>
+                    <button id="ballCloseBtn" class="menuTopButton">X</button>
+                </div>
+                <div id="ballMenuContent" class="menuContent">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Quick Pet Inspect HUD (appears at bottom when clicking a Pokémon) -->
+        <div id="petInspectHud" hidden>
+            <div class="petHudHeader">
+                <span id="petHudName" class="petHudName"></span>
+                <button type="button" id="petHudRenameBtn" class="petHudBtn" title="Rename Pokémon">✎</button>
+                <button type="button" id="petHudCloseBtn" class="petHudBtn" title="Close">✕</button>
+            </div>
+            <div id="petHudRenameRow" class="petHudRenameRow" hidden>
+                <input type="text" id="petHudRenameInput" maxlength="20" placeholder="New name..." />
+                <button type="button" id="petHudRenameSaveBtn" class="petHudActionBtn">Save</button>
+            </div>
+            <div id="petHudMeta" class="petHudMeta"></div>
+            <div class="petHudActions">
+                <button type="button" id="petHudPetBtn" class="petHudActionBtn">♥ Pet</button>
+                <button type="button" id="petHudCaptureBtn" class="petHudActionBtn">Poké Ball</button>
+                <button type="button" id="petHudHouseBtn" class="petHudActionBtn">House</button>
+                <button type="button" id="petHudUnequipBtn" class="petHudActionBtn" hidden>Remove Stone</button>
+            </div>
         </div>
 
         <!-- Top bar -->
@@ -177,6 +212,7 @@
 
     <!-- Scripts -->
     <script src="{media}core/base.js"></script>
+    <script src="{media}core/navigation.js"></script>
     <script src="{media}core/runtime.js"></script>
     <script src="{media}characters/pets.js"></script>
     <script src="{media}characters/wild-pokemons.js"></script>
