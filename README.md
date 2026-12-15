@@ -57,7 +57,11 @@ Use the server to:
 - **Settings Sync backup** - Your save is backed up through VS Code Settings Sync, so your Pokémon follow you to new machines automatically.
 - **Import / Export saves** - Backup and restore your save via clipboard.
 - **Local stats** - Opt-in local telemetry (nothing sent externally).
-- **8-direction movement** - Pokémon walk in all directions with matching sprites.
+- **8-direction movement & A* Pathfinding** - Pokémon walk in all directions with matching sprites, respect solid walls/fences/houses, and automatically route around water ponds using A* pathfinding (while Water-type Pokémon can swim inside ponds with animated water ripples).
+- **Poké Ball Capture, Floor Persistence & Storage** - Use **Capture Poké Ball** on any pet (or wild Pokémon) to capture it and leave its Poké Ball on the garden floor. Click a Poké Ball on the ground to summon the Pokémon back or pick it up and store it in your Backpack.
+- **Drag & Drop Evolution Stones & Everstone** - Drag evolution stones or an Everstone from the Pokédex stone tray or Backpack directly onto a Pokémon to evolve or equip it, and remove held items anytime.
+- **Pokémon Houses & Autonomous Building** - Build pixel-art houses (`wood`, `stone`, `tent`) for your Pokémon. Pets walk to their construction sites to build them and rest at home to recover HP and Stamina.
+- **Interactive Pet Inspect HUD** - Click any Pokémon in the garden to pet it (`+friendship`), rename it inline, capture it in a Poké Ball, manage its house, or remove its held stone.
 
 <div align="center"> Maybe I went a little too far with the features 👀 </div>
 
@@ -91,6 +95,13 @@ If it is not visible:
 
 Then run: **Focus on Pokemon Pets View**.
 
+## Key Technologies and Libraries
+
+- **TypeScript & VS Code Extension API** (`@types/vscode`) - Extension host lifecycle, commands, configuration, webview messaging, and Settings Sync backup.
+- **HTML5 Canvas 2D & Custom Pixel-Art Engine** (`media/core/`) - Double-buffered 20 FPS sprite rendering, pixel-perfect hit testing, A* grid pathfinding (`Navigation`), and procedural night lighting masks.
+- **Webpack & Terser** (`webpack`, `terser-webpack-plugin`) - Production bundling of the extension host.
+- **Vitest & ESLint** (`vitest`, `@typescript-eslint/*`) - Unit testing suite and static code analysis.
+
 ## Development
 
 ### Prerequisites
@@ -98,29 +109,18 @@ Then run: **Focus on Pokemon Pets View**.
 - [Node.js](https://nodejs.org/) v18+
 - [VS Code](https://code.visualstudio.com/)
 
-<!-- ### Getting Started
-
-```bash
-git clone https://github.com/Anasfiguigui/Pokemon-Pets.git
-cd Pokemon-Pets
-npm install
-``` -->
-
 Press **F5** in VS Code to launch the Extension Development Host.
 
-<!-- ### Scripts
+### Scripts
 
 | Command                 | Description                    |
 | ----------------------- | ------------------------------ |
 | `npm run compile`       | Compile TypeScript             |
 | `npm run watch`         | Watch & compile                |
 | `npm run lint`          | Lint TypeScript source         |
-| `npm test`              | Run unit tests                 |
+| `npm test`              | Run Vitest unit tests          |
 | `npm run test:coverage` | Run tests with coverage report |
-
-## Contributing
-
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. -->
+| `npm run bundle`        | Bundle production build        |
 
 ## Enjoying Pokemon Pets?
 
