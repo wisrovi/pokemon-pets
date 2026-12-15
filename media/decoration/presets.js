@@ -56,6 +56,22 @@ class DecorationPreset {
         ...createGroundTileSet('POND', 'Pond', 0, 720),
         ...createGroundTileSet('PATH_STYLE_1', 'Sand Path', 48, 720),
         ...createGroundTileSet('PATH_STYLE_2', 'Dirt Path', 96, 720),
+        BRIDGE_H: {
+            name: 'Bridge (Horizontal)',
+            size: new Vec2(16),
+            spriteOffset: new Vec2(48, 720),
+            price: 0,
+            sortingLayer: DecorationLayer.BRIDGE,
+            isBridge: true,
+        },
+        BRIDGE_V: {
+            name: 'Bridge (Vertical)',
+            size: new Vec2(16),
+            spriteOffset: new Vec2(48, 720),
+            price: 0,
+            sortingLayer: DecorationLayer.BRIDGE,
+            isBridge: true,
+        },
     };
 
     static QUICK_ACCESS = {
