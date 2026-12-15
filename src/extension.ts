@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
-import { Decoration, Pet, PetItem, PlantInstance, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PetItem, PlantInstance, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -337,6 +337,10 @@ function initGame(): void {
     for (let i = 0; i < saveManager.save.plants.length; i++) {
         loadPlant(saveManager.save.plants[i], i);
     }
+
+    webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
+    webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
+    webview.postMessage({ type: 'houses', value: saveManager.save.houses });
 
     webview.postMessage({ type: 'init' });
 }
@@ -913,6 +917,150 @@ function handleWildPokemonCaught(): void {
     bumpProgress('wildCaught');
 }
 
+function handleCapturePet(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
+    const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 40;
+    const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 40;
+    const [pet] = saveManager.save.pets.splice(message.index, 1);
+    if (!pet) { return; }
+
+    const ball: CapturedBall = {
+        id: `ball_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        x,
+        y,
+        pet,
+    };
+    saveManager.save.capturedBalls.push(ball);
+    saveManager.scheduleSave();
+
+    webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
+    webview.postMessage({ type: 'show_message', text: `Captured ${pet.name}!` });
+    refreshPokedex();
+}
+
+function handleCaptureWildPokemon(message: any): void {
+    const rawSpecie = typeof message.specie === 'string' ? message.specie.trim() : '';
+    if (!rawSpecie) { return; }
+
+    // Award the normal wild catch gold & telemetry first
+    handleWildPokemonCaught();
+
+    const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 40;
+    const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 40;
+    const titleName = rawSpecie.charAt(0).toUpperCase() + rawSpecie.slice(1).toLowerCase();
+    const spriteName = rawSpecie.toLowerCase().replaceAll(' ', '_');
+    const newPet: Pet = {
+        name: titleName,
+        specie: titleName,
+        color: 'generation 1',
+        form: titleName,
+        sprite: spriteName,
+        spriteSize: 32,
+        candyFed: 0,
+        hp: 50,
+        stamina: 50,
+        friendship: 70,
+    };
+
+    const ball: CapturedBall = {
+        id: `ball_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        x,
+        y,
+        pet: newPet,
+    };
+    saveManager.save.capturedBalls.push(ball);
+    saveManager.scheduleSave();
+
+    webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
+    webview.postMessage({ type: 'show_message', text: `Caught wild ${titleName} in a Poké Ball!` });
+}
+
+function handleSummonCapturedBall(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    if (!id) { return; }
+    const idx = saveManager.save.capturedBalls.findIndex(b => b.id === id);
+    if (idx < 0) { return; }
+
+    const maxPets = readMaxPokemon();
+    if (saveManager.save.pets.length >= maxPets) {
+        webview.postMessage({ type: 'show_message', text: `Team full (${maxPets} max)! Pick up & store instead.` });
+        return;
+    }
+
+    const [ball] = saveManager.save.capturedBalls.splice(idx, 1);
+    saveManager.save.pets.push(ball.pet);
+    saveManager.scheduleSave();
+
+    const { form, sprite, spriteSize } = normalizePet(ball.pet);
+    webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
+    webview.postMessage({
+        type: 'spawn_pet',
+        name: ball.pet.name,
+        specie: ball.pet.specie,
+        color: ball.pet.color,
+        form,
+        sprite,
+        spriteSize,
+        x: ball.x,
+        y: ball.y,
+    });
+    webview.postMessage({ type: 'show_message', text: `Go, ${ball.pet.name}!` });
+    refreshPokedex();
+}
+
+function handlePickupCapturedBall(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    if (!id) { return; }
+    const idx = saveManager.save.capturedBalls.findIndex(b => b.id === id);
+    if (idx < 0) { return; }
+
+    const [ball] = saveManager.save.capturedBalls.splice(idx, 1);
+    saveManager.save.storedBalls.push(ball.pet);
+    saveManager.scheduleSave();
+
+    webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
+    webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
+    webview.postMessage({ type: 'show_message', text: `Stored ${ball.pet.name}'s Poké Ball!` });
+}
+
+function handleSummonStoredBall(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.storedBalls.length) { return; }
+    const maxPets = readMaxPokemon();
+    if (saveManager.save.pets.length >= maxPets) {
+        webview.postMessage({ type: 'show_message', text: `Team full (${maxPets} max)!` });
+        return;
+    }
+
+    const [pet] = saveManager.save.storedBalls.splice(message.index, 1);
+    saveManager.save.pets.push(pet);
+    saveManager.scheduleSave();
+
+    const { form, sprite, spriteSize } = normalizePet(pet);
+    webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
+    webview.postMessage({
+        type: 'spawn_pet',
+        name: pet.name,
+        specie: pet.specie,
+        color: pet.color,
+        form,
+        sprite,
+        spriteSize,
+    });
+    webview.postMessage({ type: 'show_message', text: `Summoned ${pet.name}!` });
+    refreshPokedex();
+}
+
+function handleRenamePetInline(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
+    const rawName = typeof message.name === 'string' ? message.name.trim().slice(0, 20) : '';
+    if (!rawName) { return; }
+    const pet = saveManager.save.pets[message.index];
+    pet.name = rawName;
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'rename_pet', index: message.index, name: rawName });
+    refreshPokedex();
+}
+
 function handleBallCaught(message: any): void {
     const ballPetIndex = message.index;
     if (isValidIndex(ballPetIndex) && ballPetIndex < saveManager.save.pets.length) {
@@ -997,6 +1145,11 @@ function handleUseStone(consumable: Consumable, petIndex: unknown, currentCount:
     // If the pet already holds an item, don't overwrite it
     if (pet.heldItem) {
         webview.postMessage({ type: 'consumable_failed' });
+        const heldInfo = ConsumablesMap.get(pet.heldItem);
+        webview.postMessage({
+            type: 'show_message',
+            text: `${pet.name} already holds ${heldInfo?.name ?? pet.heldItem}! Remove it first.`,
+        });
         return;
     }
     const result = evolution.useItem(petIndex, consumable.id);
@@ -1016,6 +1169,10 @@ function handleUseStone(consumable: Consumable, petIndex: unknown, currentCount:
     } else {
         // Stone had no effect - not consumed
         webview.postMessage({ type: 'consumable_failed' });
+        webview.postMessage({
+            type: 'show_message',
+            text: `${consumable.name} had no effect on ${pet.name}.`,
+        });
     }
 }
 
@@ -1229,6 +1386,99 @@ async function handleRenameSpecificPet(message: any): Promise<void> {
     refreshPokedex();
 }
 
+function handlePetAffection(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
+    addFriendship(message.index, 3);
+    checkAndHandleHeldItemEvolution(message.index);
+    refreshPokedex();
+    const pet = saveManager.save.pets[message.index];
+    if (pet) {
+        webview.postMessage({ type: 'show_message', text: `${pet.name} loves the attention! (+3 ♥)` });
+    }
+}
+
+function handleRequestPokedexSilent(): void {
+    webview.postMessage({ type: 'pokedex_silent', value: saveManager.save.pets.map(p => ({
+        name: p.name, specie: p.specie, sprite: p.sprite, spriteSize: p.spriteSize,
+        candyFed: p.candyFed ?? 0, friendship: p.friendship ?? 0,
+        hp: p.hp ?? getMaxHp(p), stamina: p.stamina ?? getMaxStamina(p),
+        maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
+        heldItem: p.heldItem,
+    })) });
+}
+
+function handleAddHouse(message: any): void {
+    const ownerName = typeof message.ownerName === 'string' ? message.ownerName.trim().slice(0, 20) : '';
+    if (!ownerName) { return; }
+    const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 48;
+    const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 48;
+    const validStyles = new Set(['wood', 'stone', 'tent']);
+    const style = (typeof message.style === 'string' && validStyles.has(message.style) ? message.style : 'wood') as 'wood' | 'stone' | 'tent';
+
+    // Replace existing house for same owner if one already exists
+    const existing = saveManager.save.houses.find(h => h.ownerName === ownerName);
+    if (existing) {
+        webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+        return;
+    }
+
+    const house: PokemonHouse = {
+        id: `house_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        x,
+        y,
+        ownerName,
+        style,
+        progress: 0,
+        level: 1,
+    };
+    saveManager.save.houses.push(house);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+    webview.postMessage({ type: 'show_message', text: `${ownerName} started building a house!` });
+}
+
+function handleUpdateHouseProgress(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    const house = saveManager.save.houses.find(h => h.id === id);
+    if (!house) { return; }
+    const prev = house.progress;
+    const next = isFiniteNumber(message.progress) ? Math.max(0, Math.min(100, Math.round(message.progress))) : prev;
+    if (next <= prev) { return; }
+    house.progress = next;
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+
+    if (prev < 100 && next >= 100) {
+        const ownerIdx = saveManager.save.pets.findIndex(p => p.name === house.ownerName);
+        if (ownerIdx >= 0) {
+            addFriendship(ownerIdx, 5);
+        }
+        webview.postMessage({ type: 'show_message', text: `${house.ownerName} finished building their house! (+5 ♥)` });
+    }
+}
+
+function handleRemoveHouse(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    const idx = saveManager.save.houses.findIndex(h => h.id === id);
+    if (idx < 0) { return; }
+    saveManager.save.houses.splice(idx, 1);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+}
+
+function handlePetRestInHouse(message: any): void {
+    const ownerName = typeof message.ownerName === 'string' ? message.ownerName : '';
+    const pet = saveManager.save.pets.find(p => p.name === ownerName);
+    if (!pet) { return; }
+    const maxHp = getMaxHp(pet);
+    const maxSta = getMaxStamina(pet);
+    pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 15);
+    pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 20);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'pet_stats', value: buildPetStats() });
+    webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home! (+HP/+STA)` });
+}
+
 function handleUnequipItem(message: any): void {
     if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
     const uPet = saveManager.save.pets[message.index];
@@ -1267,7 +1517,19 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     apply_mulch: handleApplyMulch,
     request_rename_pet: () => renamePetCommand(),
     request_rename_specific_pet: handleRenameSpecificPet,
+    rename_pet_inline: handleRenamePetInline,
+    capture_pet: handleCapturePet,
+    capture_wild_pokemon: handleCaptureWildPokemon,
+    summon_captured_ball: handleSummonCapturedBall,
+    pickup_captured_ball: handlePickupCapturedBall,
+    summon_stored_ball: handleSummonStoredBall,
     request_pokedex: () => refreshPokedex(),
+    request_pokedex_silent: () => handleRequestPokedexSilent(),
+    pet_affection: handlePetAffection,
+    add_house: handleAddHouse,
+    update_house_progress: handleUpdateHouseProgress,
+    remove_house: handleRemoveHouse,
+    pet_rest_in_house: handlePetRestInHouse,
     request_badges: () => handleRequestBadges(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
