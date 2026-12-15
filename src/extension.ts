@@ -1470,13 +1470,44 @@ function handlePetRestInHouse(message: any): void {
     const ownerName = typeof message.ownerName === 'string' ? message.ownerName : '';
     const pet = saveManager.save.pets.find(p => p.name === ownerName);
     if (!pet) { return; }
+    const house = saveManager.save.houses.find(h => h.ownerName === ownerName);
+    const level = Math.max(1, Math.min(3, house?.level ?? 1));
     const maxHp = getMaxHp(pet);
     const maxSta = getMaxStamina(pet);
-    pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 15);
-    pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 20);
+    pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 15 * level);
+    pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 20 * level);
     saveManager.scheduleSave();
     webview.postMessage({ type: 'pet_stats', value: buildPetStats() });
-    webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home! (+HP/+STA)` });
+    webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home (Lv.${level})! (+HP/+STA)` });
+}
+
+function handleUpgradeHouse(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    const house = saveManager.save.houses.find(h => h.id === id);
+    if (!house || house.progress < 100) { return; }
+    if (house.level >= 3) {
+        webview.postMessage({ type: 'show_message', text: `${house.ownerName}'s house is already max level!` });
+        return;
+    }
+    const cost = house.level === 1 ? 200 : 400;
+    if (saveManager.save.money < cost) {
+        webview.postMessage({ type: 'show_message', text: `Need ${cost}$ to upgrade house!` });
+        return;
+    }
+    saveManager.updateMoney(saveManager.save.money - cost);
+    house.level += 1;
+    saveManager.scheduleSave();
+    telemetry.trackGoldSpent(cost);
+    addProgress('goldSpentTotal', cost);
+
+    const ownerIdx = saveManager.save.pets.findIndex(p => p.name === house.ownerName);
+    if (ownerIdx >= 0) {
+        addFriendship(ownerIdx, 5);
+    }
+
+    webview.postMessage({ type: 'money', value: saveManager.save.money });
+    webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+    webview.postMessage({ type: 'show_message', text: `${house.ownerName}'s house upgraded to Lv.${house.level}! (+5 ♥)` });
 }
 
 function handleUnequipItem(message: any): void {
@@ -1528,6 +1559,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     pet_affection: handlePetAffection,
     add_house: handleAddHouse,
     update_house_progress: handleUpdateHouseProgress,
+    upgrade_house: handleUpgradeHouse,
     remove_house: handleRemoveHouse,
     pet_rest_in_house: handlePetRestInHouse,
     request_badges: () => handleRequestBadges(),
