@@ -33,7 +33,7 @@ Use the server to:
 - **Ground Tiles** - Free 15-piece Pond, Sand Path, Dirt Path sets, plus horizontal/vertical Wooden Bridges for crossing water features. Each set includes matching plant details, and ground tiles render beneath Pokémon, plants, and ordinary decorations.
 - **HP & Stamina** - Pokémon have health and stamina that drain over time; fainted Pokémon leave.
 - **Auto Feed** - Automatically feeds low-health pets using your cheapest food and potions, and harvests ripe plants after a five-minute grace period.
-- **Pokédex** - View all your Pokémon with level, HP bar, Stamina bar, and friendship tier.
+- **Pokédex & Pokémon Natures** - View all your Pokémon with level, personality nature (`Energetic`, `Lazy`, `Curious`, `Shy`, `Builder`), HP bar, Stamina bar, and friendship tier. Natures influence sleep and activity patterns.
 - **Rename Pokémon** - Give your Pokémon custom nicknames from the actions menu or command palette.
 - **Seeds & Plants** - Buy seeds, plant them with a ghost preview of the grown plant, and harvest berries when they mature.
   - Use Build Mode's `+` button to finalize the current placement and reopen the last visited shop page.
