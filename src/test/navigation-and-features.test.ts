@@ -149,6 +149,16 @@ describe('Navigation (Obstacle Collision & A* Pathfinding)', () => {
     });
 
     /**
+     * Verifies that closed fence gates block pathfinding while open gates allow passage.
+     */
+    it('blocks closed fence gates and lets Pokemon pass when opened', () => {
+        const closedGate = { active: true, isGate: true, isOpen: false, sortingLayer: 0, pos: { x: 48, y: 32 }, size: { x: 16, y: 16 } };
+        const openGate = { ...closedGate, isOpen: true };
+        expect(Navigation.getObstacleRects([closedGate])).toHaveLength(1);
+        expect(Navigation.getObstacleRects([openGate])).toHaveLength(0);
+    });
+
+    /**
      * Verifies that getRandomWalkablePoint never returns a position inside water or walls.
      */
     it('picks walkable random points outside obstacles', () => {
