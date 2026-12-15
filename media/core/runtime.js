@@ -658,6 +658,98 @@ class PokemonHouseObject extends GameObject {
 
 }
 
+class WeatherSystem {
+    static TYPES = ['clear', 'rain', 'snow', 'blossom'];
+    static #mode = 'clear';
+    static #particles = [];
+    static #autoTimer = 0;
+
+    static get mode() { return this.#mode; }
+
+    static setMode(mode) {
+        if (!this.TYPES.includes(mode)) { return; }
+        this.#mode = mode;
+        this.#particles = [];
+        this.#autoTimer = 0;
+        if (mode !== 'clear') {
+            const w = Math.max(120, Game.windowSizeScaled.x);
+            const h = Math.max(120, Game.windowSizeScaled.y);
+            const count = mode === 'rain' ? 35 : 22;
+            for (let i = 0; i < count; i++) {
+                this.#particles.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    speed: mode === 'rain' ? 3.5 + Math.random() * 2 : 0.6 + Math.random() * 0.7,
+                    phase: Math.random() * Math.PI * 2,
+                });
+            }
+        }
+    }
+
+    static cycleMode() {
+        const idx = this.TYPES.indexOf(this.#mode);
+        const next = this.TYPES[(idx + 1) % this.TYPES.length];
+        this.setMode(next);
+        return next;
+    }
+
+    static update() {
+        this.#autoTimer++;
+        // Auto-rotate weather every ~3 minutes (3600 frames at 20 FPS)
+        if (this.#autoTimer >= 3600) {
+            this.#autoTimer = 0;
+            const pick = this.TYPES[Math.floor(Math.random() * this.TYPES.length)];
+            this.setMode(pick);
+            return;
+        }
+        if (this.#mode === 'clear' || this.#particles.length === 0) { return; }
+
+        const w = Math.max(120, Game.windowSizeScaled.x);
+        const h = Math.max(120, Game.windowSizeScaled.y);
+        for (const p of this.#particles) {
+            p.y += p.speed;
+            if (this.#mode === 'rain') {
+                p.x -= 0.7;
+            } else {
+                p.phase += 0.08;
+                p.x += Math.sin(p.phase) * (this.#mode === 'blossom' ? 0.6 : 0.3);
+            }
+            if (p.y > h) {
+                p.y = -4;
+                p.x = Math.random() * (w + 16);
+            }
+            if (p.x < -4) { p.x = w + 2; }
+            if (p.x > w + 4) { p.x = -2; }
+        }
+    }
+
+    static draw(ctx) {
+        if (this.#mode === 'clear' || this.#particles.length === 0) { return; }
+        if (this.#mode === 'rain') {
+            ctx.fillStyle = 'rgba(40, 80, 140, 0.10)';
+            ctx.fillRect(0, 0, Game.canvasBuffer.width, Game.canvasBuffer.height);
+            ctx.strokeStyle = 'rgba(160, 210, 255, 0.75)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (const p of this.#particles) {
+                ctx.moveTo(Math.round(p.x), Math.round(p.y));
+                ctx.lineTo(Math.round(p.x - 1.5), Math.round(p.y + 4));
+            }
+            ctx.stroke();
+        } else if (this.#mode === 'snow') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (const p of this.#particles) {
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+            }
+        } else if (this.#mode === 'blossom') {
+            ctx.fillStyle = 'rgba(255, 170, 200, 0.9)';
+            for (const p of this.#particles) {
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 2);
+            }
+        }
+    }
+}
+
 class Game {
 
     //Media folder URI
@@ -738,6 +830,8 @@ class Game {
             //Update object
             obj.update();
         }
+
+        WeatherSystem.update();
     };
 
     //Rendering
@@ -777,6 +871,11 @@ class Game {
 
             //Draw object
             obj.draw(this.contextBuffer);
+        }
+
+        //Draw weather particles over scene (outside decor mode)
+        if (!inDecorMode) {
+            WeatherSystem.draw(this.contextBuffer);
         }
 
         //Draw double bufffer into real canvas
