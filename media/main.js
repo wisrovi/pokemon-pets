@@ -674,7 +674,7 @@ function renderPokedex(preserveScroll) {
             const level = Math.min(pet.candyFed ?? 0, 100);
             const levelEl = document.createElement('span');
             levelEl.classList.add('pokedexLevel');
-            levelEl.innerText = `Lv. ${level}`;
+            levelEl.innerText = pet.nature ? `Lv. ${level} · ${pet.nature}` : `Lv. ${level}`;
             levelRow.appendChild(levelEl);
 
             // Friendship message
@@ -1675,7 +1675,7 @@ function handleGameMessage(message) {
                 if (pd && metaEl) {
                     const lv = Math.min(pd.candyFed ?? 0, 100);
                     const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-                    metaEl.innerText = `Lv.${lv} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+                    metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
                     if (unequipBtn) {
                         unequipBtn.hidden = !pd.heldItem;
                         if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -1788,7 +1788,8 @@ function handleSpawnMessage(message) {
             const form = (message.form ?? message.specie).toString();
             const sprite = (message.sprite ?? form).toString().toLowerCase().replaceAll(' ', '_');
             const spriteSize = message.spriteSize === 48 ? 48 : 32;
-            const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize); // NOSONAR - constructor registers in Game.pets
+            const nature = typeof message.nature === 'string' ? message.nature : 'Curious';
+            const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize, nature); // NOSONAR - constructor registers in Game.pets
             if (typeof message.x === 'number' && typeof message.y === 'number') {
                 pet.moveTo(new Vec2(message.x, message.y));
             }
@@ -2234,7 +2235,7 @@ function openPetInspectHud(petIndex) {
     if (pd) {
         const lv = Math.min(pd.candyFed ?? 0, 100);
         const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-        metaEl.innerText = `Lv.${lv} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+        metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
         if (unequipBtn) {
             unequipBtn.hidden = !pd.heldItem;
             if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
