@@ -532,7 +532,7 @@ class PetAI extends AI {
                 const bx = Math.max(0, Math.round(this.character.pos.x + this.character.size.x / 2 - 5));
                 const by = Math.max(0, Math.round(this.character.pos.y + this.character.size.y - 14));
                 this.character.remove();
-                vscode.postMessage({ type: 'capture_pet', index: petIndex, x: bx, y: by });
+                vscode.postMessage({ type: 'capture_pet', index: petIndex, x: bx, y: by, ballType: Game.selectedBallTier ?? 'poke' });
             }
             Game.setAction(Action.NONE);
             return;
