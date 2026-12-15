@@ -1,0 +1,369 @@
+/**
+ * Grid-based obstacle collision and A* pathfinding for characters.
+ * Works both in the browser webview (global `Navigation`) and in Node.js tests.
+ */
+class Navigation {
+    static CELL_SIZE = 8;
+    static FOOT_WIDTH = 12;
+    static FOOT_HEIGHT = 10;
+
+    static WATER_SPECIES = new Set([
+        'squirtle', 'wartortle', 'blastoise',
+        'totodile', 'croconaw', 'feraligatr',
+        'mudkip', 'marshtomp', 'swampert',
+        'piplup', 'prinplup', 'empoleon',
+        'oshawott', 'dewott', 'samurott',
+        'vaporeon',
+    ]);
+
+    /**
+     * Returns true if the given species or form name is a Water-type capable of swimming in ponds.
+     */
+    static isWaterSpecies(name) {
+        if (typeof name !== 'string') { return false; }
+        return Navigation.WATER_SPECIES.has(name.trim().toLowerCase());
+    }
+
+    /**
+     * Computes the ground-contact bounding box (feet) of a character at (x, y).
+     * Using the bottom footprint preserves 2.5D depth where sprites can pass
+     * behind the upper portion of tall trees, fences, and houses.
+     */
+    static getFootBox(x, y, spriteWidth, spriteHeight) {
+        const width = Math.min(Navigation.FOOT_WIDTH, Math.max(6, spriteWidth - 4));
+        const height = Math.min(Navigation.FOOT_HEIGHT, Math.max(6, spriteHeight));
+        return {
+            x: x + Math.floor((spriteWidth - width) / 2),
+            y: y + spriteHeight - height,
+            width,
+            height,
+        };
+    }
+
+    /**
+     * Extracts solid collision rectangles from active decorations.
+     * Water tiles (Pond) block their full area unless `options.allowWater` is true;
+     * tall solid structures block their 16px base footprint.
+     */
+    static getObstacleRects(decorations, options = {}) {
+        const rects = [];
+        if (!Array.isArray(decorations)) { return rects; }
+        const allowWater = Boolean(options && options.allowWater);
+
+        for (const decor of decorations) {
+            if (!decor || !decor.active) { continue; }
+            if (decor.isPlant || decor.moving || decor.isPendingPurchase) { continue; }
+
+            const isWater = Boolean(decor.isWater);
+            const isGround = decor.sortingLayer === -1;
+            if (isGround && !isWater) { continue; }
+            if (isWater && allowWater) { continue; }
+
+            const w = decor.size?.x ?? 16;
+            const h = decor.size?.y ?? 16;
+            const x = decor.pos?.x ?? 0;
+            const y = decor.pos?.y ?? 0;
+
+            if (isWater || h <= 16) {
+                rects.push({ x, y, width: w, height: h, isWater });
+            } else {
+                rects.push({ x, y: y + h - 16, width: w, height: 16, isWater: false });
+            }
+        }
+        return rects;
+    }
+
+    /**
+     * Axis-aligned bounding box overlap check (strictly overlapping, touching edges allowed).
+     */
+    static rectsOverlap(a, b) {
+        return (
+            a.x < b.x + b.width &&
+            a.x + a.width > b.x &&
+            a.y < b.y + b.height &&
+            a.y + a.height > b.y
+        );
+    }
+
+    /**
+     * Returns true if the character placed at top-left (x, y) collides with any obstacle.
+     */
+    static collidesAt(x, y, spriteWidth, spriteHeight, obstacles) {
+        if (!obstacles || obstacles.length === 0) { return false; }
+        const foot = Navigation.getFootBox(x, y, spriteWidth, spriteHeight);
+        for (let i = 0; i < obstacles.length; i++) {
+            if (Navigation.rectsOverlap(foot, obstacles[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Computes overlap area between character footbox at (x, y) and all obstacles.
+     * Used to let characters escape if a decoration was placed on top of them.
+     */
+    static overlapAreaAt(x, y, spriteWidth, spriteHeight, obstacles) {
+        if (!obstacles || obstacles.length === 0) { return 0; }
+        const foot = Navigation.getFootBox(x, y, spriteWidth, spriteHeight);
+        let area = 0;
+        for (let i = 0; i < obstacles.length; i++) {
+            const o = obstacles[i];
+            const ox = Math.max(0, Math.min(foot.x + foot.width, o.x + o.width) - Math.max(foot.x, o.x));
+            const oy = Math.max(0, Math.min(foot.y + foot.height, o.y + o.height) - Math.max(foot.y, o.y));
+            area += ox * oy;
+        }
+        return area;
+    }
+
+    /**
+     * Builds a boolean walkability grid for the given sprite size and bounds.
+     */
+    static buildGrid(spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles) {
+        const cell = Navigation.CELL_SIZE;
+        const cols = Math.max(1, Math.floor(Math.max(0, maxPosX) / cell) + 1);
+        const rows = Math.max(1, Math.floor(Math.max(0, maxPosY) / cell) + 1);
+        const walkable = new Uint8Array(cols * rows);
+
+        for (let r = 0; r < rows; r++) {
+            const py = Math.min(r * cell, Math.max(0, maxPosY));
+            for (let c = 0; c < cols; c++) {
+                const px = Math.min(c * cell, Math.max(0, maxPosX));
+                walkable[r * cols + c] = Navigation.collidesAt(px, py, spriteWidth, spriteHeight, obstacles) ? 0 : 1;
+            }
+        }
+
+        return { cols, rows, cell, walkable, maxPosX, maxPosY };
+    }
+
+    /**
+     * Finds the nearest walkable grid cell to (gx, gy) using breadth-first search.
+     */
+    static findNearestWalkableCell(grid, gx, gy, maxRadius = 15) {
+        const { cols, rows, walkable } = grid;
+        const clampC = Math.max(0, Math.min(cols - 1, gx));
+        const clampR = Math.max(0, Math.min(rows - 1, gy));
+        if (walkable[clampR * cols + clampC] === 1) {
+            return { c: clampC, r: clampR };
+        }
+
+        const visited = new Uint8Array(cols * rows);
+        const queue = [{ c: clampC, r: clampR, d: 0 }];
+        visited[clampR * cols + clampC] = 1;
+        let head = 0;
+
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        while (head < queue.length) {
+            const cur = queue[head++];
+            if (cur.d >= maxRadius) { continue; }
+            for (let i = 0; i < dirs.length; i++) {
+                const nc = cur.c + dirs[i][0];
+                const nr = cur.r + dirs[i][1];
+                if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) { continue; }
+                const idx = nr * cols + nc;
+                if (visited[idx]) { continue; }
+                if (walkable[idx] === 1) {
+                    return { c: nc, r: nr };
+                }
+                visited[idx] = 1;
+                queue.push({ c: nc, r: nr, d: cur.d + 1 });
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds a collision-free path from (startX, startY) to (targetX, targetY)
+     * using 8-directional A* pathfinding that routes around walls and water.
+     * Returns an array of { x, y } waypoints (excluding start), or [] if unreachable.
+     */
+    static findPath(startX, startY, targetX, targetY, spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles) {
+        if (!obstacles || obstacles.length === 0) {
+            return [{
+                x: Math.max(0, Math.min(maxPosX, Math.round(targetX))),
+                y: Math.max(0, Math.min(maxPosY, Math.round(targetY))),
+            }];
+        }
+
+        const grid = Navigation.buildGrid(spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles);
+        const { cols, rows, cell, walkable } = grid;
+
+        const startCellRaw = {
+            c: Math.max(0, Math.min(cols - 1, Math.round(startX / cell))),
+            r: Math.max(0, Math.min(rows - 1, Math.round(startY / cell))),
+        };
+        const goalCellRaw = {
+            c: Math.max(0, Math.min(cols - 1, Math.round(targetX / cell))),
+            r: Math.max(0, Math.min(rows - 1, Math.round(targetY / cell))),
+        };
+
+        const startCell = Navigation.findNearestWalkableCell(grid, startCellRaw.c, startCellRaw.r, 6);
+        const goalCell = Navigation.findNearestWalkableCell(grid, goalCellRaw.c, goalCellRaw.r, 12);
+        if (!startCell || !goalCell) { return []; }
+
+        const total = cols * rows;
+        const startIdx = startCell.r * cols + startCell.c;
+        const goalIdx = goalCell.r * cols + goalCell.c;
+
+        if (startIdx === goalIdx) {
+            const fx = Math.max(0, Math.min(maxPosX, goalCell.c * cell));
+            const fy = Math.max(0, Math.min(maxPosY, goalCell.r * cell));
+            return [{ x: fx, y: fy }];
+        }
+
+        const gScore = new Float32Array(total);
+        gScore.fill(Infinity);
+        const cameFrom = new Int32Array(total);
+        cameFrom.fill(-1);
+        const closed = new Uint8Array(total);
+        const inOpen = new Uint8Array(total);
+
+        const heuristic = (c1, r1, c2, r2) => {
+            const dx = Math.abs(c1 - c2);
+            const dy = Math.abs(r1 - r2);
+            return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+        };
+
+        // Min-heap entries: { idx, f }
+        const open = [{ idx: startIdx, f: heuristic(startCell.c, startCell.r, goalCell.c, goalCell.r) }];
+        gScore[startIdx] = 0;
+        inOpen[startIdx] = 1;
+
+        const dirs = [
+            [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+            [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
+        ];
+
+        let found = false;
+        let iterations = 0;
+        const maxIterations = total * 4 + 200;
+
+        while (open.length > 0 && iterations++ < maxIterations) {
+            // Pop lowest f
+            let bestPos = 0;
+            for (let i = 1; i < open.length; i++) {
+                if (open[i].f < open[bestPos].f) { bestPos = i; }
+            }
+            const current = open[bestPos];
+            open[bestPos] = open[open.length - 1];
+            open.pop();
+
+            const curIdx = current.idx;
+            inOpen[curIdx] = 0;
+            if (curIdx === goalIdx) {
+                found = true;
+                break;
+            }
+            closed[curIdx] = 1;
+
+            const cc = curIdx % cols;
+            const cr = Math.floor(curIdx / cols);
+
+            for (let d = 0; d < dirs.length; d++) {
+                const dc = dirs[d][0];
+                const dr = dirs[d][1];
+                const cost = dirs[d][2];
+                const nc = cc + dc;
+                const nr = cr + dr;
+
+                if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) { continue; }
+                const nIdx = nr * cols + nc;
+                if (closed[nIdx] || walkable[nIdx] === 0) { continue; }
+
+                // Prevent corner-cutting through diagonal gaps between walls/water
+                if (dc !== 0 && dr !== 0) {
+                    if (walkable[cr * cols + nc] === 0 || walkable[nr * cols + cc] === 0) {
+                        continue;
+                    }
+                }
+
+                const tentativeG = gScore[curIdx] + cost;
+                if (tentativeG < gScore[nIdx]) {
+                    cameFrom[nIdx] = curIdx;
+                    gScore[nIdx] = tentativeG;
+                    const f = tentativeG + heuristic(nc, nr, goalCell.c, goalCell.r);
+                    if (!inOpen[nIdx]) {
+                        inOpen[nIdx] = 1;
+                        open.push({ idx: nIdx, f });
+                    } else {
+                        for (let i = 0; i < open.length; i++) {
+                            if (open[i].idx === nIdx) { open[i].f = f; break; }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!found) { return []; }
+
+        // Reconstruct & simplify collinear waypoints
+        const rawCells = [];
+        let trace = goalIdx;
+        while (trace !== -1 && trace !== startIdx) {
+            rawCells.push({ c: trace % cols, r: Math.floor(trace / cols) });
+            trace = cameFrom[trace];
+        }
+        rawCells.reverse();
+        if (rawCells.length === 0) { return []; }
+
+        const waypoints = [];
+        let prevDc = null;
+        let prevDr = null;
+        let prevC = startCell.c;
+        let prevR = startCell.r;
+
+        for (let i = 0; i < rawCells.length; i++) {
+            const cur = rawCells[i];
+            const dc = cur.c - prevC;
+            const dr = cur.r - prevR;
+            if (prevDc !== null && (dc !== prevDc || dr !== prevDr)) {
+                waypoints.push({
+                    x: Math.min(maxPosX, prevC * cell),
+                    y: Math.min(maxPosY, prevR * cell),
+                });
+            }
+            prevDc = dc;
+            prevDr = dr;
+            prevC = cur.c;
+            prevR = cur.r;
+        }
+
+        const last = rawCells[rawCells.length - 1];
+        const finalX = (goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
+            !Navigation.collidesAt(Math.round(targetX), Math.round(targetY), spriteWidth, spriteHeight, obstacles))
+            ? Math.max(0, Math.min(maxPosX, Math.round(targetX)))
+            : Math.min(maxPosX, last.c * cell);
+        const finalY = (goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
+            !Navigation.collidesAt(Math.round(targetX), Math.round(targetY), spriteWidth, spriteHeight, obstacles))
+            ? Math.max(0, Math.min(maxPosY, Math.round(targetY)))
+            : Math.min(maxPosY, last.r * cell);
+
+        waypoints.push({ x: finalX, y: finalY });
+        return waypoints;
+    }
+
+    /**
+     * Picks a random walkable position within bounds (falls back to center if crowded).
+     */
+    static getRandomWalkablePoint(spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles) {
+        const safeMaxX = Math.max(0, Math.floor(maxPosX));
+        const safeMaxY = Math.max(0, Math.floor(maxPosY));
+        for (let attempt = 0; attempt < 25; attempt++) {
+            const x = Math.floor(Math.random() * (safeMaxX + 1));
+            const y = Math.floor(Math.random() * (safeMaxY + 1));
+            if (!Navigation.collidesAt(x, y, spriteWidth, spriteHeight, obstacles)) {
+                return { x, y };
+            }
+        }
+        const grid = Navigation.buildGrid(spriteWidth, spriteHeight, safeMaxX, safeMaxY, obstacles);
+        const cell = Navigation.findNearestWalkableCell(grid, Math.floor(grid.cols / 2), Math.floor(grid.rows / 2), 20);
+        if (cell) {
+            return { x: Math.min(safeMaxX, cell.c * grid.cell), y: Math.min(safeMaxY, cell.r * grid.cell) };
+        }
+        return { x: Math.floor(safeMaxX / 2), y: Math.floor(safeMaxY / 2) };
+    }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { Navigation };
+}
