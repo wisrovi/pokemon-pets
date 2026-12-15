@@ -319,8 +319,11 @@ class AI {
             }
         }
 
-        //Check action (30% chance to sleep if it can -> more active movement!)
-        if (this.#canSleep && !this.#isSleeping && Util.randomExclusive(100) < 30) {
+        const sleepChance = this.character?.nature === 'Lazy' ? 55
+            : this.character?.nature === 'Energetic' ? 15
+            : 30;
+        //Check action (sleep vs active movement based on nature)
+        if (this.#canSleep && !this.#isSleeping && Util.randomExclusive(100) < sleepChance) {
             //Animate sleep
             this.character.animate('sleep');
 
@@ -770,11 +773,13 @@ class Pokemon extends PokemonCharacter {
 
     #form = '';
     #generation = '';
+    #nature = 'Curious';
 
     get form() { return this.#form; }
     get generation() { return this.#generation; }
+    get nature() { return this.#nature; }
 
-    constructor(name, specie, generation, form, sprite, spriteSize = 32) {
+    constructor(name, specie, generation, form, sprite, spriteSize = 32, nature = 'Curious') {
         const size = spriteSize === 48 ? 48 : 32;
 
         const config = {
@@ -788,6 +793,9 @@ class Pokemon extends PokemonCharacter {
 
         this.#form = form;
         this.#generation = generation;
+        if (typeof nature === 'string' && nature.length > 0) {
+            this.#nature = nature;
+        }
         if (typeof Navigation !== 'undefined' && Navigation.isWaterSpecies(form)) {
             this._isWaterType = true;
         }
