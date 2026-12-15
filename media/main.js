@@ -706,6 +706,13 @@ function renderPokedex(preserveScroll) {
 
             info.appendChild(levelRow);
 
+            if (pet.evolutionHint) {
+                const evoEl = document.createElement('div');
+                evoEl.classList.add('pokedexEvoHint');
+                evoEl.innerText = pet.evolutionHint;
+                info.appendChild(evoEl);
+            }
+
             // HP bar
             const hp = pet.hp ?? 0;
             const maxHp = pet.maxHp ?? 50;
