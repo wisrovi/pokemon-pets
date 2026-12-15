@@ -186,6 +186,53 @@ function getPetSpriteUrl(pet) {
     return `${Game.mediaURI}sprites/${folder}/${raw}.png`;
 }
 
+function openHouseMenu(houseObj) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content || !houseObj) { return; }
+
+    const level = houseObj.level ?? 1;
+    if (title) { title.innerText = `${houseObj.ownerName}'s House (Lv.${level})`; }
+    content.innerHTML = '';
+
+    const info = document.createElement('div');
+    info.classList.add('ballModalInfo');
+    info.style.marginBottom = '6px';
+    info.innerText = `Style: ${Util.titleCase(houseObj.style)} · Rest bonus: +${15 * level} HP / +${20 * level} STA`;
+    content.appendChild(info);
+
+    const restBtn = document.createElement('button');
+    restBtn.type = 'button';
+    restBtn.classList.add('menuButton');
+    restBtn.innerText = `Rest at Home (+${15 * level} HP / +${20 * level} STA)`;
+    restBtn.onclick = () => {
+        Menus.close();
+        const owner = Game.pets.find(p => p.name === houseObj.ownerName);
+        if (owner) {
+            const doorPos = new Vec2(houseObj.pos.x, Math.min(owner.maxPosY, houseObj.pos.y + 18));
+            owner.ai.moveTowards(doorPos);
+            owner.ai.showMood();
+        }
+        vscode.postMessage({ type: 'pet_rest_in_house', ownerName: houseObj.ownerName });
+    };
+    content.appendChild(restBtn);
+
+    if (level < 3) {
+        const cost = level === 1 ? 200 : 400;
+        const upgBtn = document.createElement('button');
+        upgBtn.type = 'button';
+        upgBtn.classList.add('menuButton');
+        upgBtn.innerText = `Upgrade to Lv.${level + 1} (${cost}$)`;
+        upgBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'upgrade_house', id: houseObj.houseId });
+        };
+        content.appendChild(upgBtn);
+    }
+
+    Menus.toggle('ballMenu', true);
+}
+
 function openCapturedBallMenu(ballObj) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
