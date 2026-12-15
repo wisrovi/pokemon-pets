@@ -14,6 +14,7 @@ class AI {
     #finalTarget = new Vec2();
     #waypoints = [];
     #repathCount = 0;
+    #gatheringForHouse = false;
     
     get character() { return this.#character; }
     get state() { return this.#state; }
@@ -251,13 +252,39 @@ class AI {
         //Check if this pet owns a house under construction or completed
         if (this.character && Array.isArray(Game.houses) && Game.houses.length > 0) {
             const myHouse = Game.houses.find(h => h.ownerName === this.character.name);
-            if (myHouse && myHouse.progress < 100 && Util.randomExclusive(100) < 65) {
+            if (myHouse && myHouse.progress < 100 && Util.randomExclusive(100) < 70) {
+                // Step 1: If not carrying wood yet, gather materials from a plant/decor or garden edge
+                if (!this.character.carryingWood) {
+                    if (this.#gatheringForHouse) {
+                        this.#gatheringForHouse = false;
+                        this.character.carryingWood = true;
+                        this.setState(AI.SPECIAL);
+                        return;
+                    }
+                    const sources = [...Game.decoration.filter(d => d && d.active && !d.isWater && !d.isBridge && d.sortingLayer >= 0), ...Game.plants.filter(p => p && p.active)];
+                    let gatherTarget;
+                    if (sources.length > 0) {
+                        const src = sources[Util.randomExclusive(sources.length)];
+                        gatherTarget = new Vec2(
+                            Util.clamp(src.pos.x, 0, this.character.maxPosX),
+                            Util.clamp(src.pos.y + src.size.y, 0, this.character.maxPosY)
+                        );
+                    } else {
+                        gatherTarget = this.character.randomPoint;
+                    }
+                    this.#gatheringForHouse = true;
+                    this.moveTowards(gatherTarget);
+                    return;
+                }
+
+                // Step 2: Carrying wood -> deliver to house site and build (+25%)
                 const buildSpot = new Vec2(
                     Util.clamp(myHouse.x, 0, this.character.maxPosX),
                     Util.clamp(myHouse.y + 18, 0, this.character.maxPosY)
                 );
                 const dist = Math.hypot(this.character.pos.x - buildSpot.x, this.character.pos.y - buildSpot.y);
-                if (dist <= 20) {
+                if (dist <= 22) {
+                    this.character.carryingWood = false;
                     const next = Math.min(100, myHouse.progress + 25);
                     myHouse.progress = next;
                     vscode.postMessage({ type: 'update_house_progress', id: myHouse.id, progress: next });
@@ -645,6 +672,7 @@ class PokemonCharacter extends Character {
     #specie = '';
     #color = 'Color';
     _isWaterType = false;
+    carryingWood = false;
 
     get specie() { return this.#specie; }
     get color() { return this.#color; }
@@ -710,6 +738,15 @@ class PokemonCharacter extends Character {
             ctx.ellipse(cx, cy, 7 + pulse, 2.5, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
+        }
+
+        if (this.carryingWood) {
+            const lx = Math.round(this.pos.x + this.size.x / 2 - 4);
+            const ly = Math.round(this.pos.y - 3);
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(lx, ly, 8, 4);
+            ctx.fillStyle = '#d2b48c';
+            ctx.fillRect(lx + 6, ly + 1, 2, 2);
         }
 
         if (this.ai && typeof this.ai.drawMood === 'function') {
