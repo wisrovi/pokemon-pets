@@ -110,6 +110,132 @@ function toggleActionBall() {
     Game.setAction(Game.isAction(Action.BALL) ? Action.NONE : Action.BALL);
 }
 
+function toggleActionCaptureBall() {
+    Menus.close();
+    Game.setAction(Game.isAction(Action.CAPTURE_BALL) ? Action.NONE : Action.CAPTURE_BALL);
+}
+
+function syncHouses(list) {
+    for (const house of [...Game.houses]) {
+        house.remove();
+    }
+    Game.houses.length = 0;
+    if (Array.isArray(list)) {
+        for (const item of list) {
+            const obj = new PokemonHouseObject(item);
+            Game.houses.push(obj);
+        }
+    }
+    if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+}
+
+function buildOrVisitHouseForPet(pet) {
+    if (!pet) { return; }
+    const existing = Game.houses.find(h => h.ownerName === pet.name);
+    if (existing) {
+        const doorPos = new Vec2(
+            Util.clamp(existing.pos.x, 0, pet.maxPosX),
+            Util.clamp(existing.pos.y + 18, 0, pet.maxPosY)
+        );
+        pet.ai.moveTowards(doorPos);
+        if (existing.progress >= 100) {
+            vscode.postMessage({ type: 'pet_rest_in_house', ownerName: pet.name });
+        } else {
+            Game.showMessage(`${pet.name} is going to build their house!`);
+        }
+        return;
+    }
+
+    const styles = ['wood', 'stone', 'tent'];
+    const idx = Math.max(0, Game.pets.indexOf(pet));
+    const style = styles[idx % styles.length];
+    const obstacles = Game.getObstacles();
+    let hx = Math.round(Util.clamp(pet.pos.x, 16, Math.max(16, Game.windowSizeScaled.x - 48)) / 16) * 16;
+    let hy = Math.round(Util.clamp(pet.pos.y, 16, Math.max(16, Game.windowSizeScaled.y - 48)) / 16) * 16;
+    if (typeof Navigation !== 'undefined') {
+        const pt = Navigation.getRandomWalkablePoint(32, 32, Math.max(0, Game.windowSizeScaled.x - 32), Math.max(0, Game.windowSizeScaled.y - 32), obstacles);
+        hx = Math.round(pt.x / 16) * 16;
+        hy = Math.round(pt.y / 16) * 16;
+    }
+
+    vscode.postMessage({
+        type: 'add_house',
+        x: hx,
+        y: hy,
+        ownerName: pet.name,
+        style,
+    });
+}
+
+function syncCapturedBalls(list) {
+    for (const ball of [...Game.capturedBalls]) {
+        ball.remove();
+    }
+    Game.capturedBalls.length = 0;
+    if (!Array.isArray(list)) { return; }
+    for (const item of list) {
+        const obj = new CapturedPokeball(item);
+        Game.capturedBalls.push(obj);
+    }
+}
+
+function getPetSpriteUrl(pet) {
+    const raw = (pet.sprite ?? pet.specie).toString().toLowerCase().replaceAll(' ', '_');
+    if (raw.includes('/')) { return `${Game.mediaURI}sprites/${raw}.png`; }
+    const folder = (raw === 'meowth' || raw === 'golbat') ? 'wild-pokemons' : 'pokemons';
+    return `${Game.mediaURI}sprites/${folder}/${raw}.png`;
+}
+
+function openCapturedBallMenu(ballObj) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content || !ballObj?.petData) { return; }
+
+    const pet = ballObj.petData;
+    const level = Math.min(pet.candyFed ?? 0, 100);
+    if (title) { title.innerText = `${pet.name} (Lv. ${level})`; }
+    content.innerHTML = '';
+
+    const preview = document.createElement('div');
+    preview.classList.add('ballModalPreview');
+    const spriteSize = pet.spriteSize === 48 ? 48 : 32;
+    const img = document.createElement('img');
+    img.src = getPetSpriteUrl(pet);
+    img.alt = pet.name;
+    img.classList.add('pokedexSprite');
+    img.style.width = `${spriteSize}px`;
+    img.style.height = `${spriteSize}px`;
+    preview.appendChild(img);
+
+    const info = document.createElement('div');
+    info.classList.add('ballModalInfo');
+    info.innerText = `${pet.specie} · Lv. ${level}${pet.heldItem ? ' · Holding item' : ''}`;
+    preview.appendChild(info);
+    content.appendChild(preview);
+
+    const summonBtn = document.createElement('button');
+    summonBtn.type = 'button';
+    summonBtn.classList.add('menuButton');
+    summonBtn.innerText = `Summon ${pet.name}`;
+    summonBtn.onclick = () => {
+        Menus.close();
+        vscode.postMessage({ type: 'summon_captured_ball', id: ballObj.ballId });
+    };
+    content.appendChild(summonBtn);
+
+    const pickupBtn = document.createElement('button');
+    pickupBtn.type = 'button';
+    pickupBtn.classList.add('menuButton');
+    pickupBtn.innerText = 'Pick Up & Store Poké Ball';
+    pickupBtn.onclick = () => {
+        Menus.close();
+        vscode.postMessage({ type: 'pickup_captured_ball', id: ballObj.ballId });
+    };
+    content.appendChild(pickupBtn);
+
+    Menus.toggle('ballMenu', true);
+}
+
 function selectConsumable(id) {
     //Check if player has this item
     if (Game.getItemCount(id) <= 0) {
@@ -141,8 +267,44 @@ function openBackpack() {
     //Get owned items
     const inv = Game.inventory;
     const ownedIds = Object.keys(inv).filter(id => inv[id] > 0);
+    const storedBalls = Game.storedBalls ?? [];
 
-    if (ownedIds.length === 0) {
+    if (storedBalls.length > 0) {
+        const header = document.createElement('div');
+        header.classList.add('backpackSectionHeader');
+        header.innerText = `Stored Poké Balls (${storedBalls.length})`;
+        content.appendChild(header);
+
+        storedBalls.forEach((pet, idx) => {
+            const row = document.createElement('div');
+            row.classList.add('backpackRow');
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.classList.add('menuButton', 'storeButton');
+
+            const img = document.createElement('img');
+            img.src = getPetSpriteUrl(pet);
+            img.alt = pet.name;
+            img.classList.add('pokedexSprite');
+            img.style.width = '32px';
+            img.style.height = '32px';
+            btn.appendChild(img);
+
+            const label = document.createElement('span');
+            const lv = Math.min(pet.candyFed ?? 0, 100);
+            label.innerText = `${pet.name} (Lv. ${lv}) · Summon`;
+            btn.appendChild(label);
+            btn.onclick = () => {
+                Menus.close();
+                vscode.postMessage({ type: 'summon_stored_ball', index: idx });
+            };
+            row.appendChild(btn);
+            content.appendChild(row);
+        });
+    }
+
+    if (ownedIds.length === 0 && storedBalls.length === 0) {
         //Empty backpack
         const empty = document.createElement('span');
         empty.classList.add('menuButton');
@@ -191,6 +353,26 @@ function openBackpack() {
             element.appendChild(text);
 
             element.onclick = () => selectConsumable(id);
+            if (info && (info.category === 'stone' || info.category === 'candy')) {
+                element.draggable = true;
+                element.title = 'Click to use, or drag onto a Pokémon in the garden';
+                element.addEventListener('dragstart', (e) => {
+                    draggedConsumableId = id;
+                    if (e.dataTransfer) {
+                        e.dataTransfer.setData('text/plain', id);
+                        e.dataTransfer.effectAllowed = 'copy';
+                    }
+                    setTimeout(() => {
+                        const menusEl = document.getElementById('menus');
+                        if (menusEl) { menusEl.classList.add('draggingToCanvas'); }
+                    }, 0);
+                });
+                element.addEventListener('dragend', () => {
+                    draggedConsumableId = null;
+                    const menusEl = document.getElementById('menus');
+                    if (menusEl) { menusEl.classList.remove('draggingToCanvas'); }
+                });
+            }
             row.appendChild(element);
 
             //Sell buttons
@@ -234,6 +416,8 @@ function openBackpack() {
 
 //Pokédex
 let pokedexData = [];
+let draggedConsumableId = null;
+let inspectedPetIndex = -1;
 
 function openPokedex() {
     //Request fresh pet data from extension
@@ -291,6 +475,51 @@ function renderPokedex(preserveScroll) {
     const prevScroll = preserveScroll ? content.scrollTop : 0;
     content.innerHTML = '';
 
+    // Draggable evolution stones & Everstone tray
+    const stoneItems = ConsumableCatalog.filter(c => c.category === 'stone' && Game.getItemCount(c.id) > 0);
+    if (stoneItems.length > 0 && pokedexData.length > 0) {
+        const tray = document.createElement('div');
+        tray.classList.add('pokedexStoneTray');
+
+        const trayLabel = document.createElement('div');
+        trayLabel.classList.add('pokedexStoneTrayLabel');
+        trayLabel.innerText = 'Drag stone / Everstone onto a Pokémon:';
+        tray.appendChild(trayLabel);
+
+        const trayList = document.createElement('div');
+        trayList.classList.add('pokedexStoneList');
+        for (const stone of stoneItems) {
+            const chip = document.createElement('div');
+            chip.classList.add('pokedexStoneChip');
+            chip.draggable = true;
+            chip.title = `${stone.name} (x${Game.getItemCount(stone.id)}) - Drag onto a Pokémon`;
+
+            const icon = document.createElement('div');
+            icon.classList.add('pokedexStoneChipIcon');
+            icon.style.backgroundPosition = `${-stone.cursorOffset.x / 2}px ${-stone.cursorOffset.y / 2}px`;
+            chip.appendChild(icon);
+
+            const countSpan = document.createElement('span');
+            countSpan.innerText = `${stone.name.replace(' Stone', '')} x${Game.getItemCount(stone.id)}`;
+            chip.appendChild(countSpan);
+
+            chip.addEventListener('dragstart', (e) => {
+                draggedConsumableId = stone.id;
+                if (e.dataTransfer) {
+                    e.dataTransfer.setData('text/plain', stone.id);
+                    e.dataTransfer.effectAllowed = 'copy';
+                }
+            });
+            chip.addEventListener('dragend', () => {
+                draggedConsumableId = null;
+            });
+
+            trayList.appendChild(chip);
+        }
+        tray.appendChild(trayList);
+        content.appendChild(tray);
+    }
+
     if (pokedexData.length === 0) {
         const empty = document.createElement('span');
         empty.classList.add('pokedexEntry');
@@ -302,6 +531,26 @@ function renderPokedex(preserveScroll) {
             const entry = document.createElement('div');
             entry.classList.add('pokedexEntry');
 
+            // Accept dropped evolution stones / Everstone
+            entry.addEventListener('dragover', (e) => {
+                if (!draggedConsumableId) { return; }
+                e.preventDefault();
+                entry.classList.add('dragOver');
+            });
+            entry.addEventListener('dragleave', () => {
+                entry.classList.remove('dragOver');
+            });
+            entry.addEventListener('drop', (e) => {
+                e.preventDefault();
+                entry.classList.remove('dragOver');
+                const itemId = draggedConsumableId || e.dataTransfer?.getData('text/plain');
+                draggedConsumableId = null;
+                if (!itemId) { return; }
+                const petIndex = pokedexData.indexOf(pet);
+                if (petIndex < 0) { return; }
+                vscode.postMessage({ type: 'use_consumable', consumableId: itemId, index: petIndex });
+            });
+
             //Sprite column (pokemon + held item slot)
             const spriteCol = document.createElement('div');
             spriteCol.classList.add('pokedexSpriteCol');
@@ -309,8 +558,7 @@ function renderPokedex(preserveScroll) {
             //Sprite (sized per pokemon, vec 0,0)
             const spriteSize = pet.spriteSize === 48 ? 48 : 32;
             const sprite = document.createElement('img');
-            const spriteName = (pet.sprite ?? pet.specie).toString().toLowerCase().replaceAll(' ', '_');
-            sprite.src = `${Game.mediaURI}sprites/pokemons/${spriteName}.png`;
+            sprite.src = getPetSpriteUrl(pet);
             sprite.alt = pet.name;
             sprite.classList.add('pokedexSprite');
             sprite.style.width = `${spriteSize}px`;
@@ -334,9 +582,26 @@ function renderPokedex(preserveScroll) {
                         vscode.postMessage({ type: 'unequip_item', index: petIndex });
                     };
                     heldSlot.appendChild(itemIcon);
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.classList.add('pokedexRemoveStoneBtn');
+                    removeBtn.innerText = 'Remove';
+                    removeBtn.title = `Remove ${itemInfo.name}`;
+                    removeBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        const petIndex = pokedexData.indexOf(pet);
+                        if (petIndex < 0) { return; }
+                        vscode.postMessage({ type: 'unequip_item', index: petIndex });
+                    };
+                    spriteCol.appendChild(heldSlot);
+                    spriteCol.appendChild(removeBtn);
+                } else {
+                    spriteCol.appendChild(heldSlot);
                 }
+            } else {
+                spriteCol.appendChild(heldSlot);
             }
-            spriteCol.appendChild(heldSlot);
             entry.appendChild(spriteCol);
 
             //Info column
@@ -1350,6 +1615,26 @@ function handleGameMessage(message) {
         case 'pokedex':
             pokedexData = Array.isArray(message.value) ? message.value : [];
             renderPokedex(Menus.current === 'pokedex');
+            if (inspectedPetIndex >= 0 && !document.getElementById('petInspectHud')?.hidden) {
+                openPetInspectHud(inspectedPetIndex);
+            }
+            break;
+        case 'pokedex_silent':
+            pokedexData = Array.isArray(message.value) ? message.value : [];
+            if (inspectedPetIndex >= 0 && !document.getElementById('petInspectHud')?.hidden) {
+                const pd = pokedexData[inspectedPetIndex];
+                const metaEl = document.getElementById('petHudMeta');
+                const unequipBtn = document.getElementById('petHudUnequipBtn');
+                if (pd && metaEl) {
+                    const lv = Math.min(pd.candyFed ?? 0, 100);
+                    const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
+                    metaEl.innerText = `Lv.${lv} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+                    if (unequipBtn) {
+                        unequipBtn.hidden = !pd.heldItem;
+                        if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
+                    }
+                }
+            }
             break;
         case 'pet_stats':
             // Update cached pokedex data with fresh stats
@@ -1380,6 +1665,10 @@ function handleGameMessage(message) {
         case 'rename_pet':
             if (typeof message.index === 'number' && Game.pets[message.index]) {
                 Game.pets[message.index].name = message.name;
+                if (inspectedPetIndex === message.index) {
+                    const nameEl = document.getElementById('petHudName');
+                    if (nameEl) { nameEl.innerText = message.name; }
+                }
             }
             break;
         case 'harvest_result':
@@ -1452,9 +1741,22 @@ function handleSpawnMessage(message) {
             const form = (message.form ?? message.specie).toString();
             const sprite = (message.sprite ?? form).toString().toLowerCase().replaceAll(' ', '_');
             const spriteSize = message.spriteSize === 48 ? 48 : 32;
-            new Pokemon(name, specie, generation, form, sprite, spriteSize); // NOSONAR - constructor registers in Game.pets
+            const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize); // NOSONAR - constructor registers in Game.pets
+            if (typeof message.x === 'number' && typeof message.y === 'number') {
+                pet.moveTo(new Vec2(message.x, message.y));
+            }
             break;
         }
+        case 'captured_balls':
+            syncCapturedBalls(message.value);
+            break;
+        case 'houses':
+            syncHouses(message.value);
+            break;
+        case 'stored_balls':
+            Game.storedBalls = message.value;
+            if (Menus.current === 'backpack') { openBackpack(); }
+            break;
         case 'spawn_decor': {
             const pos = new Vec2(message.x, message.y);
             const category = message.category.toUpperCase().replaceAll(' ', '_');
@@ -1858,6 +2160,90 @@ document.onmouseleave = event => {
     Cursor.setIcon(Action.NONE);
 };
 
+function closePetInspectHud() {
+    inspectedPetIndex = -1;
+    const hud = document.getElementById('petInspectHud');
+    const renameRow = document.getElementById('petHudRenameRow');
+    if (hud) { hud.hidden = true; }
+    if (renameRow) { renameRow.hidden = true; }
+}
+
+function openPetInspectHud(petIndex) {
+    const pet = Game.pets[petIndex];
+    if (!pet) { closePetInspectHud(); return; }
+    inspectedPetIndex = petIndex;
+
+    const hud = document.getElementById('petInspectHud');
+    const nameEl = document.getElementById('petHudName');
+    const metaEl = document.getElementById('petHudMeta');
+    const unequipBtn = document.getElementById('petHudUnequipBtn');
+    const renameRow = document.getElementById('petHudRenameRow');
+    if (!hud || !nameEl || !metaEl) { return; }
+
+    nameEl.innerText = pet.name;
+    if (renameRow) { renameRow.hidden = true; }
+
+    const pd = pokedexData[petIndex];
+    if (pd) {
+        const lv = Math.min(pd.candyFed ?? 0, 100);
+        const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
+        metaEl.innerText = `Lv.${lv} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+        if (unequipBtn) {
+            unequipBtn.hidden = !pd.heldItem;
+            if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
+        }
+    } else {
+        metaEl.innerText = `${Util.titleCase(pet.specie)}`;
+        if (unequipBtn) { unequipBtn.hidden = true; }
+    }
+
+    hud.hidden = false;
+    vscode.postMessage({ type: 'request_pokedex_silent' });
+}
+
+document.body.addEventListener('dragover', (e) => {
+    if (!draggedConsumableId) { return; }
+    e.preventDefault();
+});
+
+document.body.addEventListener('drop', (e) => {
+    if (!draggedConsumableId) { return; }
+    e.preventDefault();
+    const itemId = draggedConsumableId;
+    draggedConsumableId = null;
+    const menusEl = document.getElementById('menus');
+    if (menusEl) { menusEl.classList.remove('draggingToCanvas'); }
+
+    const dropPos = new Vec2(
+        Math.floor(e.clientX / Game.scale),
+        Math.floor(e.clientY / Game.scale)
+    );
+    // Find nearest pet whose bounds contain dropPos (or within 20px)
+    let targetIndex = -1;
+    let bestDist = Infinity;
+    Game.pets.forEach((pet, idx) => {
+        if (pet.isPosInBounds(dropPos)) {
+            targetIndex = idx;
+            bestDist = 0;
+        } else if (bestDist > 0) {
+            const cx = pet.pos.x + pet.size.x / 2;
+            const cy = pet.pos.y + pet.size.y / 2;
+            const d = Math.hypot(dropPos.x - cx, dropPos.y - cy);
+            if (d < 28 && d < bestDist) {
+                bestDist = d;
+                targetIndex = idx;
+            }
+        }
+    });
+
+    if (targetIndex >= 0) {
+        Menus.close();
+        vscode.postMessage({ type: 'use_consumable', consumableId: itemId, index: targetIndex });
+    } else {
+        Game.showMessage('Drop onto a Pokémon!');
+    }
+});
+
 //Static UI events - wired here instead of inline on* attributes so the
 //Content-Security-Policy can disallow inline script entirely
 function wireStaticUiEvents() {
@@ -1886,7 +2272,7 @@ function wireStaticUiEvents() {
     stopMouse(menus);
     menus.addEventListener('click', () => Menus.close());
     menus.addEventListener('keydown', e => { if (e.key === 'Escape') { Menus.close(); } });
-    for (const id of ['actions', 'store', 'backpack', 'pokedex', 'badgesMenu']) {
+    for (const id of ['actions', 'store', 'backpack', 'pokedex', 'badgesMenu', 'ballMenu']) {
         const menu = document.getElementById(id);
         if (!menu) { continue; }
         menu.addEventListener('click', e => e.stopPropagation());
@@ -1896,6 +2282,8 @@ function wireStaticUiEvents() {
     //Actions menu
     on('actionsCloseBtn', () => Menus.close());
     on('actionsBallBtn', () => toggleActionBall());
+    on('actionsCaptureBallBtn', () => toggleActionCaptureBall());
+    on('ballCloseBtn', () => Menus.close());
     on('actionsPokedexBtn', () => openPokedex());
     on('actionsBackpackBtn', () => openBackpack());
     on('actionsStoreBtn', () => openStoreMenu());
@@ -1920,6 +2308,78 @@ function wireStaticUiEvents() {
     on('pokedexBtn', () => openPokedex());
     on('backpackBtn', () => openBackpack());
     on('candyBtn', () => selectConsumable('candy'));
+
+    //Pet Inspect HUD
+    const hud = document.getElementById('petInspectHud');
+    stopMouse(hud);
+    if (hud) {
+        hud.addEventListener('click', e => e.stopPropagation());
+    }
+    on('petHudCloseBtn', () => closePetInspectHud());
+    on('petHudRenameBtn', () => {
+        const row = document.getElementById('petHudRenameRow');
+        const input = document.getElementById('petHudRenameInput');
+        const pet = Game.pets[inspectedPetIndex];
+        if (!row || !input || !pet) { return; }
+        row.hidden = !row.hidden;
+        if (!row.hidden) {
+            input.value = pet.name;
+            input.focus();
+            input.select();
+        }
+    });
+    const saveInlineRename = () => {
+        const input = document.getElementById('petHudRenameInput');
+        if (!input || inspectedPetIndex < 0) { return; }
+        const newName = input.value.trim().slice(0, 20);
+        if (!newName) { return; }
+        vscode.postMessage({ type: 'rename_pet_inline', index: inspectedPetIndex, name: newName });
+        const row = document.getElementById('petHudRenameRow');
+        if (row) { row.hidden = true; }
+    };
+    on('petHudRenameSaveBtn', saveInlineRename);
+    const renameInput = document.getElementById('petHudRenameInput');
+    if (renameInput) {
+        renameInput.addEventListener('keydown', e => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { saveInlineRename(); }
+            if (e.key === 'Escape') {
+                const row = document.getElementById('petHudRenameRow');
+                if (row) { row.hidden = true; }
+            }
+        });
+    }
+    on('petHudPetBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const pet = Game.pets[inspectedPetIndex];
+        if (pet?.ai) {
+            pet.ai.playWithFriend(PetMoods.HEART);
+        }
+        vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
+    });
+    on('petHudCaptureBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const pet = Game.pets[inspectedPetIndex];
+        if (!pet) { return; }
+        const bx = Math.max(0, Math.round(pet.pos.x + pet.size.x / 2 - 5));
+        const by = Math.max(0, Math.round(pet.pos.y + pet.size.y - 14));
+        const idx = inspectedPetIndex;
+        closePetInspectHud();
+        pet.remove();
+        vscode.postMessage({ type: 'capture_pet', index: idx, x: bx, y: by });
+    });
+    on('petHudUnequipBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        vscode.postMessage({ type: 'unequip_item', index: inspectedPetIndex });
+    });
+    on('petHudHouseBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const pet = Game.pets[inspectedPetIndex];
+        if (!pet) { return; }
+        if (typeof buildOrVisitHouseForPet === 'function') {
+            buildOrVisitHouseForPet(pet);
+        }
+    });
 }
 wireStaticUiEvents();
 
