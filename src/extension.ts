@@ -357,6 +357,7 @@ function loadPet(pet: Pet): void {
         sprite,
         spriteSize,
         nature: pet.nature,
+        isShiny: pet.isShiny,
     });
 }
 
@@ -606,6 +607,7 @@ function refreshPokedex(): void {
         maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
         heldItem: p.heldItem,
         nature: p.nature,
+        isShiny: p.isShiny,
     })) });
 }
 
@@ -963,6 +965,7 @@ function handleCaptureWildPokemon(message: any): void {
         stamina: 50,
         friendship: 70,
         nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
+        isShiny: Math.random() < (1 / 64),
     };
 
     const ball: CapturedBall = {
@@ -1049,6 +1052,7 @@ function handleSummonStoredBall(message: any): void {
         sprite,
         spriteSize,
         nature: pet.nature,
+        isShiny: pet.isShiny,
     });
     webview.postMessage({ type: 'show_message', text: `Summoned ${pet.name}!` });
     refreshPokedex();
@@ -1441,6 +1445,7 @@ function handleRequestPokedexSilent(): void {
         maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
         heldItem: p.heldItem,
         nature: p.nature,
+        isShiny: p.isShiny,
     })) });
 }
 
@@ -1696,6 +1701,7 @@ async function addPetCommand(): Promise<void> {
     // Initialize friendship to random neutral value (50–99) and random nature
     pet.friendship = randomStartingFriendship();
     pet.nature = PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)];
+    pet.isShiny = Math.random() < (1 / 64);
 
     if (!canEditGame() || revision !== ownershipRevision) { return; }
     const added = saveManager.addPet(pet);
