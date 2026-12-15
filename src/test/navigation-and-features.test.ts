@@ -135,6 +135,19 @@ describe('Navigation (Obstacle Collision & A* Pathfinding)', () => {
     });
 
     /**
+     * Verifies that placing a bridge tile over a water tile makes that water cell
+     * walkable for land-based Pokemon.
+     */
+    it('allows crossing water ponds via wooden bridge tiles', () => {
+        const decorations = [
+            { active: true, isWater: true, sortingLayer: -1, pos: { x: 48, y: 32 }, size: { x: 16, y: 16 } },
+            { active: true, isBridge: true, sortingLayer: -0.5, pos: { x: 48, y: 32 }, size: { x: 16, y: 16 } },
+        ];
+        const obstacles = Navigation.getObstacleRects(decorations, { allowWater: false });
+        expect(obstacles).toHaveLength(0);
+    });
+
+    /**
      * Verifies that getRandomWalkablePoint never returns a position inside water or walls.
      */
     it('picks walkable random points outside obstacles', () => {
