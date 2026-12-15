@@ -52,7 +52,7 @@ Use the server to:
 - **Daily coding streaks** - Earn gold bonuses for consecutive coding days.
 - **Achievements & Badges** - 54 gym badges to earn, each tied to an achievement, from "feed your first candy" to "own all 8 Eevee evolutions". Locked badges show live progress bars; unlocking grants gold. Open **Badges** from the Actions menu.
 - **Daily Reward Calendar** - A monthly login calendar in the Badges menu: claim today's reward (gold, potions, candy, stones) each day you open VS Code. Miss a day and it stays missed - a full month earns a special badge. Resets every month.
-- **Pet playdates** - Pokémon occasionally walk up to each other and play, reacting with matching emotes and earning both a little friendship.
+- **Pet Playdates & Daycare Pokémon Eggs** - Pokémon occasionally walk up to each other and play, reacting with matching emotes and earning friendship. High-friendship playdates can discover a Pokémon Egg (or buy a Mystery Egg in Actions), which hatches when warmed by clicking it.
 - **Pokémon gift codes** - Share a single Pokémon with a friend: export a gift code to the clipboard, and they import it with one command.
 - **Settings Sync backup** - Your save is backed up through VS Code Settings Sync, so your Pokémon follow you to new machines automatically.
 - **Import / Export saves** - Backup and restore your save via clipboard.
