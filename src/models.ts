@@ -6,6 +6,9 @@ export const SAVE_VERSION = 1;
 /** Hard cap on candy fed to a single pet (level display caps at 100). */
 export const MAX_CANDY_FED = 1000;
 
+export type PetNature = 'Energetic' | 'Lazy' | 'Curious' | 'Shy' | 'Builder';
+export const PET_NATURES: readonly PetNature[] = ['Energetic', 'Lazy', 'Curious', 'Shy', 'Builder'];
+
 export type Pet = {
     name: string;
     specie: string;
@@ -18,6 +21,7 @@ export type Pet = {
     stamina?: number;
     friendship?: number;
     heldItem?: string;
+    nature?: PetNature;
 };
 
 /** Returns the maximum HP for a pet based on its level (candyFed). */
