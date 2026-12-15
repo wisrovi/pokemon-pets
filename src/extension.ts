@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
-import { CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -341,6 +341,7 @@ function initGame(): void {
     webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
     webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
     webview.postMessage({ type: 'houses', value: saveManager.save.houses });
+    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
 
     webview.postMessage({ type: 'init' });
 }
@@ -1098,6 +1099,122 @@ function handlePetsPlayed(message: any): void {
     checkAndHandleHeldItemEvolution(indexA);
     checkAndHandleHeldItemEvolution(indexB);
     bumpProgress('playdates');
+
+    // Daycare egg discovery when two high-friendship pets play
+    const petA = saveManager.save.pets[indexA];
+    const petB = saveManager.save.pets[indexB];
+    if (petA && petB && (petA.friendship ?? 0) >= 150 && (petB.friendship ?? 0) >= 150
+        && saveManager.save.eggs.length < 3 && Math.random() < 0.25) {
+        const parent = Math.random() < 0.5 ? petA : petB;
+        const egg: PokemonEgg = {
+            id: `egg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            x: 48 + Math.floor(Math.random() * 80),
+            y: 48 + Math.floor(Math.random() * 60),
+            specie: parent.specie,
+            steps: 0,
+            requiredSteps: 5,
+            isShiny: Math.random() < (1 / 64),
+        };
+        saveManager.save.eggs.push(egg);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+        webview.postMessage({ type: 'show_message', text: `🥚 ${petA.name} & ${petB.name} found a Pokémon Egg!` });
+    }
+}
+
+const MYSTERY_EGG_SPECIES = ['Eevee', 'Pikachu', 'Charmander', 'Bulbasaur', 'Squirtle', 'Togepi', 'Riolu'];
+
+function handleBuyMysteryEgg(): void {
+    const cost = 300;
+    if (saveManager.save.money < cost) {
+        webview.postMessage({ type: 'show_message', text: `Need ${cost}$ for a Mystery Egg!` });
+        return;
+    }
+    if (saveManager.save.eggs.length >= 4) {
+        webview.postMessage({ type: 'show_message', text: 'Hatch your current eggs first (max 4)!' });
+        return;
+    }
+    saveManager.updateMoney(saveManager.save.money - cost);
+    telemetry.trackGoldSpent(cost);
+    addProgress('goldSpentTotal', cost);
+
+    const specie = MYSTERY_EGG_SPECIES[Math.floor(Math.random() * MYSTERY_EGG_SPECIES.length)];
+    const egg: PokemonEgg = {
+        id: `egg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        x: 40 + Math.floor(Math.random() * 100),
+        y: 40 + Math.floor(Math.random() * 80),
+        specie,
+        steps: 0,
+        requiredSteps: 5,
+        isShiny: Math.random() < (1 / 64),
+    };
+    saveManager.save.eggs.push(egg);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'money', value: saveManager.save.money });
+    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+    webview.postMessage({ type: 'show_message', text: '🥚 Bought a Mystery Egg! Click it to warm & hatch it!' });
+}
+
+function handleWarmEgg(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    const idx = saveManager.save.eggs.findIndex(e => e.id === id);
+    if (idx < 0) { return; }
+    const egg = saveManager.save.eggs[idx];
+    egg.steps += 1;
+
+    if (egg.steps < egg.requiredSteps) {
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+        return;
+    }
+
+    // Hatch!
+    saveManager.save.eggs.splice(idx, 1);
+    const babySpecie = egg.specie || 'Eevee';
+    const speciesObj = Object.values(Pokemons).flat().find(s => s.name.toLowerCase() === babySpecie.toLowerCase());
+    const baseForm = speciesObj?.forms[0];
+    const baby: Pet = {
+        name: babySpecie,
+        specie: babySpecie,
+        color: 'generation 1',
+        form: baseForm?.name ?? babySpecie,
+        sprite: baseForm?.sprite ?? babySpecie.toLowerCase().replaceAll(' ', '_'),
+        spriteSize: baseForm?.spriteSize ?? 32,
+        candyFed: 0,
+        hp: 50,
+        stamina: 50,
+        friendship: 100,
+        nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
+        isShiny: egg.isShiny,
+    };
+
+    const maxPets = readMaxPokemon();
+    if (saveManager.save.pets.length < maxPets) {
+        saveManager.save.pets.push(baby);
+        saveManager.scheduleSave();
+        const { form, sprite, spriteSize } = normalizePet(baby);
+        webview.postMessage({
+            type: 'spawn_pet',
+            name: baby.name,
+            specie: baby.specie,
+            color: baby.color,
+            form,
+            sprite,
+            spriteSize,
+            nature: baby.nature,
+            isShiny: baby.isShiny,
+            x: egg.x,
+            y: egg.y,
+        });
+        webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.isShiny ? '✨ Shiny ' : ''}${baby.name}!` });
+        refreshPokedex();
+    } else {
+        saveManager.save.storedBalls.push(baby);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
+        webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.name} (stored in Backpack)!` });
+    }
+    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
 }
 
 let lastSparMs = 0;
@@ -1605,6 +1722,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     upgrade_house: handleUpgradeHouse,
     remove_house: handleRemoveHouse,
     pet_rest_in_house: handlePetRestInHouse,
+    buy_mystery_egg: handleBuyMysteryEgg,
+    warm_egg: handleWarmEgg,
     request_badges: () => handleRequestBadges(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
