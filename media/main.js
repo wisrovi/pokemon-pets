@@ -2348,6 +2348,16 @@ function wireStaticUiEvents() {
     on('actionsCloseBtn', () => Menus.close());
     on('actionsBallBtn', () => toggleActionBall());
     on('actionsCaptureBallBtn', () => toggleActionCaptureBall());
+    on('actionsBallTierBtn', () => {
+        const tiers = ['poke', 'great', 'ultra', 'master'];
+        const labels = { poke: 'Poké Ball', great: 'Great Ball', ultra: 'Ultra Ball', master: 'Master Ball' };
+        const cur = Game.selectedBallTier ?? 'poke';
+        const next = tiers[(tiers.indexOf(cur) + 1) % tiers.length];
+        Game.selectedBallTier = next;
+        const el = document.getElementById('actionsBallTier');
+        if (el) { el.innerText = `Ball Tier: ${labels[next]}`; }
+        Game.showMessage(`Selected ${labels[next]}!`);
+    });
     on('ballCloseBtn', () => Menus.close());
     on('actionsPokedexBtn', () => openPokedex());
     on('actionsBackpackBtn', () => openBackpack());
