@@ -658,6 +658,68 @@ class PokemonHouseObject extends GameObject {
 
 }
 
+//Pokemon Egg object resting in the garden
+class PokemonEggObject extends GameObject {
+
+    #eggId = '';
+    #steps = 0;
+    #requiredSteps = 5;
+
+    get isEgg() { return true; }
+    get eggId() { return this.#eggId; }
+
+    constructor(eggData) {
+        super({
+            active: true,
+            name: 'Pokémon Egg',
+            pos: new Vec2(eggData.x ?? 48, eggData.y ?? 48),
+            size: new Vec2(14, 16),
+        });
+        this.#eggId = eggData.id;
+        this.#steps = eggData.steps ?? 0;
+        this.#requiredSteps = eggData.requiredSteps ?? 5;
+    }
+
+    isPosInSprite(pos, canvas, ctx) {
+        return this.isPosInBounds(pos);
+    }
+
+    mouseUp(pos) {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        vscode.postMessage({ type: 'warm_egg', id: this.#eggId });
+        return true;
+    }
+
+    draw(ctx, options = {}) {
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const wobble = this.#steps >= this.#requiredSteps - 1 && (Game.frames % 16) < 4 ? 1 : 0;
+        const x = Math.round(pos.x) + wobble;
+        const y = Math.round(pos.y);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + 2, y + 14, 10, 2);
+
+        // Egg shell
+        ctx.fillStyle = '#f7f3e3';
+        ctx.fillRect(x + 3, y + 2, 8, 12);
+        ctx.fillRect(x + 2, y + 5, 10, 7);
+        ctx.fillRect(x + 4, y + 1, 6, 1);
+
+        // Green spots
+        ctx.fillStyle = '#4cd964';
+        ctx.fillRect(x + 4, y + 4, 2, 2);
+        ctx.fillRect(x + 8, y + 8, 3, 2);
+        ctx.fillRect(x + 4, y + 10, 2, 1);
+
+        // Hatch progress bar
+        ctx.fillStyle = '#222';
+        ctx.fillRect(x + 1, y - 3, 12, 2);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + 1, y - 3, Math.round(12 * (this.#steps / Math.max(1, this.#requiredSteps))), 2);
+    }
+}
+
 class WeatherSystem {
     static TYPES = ['clear', 'rain', 'snow', 'blossom'];
     static #mode = 'clear';
@@ -896,6 +958,7 @@ class Game {
     static #capturedBalls = [];  //List of CapturedPokeball objects on the floor
     static #storedBalls = [];    //List of Pet objects stored in backpack/PC
     static #houses = [];         //List of PokemonHouse objects in the garden
+    static #eggs = [];           //List of PokemonEggObject instances in the garden
     static #wildPokemonSpawner = new Timeout(() => vscode.postMessage({ type: 'spawn_wild_pokemon' }));
 
     static get objects() { return this.#objects; }
@@ -910,6 +973,7 @@ class Game {
     static get storedBalls() { return this.#storedBalls; }
     static set storedBalls(value) { this.#storedBalls = Array.isArray(value) ? value : []; }
     static get houses() { return this.#houses; }
+    static get eggs() { return this.#eggs; }
     static get wildPokemonSpawner() { return this.#wildPokemonSpawner; }
 
     static sortObjects = () => {
