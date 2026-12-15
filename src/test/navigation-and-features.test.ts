@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import { SaveManager } from '../save-manager';
+import { EvolutionService } from '../evolution';
 
 // Load the browser-compatible Navigation module directly via CommonJS require
 // so unit tests verify the exact same collision and A* pathfinding logic used in the webview.
@@ -219,5 +220,17 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
         expect(manager.save.pets[1].isShiny).toBeUndefined();
         expect(manager.save.eggs).toHaveLength(1);
         expect(manager.save.eggs[0].steps).toBe(5);
+    });
+
+    /**
+     * Verifies that EvolutionService.getEvolutionHint reports readable next-form
+     * requirements, Everstone lock, and max evolution state.
+     */
+    it('generates clear evolution hints for Pokedex display', () => {
+        const manager = new SaveManager('mock/storage');
+        const evo = new EvolutionService(manager);
+        expect(evo.getEvolutionHint({ name: 'B', specie: 'Bulbasaur', color: 'gen1', candyFed: 5 })).toContain('Ivysaur');
+        expect(evo.getEvolutionHint({ name: 'B', specie: 'Bulbasaur', color: 'gen1', heldItem: 'everstone' })).toBe('Blocked by Everstone');
+        expect(evo.getEvolutionHint({ name: 'V', specie: 'Bulbasaur', form: 'Venusaur', color: 'gen1', candyFed: 50 })).toBe('Max evolution');
     });
 });
