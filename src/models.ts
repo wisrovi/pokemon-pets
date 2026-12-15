@@ -44,11 +44,14 @@ export type Decoration = {
     name: string;
 };
 
+export type BallTier = 'poke' | 'great' | 'ultra' | 'master';
+
 export type CapturedBall = {
     id: string;
     x: number;
     y: number;
     pet: Pet;
+    ballType?: BallTier;
 };
 
 export type PokemonHouse = {
