@@ -22,6 +22,7 @@ export type Pet = {
     friendship?: number;
     heldItem?: string;
     nature?: PetNature;
+    isShiny?: boolean;
 };
 
 /** Returns the maximum HP for a pet based on its level (candyFed). */
