@@ -2413,6 +2413,30 @@ function wireStaticUiEvents() {
         }
         vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
     });
+    on('petHudSparBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        if (Game.pets.length < 2) {
+            Game.showMessage('Need at least 2 Pokémon to spar!');
+            return;
+        }
+        const petA = Game.pets[inspectedPetIndex];
+        const others = Game.pets.filter((_, i) => i !== inspectedPetIndex);
+        const petB = others[Util.randomExclusive(others.length)];
+        if (!petA || !petB) { return; }
+        const idxB = Game.pets.indexOf(petB);
+        const midX = Math.round((petA.pos.x + petB.pos.x) / 2);
+        const midY = Math.round((petA.pos.y + petB.pos.y) / 2);
+        petA.ai.moveTowards(new Vec2(Math.max(0, midX - 10), midY));
+        petB.ai.moveTowards(new Vec2(Math.min(petB.maxPosX, midX + 10), midY));
+        setTimeout(() => {
+            if (petA.active && petB.active) {
+                petA.ai.playWithFriend(PetMoods.MAD);
+                petB.ai.playWithFriend(PetMoods.MAD);
+                vscode.postMessage({ type: 'sparring_complete', indexA: inspectedPetIndex, indexB: idxB });
+            }
+        }, 1200);
+        closePetInspectHud();
+    });
     on('petHudCaptureBtn', () => {
         if (inspectedPetIndex < 0) { return; }
         const pet = Game.pets[inspectedPetIndex];
