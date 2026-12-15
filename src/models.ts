@@ -61,6 +61,16 @@ export type PokemonHouse = {
     level: number;      // 1..3
 };
 
+export type PokemonEgg = {
+    id: string;
+    x: number;
+    y: number;
+    specie: string;
+    steps: number;
+    requiredSteps: number;
+    isShiny?: boolean;
+};
+
 export type PlantInstance = {
     x: number;
     y: number;
@@ -136,6 +146,7 @@ export class Save {
     public capturedBalls: CapturedBall[] = [];
     public storedBalls: Pet[] = [];
     public houses: PokemonHouse[] = [];
+    public eggs: PokemonEgg[] = [];
     public decoration: Decoration[] = [];
     public plants: PlantInstance[] = [];
     public inventory: Inventory = {};
