@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { CapturedBall, Decoration, Pet, PlantInstance, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PET_NATURES, PlantInstance, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
 import { PlantTypes, Pokemons } from './game-data';
 import { Achievements } from './achievements';
 import { log } from './log';
@@ -361,6 +361,11 @@ export class SaveManager {
         // Validate heldItem (must be string or undefined)
         if (pet.heldItem !== undefined && typeof pet.heldItem !== 'string') {
             pet.heldItem = undefined;
+            updated = true;
+        }
+        // Validate nature (must be a known PetNature or undefined)
+        if (pet.nature !== undefined && !(PET_NATURES as readonly string[]).includes(pet.nature)) {
+            pet.nature = undefined;
             updated = true;
         }
         return updated;
