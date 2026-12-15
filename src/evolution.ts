@@ -110,6 +110,32 @@ export class EvolutionService {
         return undefined; // no forward evolution possible (all siblings)
     }
 
+    /** Returns a human-readable hint describing the next evolution requirement. */
+    public getEvolutionHint(pet: Pet): string {
+        if (pet.heldItem === EVERSTONE_ID) {
+            return 'Blocked by Everstone';
+        }
+        const next = this.getNextEvolution(pet);
+        if (!next) {
+            return 'Max evolution';
+        }
+        const parts: string[] = [];
+        if (next.candyNeeded > 0) {
+            parts.push(`${next.candyNeeded} candy`);
+        }
+        if (next.nextForm.requiredItem) {
+            parts.push(next.nextForm.requiredItem.replaceAll('_', ' '));
+        }
+        if (typeof next.nextForm.requiredFriendship === 'number') {
+            parts.push(`♥${next.nextForm.requiredFriendship}`);
+        }
+        if (next.nextForm.requiredTimeOfDay) {
+            parts.push(next.nextForm.requiredTimeOfDay);
+        }
+        const reqText = parts.length > 0 ? ` (${parts.join(' + ')})` : ' (Ready!)';
+        return `Next: ${next.nextForm.name}${reqText}`;
+    }
+
     /**
      * Feed candy to a pet at the given index.
      * Returns the evolution result (whether evolution happened, new totals, etc.).
