@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Decoration, Pet, PlantInstance, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PlantInstance, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
 import { PlantTypes, Pokemons } from './game-data';
 import { Achievements } from './achievements';
 import { log } from './log';
@@ -154,7 +154,8 @@ export class SaveManager {
         if (typeof this.save.version !== 'number') { this.save.version = SAVE_VERSION; }
         // Evaluate every validator, even when an earlier one changed a field.
         return [
-            this.validateMoney(), this.validatePets(), this.validateDecoration(),
+            this.validateMoney(), this.validatePets(), this.validateCapturedBalls(),
+            this.validateStoredBalls(), this.validateHouses(), this.validateDecoration(),
             this.validatePlants(), this.validateInventory(), this.validateMeta(), this.validateProgress(),
         ].some(Boolean);
     }
@@ -238,6 +239,88 @@ export class SaveManager {
 
         for (const pet of this.save.pets) {
             if (this.validatePet(pet)) { updated = true; }
+        }
+        return updated;
+    }
+
+    private validateCapturedBalls(): boolean {
+        let updated = false;
+        if (this.save.capturedBalls === undefined) {
+            this.save.capturedBalls = [];
+            return false;
+        }
+        if (!Array.isArray(this.save.capturedBalls)) {
+            this.save.capturedBalls = [];
+            return true;
+        }
+        const valid = this.save.capturedBalls.filter(
+            (b): b is CapturedBall => isPlainObject(b)
+                && typeof b.id === 'string' && b.id.length > 0
+                && typeof b.x === 'number' && Number.isFinite(b.x)
+                && typeof b.y === 'number' && Number.isFinite(b.y)
+                && isPlainObject(b.pet) && typeof b.pet.name === 'string' && typeof b.pet.specie === 'string',
+        );
+        if (valid.length !== this.save.capturedBalls.length) {
+            this.save.capturedBalls = valid;
+            updated = true;
+        }
+        for (const ball of this.save.capturedBalls) {
+            if (this.validatePet(ball.pet)) { updated = true; }
+        }
+        return updated;
+    }
+
+    private validateStoredBalls(): boolean {
+        let updated = false;
+        if (this.save.storedBalls === undefined) {
+            this.save.storedBalls = [];
+            return false;
+        }
+        if (!Array.isArray(this.save.storedBalls)) {
+            this.save.storedBalls = [];
+            return true;
+        }
+        const valid = this.save.storedBalls.filter(
+            (p): p is Pet => isPlainObject(p) && typeof p.name === 'string' && typeof p.specie === 'string',
+        );
+        if (valid.length !== this.save.storedBalls.length) {
+            this.save.storedBalls = valid;
+            updated = true;
+        }
+        for (const pet of this.save.storedBalls) {
+            if (this.validatePet(pet)) { updated = true; }
+        }
+        return updated;
+    }
+
+    private validateHouses(): boolean {
+        let updated = false;
+        if (this.save.houses === undefined) {
+            this.save.houses = [];
+            return false;
+        }
+        if (!Array.isArray(this.save.houses)) {
+            this.save.houses = [];
+            return true;
+        }
+        const validStyles = new Set(['wood', 'stone', 'tent']);
+        const valid = this.save.houses.filter(
+            (h): h is PokemonHouse => isPlainObject(h)
+                && typeof h.id === 'string' && h.id.length > 0
+                && typeof h.x === 'number' && Number.isFinite(h.x)
+                && typeof h.y === 'number' && Number.isFinite(h.y)
+                && typeof h.ownerName === 'string',
+        );
+        if (valid.length !== this.save.houses.length) {
+            this.save.houses = valid;
+            updated = true;
+        }
+        for (const house of this.save.houses) {
+            if (!validStyles.has(house.style)) { house.style = 'wood'; updated = true; }
+            const progress = Math.min(100, toNonNegativeInt(house.progress));
+            if (house.progress !== progress) { house.progress = progress; updated = true; }
+            const level = Math.max(1, Math.min(3, toNonNegativeInt(house.level) || 1));
+            if (house.level !== level) { house.level = level; updated = true; }
         }
         return updated;
     }
