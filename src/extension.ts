@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
-import { CapturedBall, Decoration, Pet, PetItem, PlantInstance, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -356,6 +356,7 @@ function loadPet(pet: Pet): void {
         form,
         sprite,
         spriteSize,
+        nature: pet.nature,
     });
 }
 
@@ -604,6 +605,7 @@ function refreshPokedex(): void {
         hp: p.hp ?? getMaxHp(p), stamina: p.stamina ?? getMaxStamina(p),
         maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
         heldItem: p.heldItem,
+        nature: p.nature,
     })) });
 }
 
@@ -960,6 +962,7 @@ function handleCaptureWildPokemon(message: any): void {
         hp: 50,
         stamina: 50,
         friendship: 70,
+        nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
     };
 
     const ball: CapturedBall = {
@@ -1045,6 +1048,7 @@ function handleSummonStoredBall(message: any): void {
         form,
         sprite,
         spriteSize,
+        nature: pet.nature,
     });
     webview.postMessage({ type: 'show_message', text: `Summoned ${pet.name}!` });
     refreshPokedex();
@@ -1404,6 +1408,7 @@ function handleRequestPokedexSilent(): void {
         hp: p.hp ?? getMaxHp(p), stamina: p.stamina ?? getMaxStamina(p),
         maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
         heldItem: p.heldItem,
+        nature: p.nature,
     })) });
 }
 
@@ -1655,8 +1660,9 @@ async function addPetCommand(): Promise<void> {
     pet.hp = getMaxHp(pet);
     pet.stamina = getMaxStamina(pet);
 
-    // Initialize friendship to random neutral value (50–99)
+    // Initialize friendship to random neutral value (50–99) and random nature
     pet.friendship = randomStartingFriendship();
+    pet.nature = PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)];
 
     if (!canEditGame() || revision !== ownershipRevision) { return; }
     const added = saveManager.addPet(pet);
@@ -1920,6 +1926,7 @@ async function importPokemonCommand(): Promise<void> {
     pet.hp = Math.min(getMaxHp(pet), pet.hp ?? getMaxHp(pet));
     pet.stamina = Math.min(getMaxStamina(pet), pet.stamina ?? getMaxStamina(pet));
     pet.friendship = pet.friendship ?? randomStartingFriendship();
+    pet.nature = pet.nature ?? PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)];
 
     if (!saveManager.addPet(pet)) {
         vscode.window.showWarningMessage(
