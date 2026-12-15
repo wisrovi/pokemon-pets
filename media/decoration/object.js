@@ -6,6 +6,8 @@ class Decoration extends GameObject {
     #isLamp = false;
     #isWater = false;
     #isBridge = false;
+    #isGate = false;
+    #gateOpen = false;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -15,6 +17,8 @@ class Decoration extends GameObject {
     get isLamp() { return this.#isLamp; }
     get isWater() { return this.#isWater; }
     get isBridge() { return this.#isBridge; }
+    get isGate() { return this.#isGate; }
+    get isOpen() { return this.#gateOpen; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -40,6 +44,7 @@ class Decoration extends GameObject {
         if (typeof preset.price === 'number') this.#price = preset.price;
         if (preset.isLamp === true) this.#isLamp = true;
         if (preset.isBridge === true) this.#isBridge = true;
+        if (preset.isGate === true) this.#isGate = true;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
             this.#isWater = true;
         }
@@ -141,6 +146,13 @@ class Decoration extends GameObject {
             this.#triggerQuickAction();
             return true;
         }
+        // Toggle openable fence gate outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#isGate) {
+            this.#gateOpen = !this.#gateOpen;
+            if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+            Game.showMessage(this.#gateOpen ? 'Gate opened' : 'Gate closed');
+            return true;
+        }
 
         if (!Game.isAction(Action.DECOR)) return false;
 
@@ -207,11 +219,33 @@ class Decoration extends GameObject {
     }
 
     isPosInSprite(pos, canvas, ctx) {
-        if (this.#isBridge) { return this.isPosInBounds(pos); }
+        if (this.#isBridge || this.#isGate) { return this.isPosInBounds(pos); }
         return super.isPosInSprite(pos, canvas, ctx);
     }
 
     draw(ctx, options = {}) {
+        if (this.#isGate) {
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            const x = Math.round(pos.x);
+            const y = Math.round(pos.y);
+            // Posts
+            ctx.fillStyle = '#6f4e37';
+            ctx.fillRect(x, y + 2, 3, 14);
+            ctx.fillRect(x + 13, y + 2, 3, 14);
+            if (this.#gateOpen) {
+                // Swung open side leaf
+                ctx.fillStyle = '#b57c4a';
+                ctx.fillRect(x + 2, y + 6, 3, 9);
+            } else {
+                // Closed bars
+                ctx.fillStyle = '#b57c4a';
+                ctx.fillRect(x + 3, y + 5, 10, 3);
+                ctx.fillRect(x + 3, y + 10, 10, 3);
+                ctx.fillStyle = '#f1c40f';
+                ctx.fillRect(x + 11, y + 8, 2, 2);
+            }
+            return;
+        }
         if (!this.#isBridge) {
             super.draw(ctx, options);
             return;
