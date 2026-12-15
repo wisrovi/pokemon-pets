@@ -177,8 +177,8 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
             version: 1,
             money: 100,
             pets: [
-                { name: 'Pika', specie: 'Pikachu', color: 'gen1', nature: 'Energetic' },
-                { name: 'Eevee', specie: 'Eevee', color: 'gen1', nature: 'InvalidNature' },
+                { name: 'Pika', specie: 'Pikachu', color: 'gen1', nature: 'Energetic', isShiny: true },
+                { name: 'Eevee', specie: 'Eevee', color: 'gen1', nature: 'InvalidNature', isShiny: 'yes' },
             ],
             decoration: [],
             plants: [],
@@ -210,6 +210,8 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
         expect(manager.save.houses[0].progress).toBe(100);
         expect(manager.save.houses[0].level).toBe(3);
         expect(manager.save.pets[0].nature).toBe('Energetic');
+        expect(manager.save.pets[0].isShiny).toBe(true);
         expect(manager.save.pets[1].nature).toBeUndefined();
+        expect(manager.save.pets[1].isShiny).toBeUndefined();
     });
 });
