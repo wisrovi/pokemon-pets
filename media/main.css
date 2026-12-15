@@ -1282,6 +1282,13 @@ body[cursor="none"] {
     background: rgba(241, 196, 15, 0.14);
 }
 
+.pokedexEvoHint {
+    font-size: 9px;
+    color: #b8d8ff;
+    opacity: 0.9;
+    margin-top: 1px;
+}
+
 .pokedexRemoveStoneBtn {
     appearance: none;
     margin-top: 2px;
