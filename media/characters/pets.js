@@ -243,6 +243,10 @@ class AI {
     }
 
     onUpdate_idle() {
+        if (this.#isSleeping && (Game.frames % 25) === 0 && typeof ParticleSystem !== 'undefined' && this.character) {
+            ParticleSystem.emit('zzz', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 1);
+        }
+
         //Timer didn't finish
         if (!this.timer.finished) { return; }
 
@@ -531,6 +535,9 @@ class PetAI extends AI {
             if (petIndex >= 0) {
                 const bx = Math.max(0, Math.round(this.character.pos.x + this.character.size.x / 2 - 5));
                 const by = Math.max(0, Math.round(this.character.pos.y + this.character.size.y - 14));
+                if (typeof ParticleSystem !== 'undefined') {
+                    ParticleSystem.emit('sparkle', bx + 5, by + 6, 6);
+                }
                 this.character.remove();
                 vscode.postMessage({ type: 'capture_pet', index: petIndex, x: bx, y: by, ballType: Game.selectedBallTier ?? 'poke' });
             }
@@ -562,6 +569,9 @@ class PetAI extends AI {
 
             //Set mood to heart
             this.#setHeartMood();
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('heart', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 6, 4);
+            }
         }
 
         //Show mood
@@ -742,6 +752,9 @@ class PokemonCharacter extends Character {
             ctx.ellipse(cx, cy, 7 + pulse, 2.5, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
+            if ((Game.frames % 18) === 0 && typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('splash', cx, cy, 2);
+            }
         }
 
         if (this.carryingWood) {
