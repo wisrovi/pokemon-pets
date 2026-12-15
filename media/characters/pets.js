@@ -753,6 +753,15 @@ class PokemonCharacter extends Character {
             ctx.fillRect(lx + 6, ly + 1, 2, 2);
         }
 
+        if (this.isShiny) {
+            const phase = Math.floor(Game.frames / 6) % 4;
+            const sx = Math.round(this.pos.x + 4 + ((phase * 7) % Math.max(8, this.size.x - 8)));
+            const sy = Math.round(this.pos.y + 2 + ((phase * 5) % Math.max(8, this.size.y - 10)));
+            ctx.fillStyle = '#ffd700';
+            ctx.fillRect(sx - 1, sy, 3, 1);
+            ctx.fillRect(sx, sy - 1, 1, 3);
+        }
+
         if (this.ai && typeof this.ai.drawMood === 'function') {
             this.ai.drawMood(ctx);
         }
@@ -774,12 +783,14 @@ class Pokemon extends PokemonCharacter {
     #form = '';
     #generation = '';
     #nature = 'Curious';
+    #isShiny = false;
 
     get form() { return this.#form; }
     get generation() { return this.#generation; }
     get nature() { return this.#nature; }
+    get isShiny() { return this.#isShiny; }
 
-    constructor(name, specie, generation, form, sprite, spriteSize = 32, nature = 'Curious') {
+    constructor(name, specie, generation, form, sprite, spriteSize = 32, nature = 'Curious', isShiny = false) {
         const size = spriteSize === 48 ? 48 : 32;
 
         const config = {
@@ -796,6 +807,7 @@ class Pokemon extends PokemonCharacter {
         if (typeof nature === 'string' && nature.length > 0) {
             this.#nature = nature;
         }
+        this.#isShiny = Boolean(isShiny);
         if (typeof Navigation !== 'undefined' && Navigation.isWaterSpecies(form)) {
             this._isWaterType = true;
         }
