@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { CapturedBall, Decoration, Pet, PET_NATURES, PlantInstance, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, Pet, PET_NATURES, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
 import { PlantTypes, Pokemons } from './game-data';
 import { Achievements } from './achievements';
 import { log } from './log';
@@ -155,7 +155,7 @@ export class SaveManager {
         // Evaluate every validator, even when an earlier one changed a field.
         return [
             this.validateMoney(), this.validatePets(), this.validateCapturedBalls(),
-            this.validateStoredBalls(), this.validateHouses(), this.validateDecoration(),
+            this.validateStoredBalls(), this.validateHouses(), this.validateEggs(), this.validateDecoration(),
             this.validatePlants(), this.validateInventory(), this.validateMeta(), this.validateProgress(),
         ].some(Boolean);
     }
@@ -321,6 +321,36 @@ export class SaveManager {
             if (house.progress !== progress) { house.progress = progress; updated = true; }
             const level = Math.max(1, Math.min(3, toNonNegativeInt(house.level) || 1));
             if (house.level !== level) { house.level = level; updated = true; }
+        }
+        return updated;
+    }
+
+    private validateEggs(): boolean {
+        let updated = false;
+        if (this.save.eggs === undefined) {
+            this.save.eggs = [];
+            return false;
+        }
+        if (!Array.isArray(this.save.eggs)) {
+            this.save.eggs = [];
+            return true;
+        }
+        const valid = this.save.eggs.filter(
+            (e): e is PokemonEgg => isPlainObject(e)
+                && typeof e.id === 'string' && e.id.length > 0
+                && typeof e.x === 'number' && Number.isFinite(e.x)
+                && typeof e.y === 'number' && Number.isFinite(e.y)
+                && typeof e.specie === 'string' && e.specie.length > 0,
+        );
+        if (valid.length !== this.save.eggs.length) {
+            this.save.eggs = valid;
+            updated = true;
+        }
+        for (const egg of this.save.eggs) {
+            const req = Math.max(1, toNonNegativeInt(egg.requiredSteps) || 5);
+            if (egg.requiredSteps !== req) { egg.requiredSteps = req; updated = true; }
+            const steps = Math.min(req, toNonNegativeInt(egg.steps));
+            if (egg.steps !== steps) { egg.steps = steps; updated = true; }
         }
         return updated;
     }
