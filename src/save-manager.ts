@@ -368,6 +368,11 @@ export class SaveManager {
             pet.nature = undefined;
             updated = true;
         }
+        // Validate isShiny (must be boolean or undefined)
+        if (pet.isShiny !== undefined && typeof pet.isShiny !== 'boolean') {
+            pet.isShiny = undefined;
+            updated = true;
+        }
         return updated;
     }
 
