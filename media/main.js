@@ -657,7 +657,7 @@ function renderPokedex(preserveScroll) {
 
             const nameEl = document.createElement('span');
             nameEl.classList.add('pokedexName');
-            nameEl.innerText = pet.name;
+            nameEl.innerText = pet.isShiny ? `✨ ${pet.name}` : pet.name;
             nameEl.title = 'Click to rename';
             nameEl.onclick = (e) => {
                 e.stopPropagation();
@@ -1789,7 +1789,8 @@ function handleSpawnMessage(message) {
             const sprite = (message.sprite ?? form).toString().toLowerCase().replaceAll(' ', '_');
             const spriteSize = message.spriteSize === 48 ? 48 : 32;
             const nature = typeof message.nature === 'string' ? message.nature : 'Curious';
-            const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize, nature); // NOSONAR - constructor registers in Game.pets
+            const isShiny = Boolean(message.isShiny);
+            const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize, nature, isShiny); // NOSONAR - constructor registers in Game.pets
             if (typeof message.x === 'number' && typeof message.y === 'number') {
                 pet.moveTo(new Vec2(message.x, message.y));
             }
@@ -2228,7 +2229,7 @@ function openPetInspectHud(petIndex) {
     const renameRow = document.getElementById('petHudRenameRow');
     if (!hud || !nameEl || !metaEl) { return; }
 
-    nameEl.innerText = pet.name;
+    nameEl.innerText = pet.isShiny ? `✨ ${pet.name}` : pet.name;
     if (renameRow) { renameRow.hidden = true; }
 
     const pd = pokedexData[petIndex];
