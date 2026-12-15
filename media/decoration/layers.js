@@ -2,5 +2,6 @@
 // Ground tiles must remain beneath pets, plants, and ordinary decorations.
 const DecorationLayer = Object.freeze({
     GROUND: -1,
+    BRIDGE: -0.5,
     DEFAULT: 0,
 });
