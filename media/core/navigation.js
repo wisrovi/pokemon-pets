@@ -67,6 +67,7 @@ class Navigation {
         for (const decor of decorations) {
             if (!decor || !decor.active) { continue; }
             if (decor.isPlant || decor.moving || decor.isPendingPurchase || decor.isBridge) { continue; }
+            if (decor.isGate && decor.isOpen) { continue; }
 
             const isWater = Boolean(decor.isWater);
             const isGround = decor.sortingLayer < 0;
