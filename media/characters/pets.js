@@ -294,7 +294,8 @@ class AI {
                 this.moveTowards(buildSpot);
                 return;
             }
-            if (myHouse && myHouse.progress >= 100 && Util.randomExclusive(100) < 20) {
+            const rainShelterChance = (typeof WeatherSystem !== 'undefined' && WeatherSystem.mode === 'rain') ? 55 : 20;
+            if (myHouse && myHouse.progress >= 100 && Util.randomExclusive(100) < rainShelterChance) {
                 const doorSpot = new Vec2(
                     Util.clamp(myHouse.x, 0, this.character.maxPosX),
                     Util.clamp(myHouse.y + 18, 0, this.character.maxPosY)
