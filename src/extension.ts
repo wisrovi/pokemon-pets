@@ -1096,6 +1096,38 @@ function handlePetsPlayed(message: any): void {
     bumpProgress('playdates');
 }
 
+let lastSparMs = 0;
+
+function handleSparringComplete(message: any): void {
+    const indexA = message.indexA;
+    const indexB = message.indexB;
+    if (!isValidIndex(indexA) || !isValidIndex(indexB) || indexA === indexB) { return; }
+    const petA = saveManager.save.pets[indexA];
+    const petB = saveManager.save.pets[indexB];
+    if (!petA || !petB) { return; }
+
+    const now = Date.now();
+    if (now - lastSparMs < 15_000) { return; }
+    lastSparMs = now;
+
+    addFriendship(indexA, 4);
+    addFriendship(indexB, 4);
+    checkAndHandleHeldItemEvolution(indexA);
+    checkAndHandleHeldItemEvolution(indexB);
+
+    const reward = 15;
+    saveManager.updateMoney(saveManager.save.money + reward);
+    telemetry.trackGoldEarned(reward);
+    addProgress('goldEarnedTotal', reward);
+
+    webview.postMessage({ type: 'money', value: saveManager.save.money, reward });
+    webview.postMessage({
+        type: 'show_message',
+        text: `${petA.name} & ${petB.name} finished a friendly spar! (+${reward}$, +4 ♥)`,
+    });
+    refreshPokedex();
+}
+
 function handleUseCandy(petIndex: unknown, currentCount: number): void {
     // Candy is always consumed
     saveManager.updateInventory('candy', currentCount - 1);
@@ -1540,6 +1572,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     wild_pokemon_caught: handleWildPokemonCaught,
     ball_caught: handleBallCaught,
     pets_played: handlePetsPlayed,
+    sparring_complete: handleSparringComplete,
     use_consumable: handleUseConsumable,
     buy_consumable: handleBuyConsumable,
     sell_consumable: handleSellConsumable,
