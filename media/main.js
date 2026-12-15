@@ -115,6 +115,19 @@ function toggleActionCaptureBall() {
     Game.setAction(Game.isAction(Action.CAPTURE_BALL) ? Action.NONE : Action.CAPTURE_BALL);
 }
 
+function syncEggs(list) {
+    for (const egg of [...Game.eggs]) {
+        egg.remove();
+    }
+    Game.eggs.length = 0;
+    if (Array.isArray(list)) {
+        for (const item of list) {
+            const obj = new PokemonEggObject(item);
+            Game.eggs.push(obj);
+        }
+    }
+}
+
 function syncHouses(list) {
     for (const house of [...Game.houses]) {
         house.remove();
@@ -1802,6 +1815,9 @@ function handleSpawnMessage(message) {
         case 'houses':
             syncHouses(message.value);
             break;
+        case 'eggs':
+            syncEggs(message.value);
+            break;
         case 'stored_balls':
             Game.storedBalls = message.value;
             if (Menus.current === 'backpack') { openBackpack(); }
@@ -2345,6 +2361,10 @@ function wireStaticUiEvents() {
         if (label) { label.innerText = `Weather: ${Util.titleCase(mode)}`; }
         Menus.close();
         Game.showMessage(`Weather: ${Util.titleCase(mode)}`);
+    });
+    on('actionsEggBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'buy_mystery_egg' });
     });
 
     //Badges menu
