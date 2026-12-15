@@ -5,6 +5,7 @@ class Decoration extends GameObject {
     #price = 0;
     #isLamp = false;
     #isWater = false;
+    #isBridge = false;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -13,6 +14,7 @@ class Decoration extends GameObject {
     get price() { return this.#price; }
     get isLamp() { return this.#isLamp; }
     get isWater() { return this.#isWater; }
+    get isBridge() { return this.#isBridge; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -37,6 +39,7 @@ class Decoration extends GameObject {
 
         if (typeof preset.price === 'number') this.#price = preset.price;
         if (preset.isLamp === true) this.#isLamp = true;
+        if (preset.isBridge === true) this.#isBridge = true;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
             this.#isWater = true;
         }
@@ -201,6 +204,52 @@ class Decoration extends GameObject {
 
     snapPos(pos) {
         return pos.div(this.#snap).toIntRound().mult(this.#snap);
+    }
+
+    isPosInSprite(pos, canvas, ctx) {
+        if (this.#isBridge) { return this.isPosInBounds(pos); }
+        return super.isPosInSprite(pos, canvas, ctx);
+    }
+
+    draw(ctx, options = {}) {
+        if (!this.#isBridge) {
+            super.draw(ctx, options);
+            return;
+        }
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+        const vertical = this.name.includes('Vertical');
+
+        // Water shadow beneath bridge
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.fillRect(x, y + 1, 16, 15);
+
+        if (vertical) {
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(x + 2, y, 12, 16);
+            // Planks
+            ctx.fillStyle = '#c18e5b';
+            for (let py = 1; py < 16; py += 4) {
+                ctx.fillRect(x + 3, y + py, 10, 3);
+            }
+            // Side rails
+            ctx.fillStyle = '#5c3a1b';
+            ctx.fillRect(x + 1, y, 2, 16);
+            ctx.fillRect(x + 13, y, 2, 16);
+        } else {
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(x, y + 2, 16, 12);
+            // Planks
+            ctx.fillStyle = '#c18e5b';
+            for (let px = 1; px < 16; px += 4) {
+                ctx.fillRect(x + px, y + 3, 3, 10);
+            }
+            // Top & bottom rails
+            ctx.fillStyle = '#5c3a1b';
+            ctx.fillRect(x, y + 1, 16, 2);
+            ctx.fillRect(x, y + 13, 16, 2);
+        }
     }
 
     #triggerQuickAction() {
