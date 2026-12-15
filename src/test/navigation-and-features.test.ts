@@ -195,6 +195,10 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
                 { id: 'h1', x: 64, y: 64, ownerName: 'Sparky', style: 'invalid_style', progress: 150, level: 9 },
                 { id: '', x: 0, y: 0, ownerName: 'Bad' },
             ],
+            eggs: [
+                { id: 'e1', x: 30, y: 40, specie: 'Togepi', steps: 10, requiredSteps: 5, isShiny: true },
+                { id: '', x: 0, y: 0, specie: 'Bad' },
+            ],
         });
         vi.mocked(fs.readFileSync).mockReturnValue(rawSave);
 
@@ -213,5 +217,7 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
         expect(manager.save.pets[0].isShiny).toBe(true);
         expect(manager.save.pets[1].nature).toBeUndefined();
         expect(manager.save.pets[1].isShiny).toBeUndefined();
+        expect(manager.save.eggs).toHaveLength(1);
+        expect(manager.save.eggs[0].steps).toBe(5);
     });
 });
