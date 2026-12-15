@@ -2336,6 +2336,14 @@ function wireStaticUiEvents() {
     on('actionsStoreBtn', () => openStoreMenu());
     on('actionsBadgesBtn', () => openBadges());
     on('actionsDecorBtn', () => toggleActionDecor());
+    on('actionsWeatherBtn', () => {
+        if (typeof WeatherSystem === 'undefined') { return; }
+        const mode = WeatherSystem.cycleMode();
+        const label = document.getElementById('actionsWeather');
+        if (label) { label.innerText = `Weather: ${Util.titleCase(mode)}`; }
+        Menus.close();
+        Game.showMessage(`Weather: ${Util.titleCase(mode)}`);
+    });
 
     //Badges menu
     on('badgesBackBtn', () => Menus.toggle('actions', true));
