@@ -1032,6 +1032,74 @@ class ParticleSystem {
     }
 }
 
+class ProjectileSystem {
+    static #projectiles = [];
+
+    static getMoveForSpecies(species) {
+        const s = (species || '').toLowerCase();
+        if (/(charmander|charmeleon|charizard|vulpix|ninetales|growlithe|arcanine|ponyta|rapidash|cyndaquil|quilava|typhlosion|torchic|combusken|blaziken|chimchar|fennekin|litten)/.test(s)) {
+            return { element: 'fire', name: 'Ember' };
+        }
+        if (/(squirtle|wartortle|blastoise|psyduck|poliwag|poliwhirl|magikarp|gyarados|lapras|vaporeon|totodile|croconaw|feraligatr|marill|wooper|mudkip|piplup|froakie)/.test(s)) {
+            return { element: 'water', name: 'Water Gun' };
+        }
+        if (/(bulbasaur|ivysaur|venusaur|oddish|bellsprout|chikorita|bayleef|meganium|treecko|grovyle|sceptile|turtwig|snivy|rowlet|leafeon)/.test(s)) {
+            return { element: 'grass', name: 'Razor Leaf' };
+        }
+        if (/(pikachu|raichu|pichu|magnemite|voltorb|electabuzz|jolteon|mareep|flaaffy|ampharos|plusle|minun|shinx|luxio|luxray)/.test(s)) {
+            return { element: 'electric', name: 'Thunderbolt' };
+        }
+        if (/(gastly|haunter|gengar|misdreavus|shuppet|banette|duskull|sableye|drifloon|litwick|umbreon)/.test(s)) {
+            return { element: 'ghost', name: 'Shadow Ball' };
+        }
+        return { element: 'normal', name: 'Quick Attack' };
+    }
+
+    static launch(fromX, fromY, toX, toY, element = 'normal') {
+        const colors = {
+            fire: ['#ff6b35', '#ffd166'],
+            water: ['#3498db', '#85c1e9'],
+            grass: ['#2ecc71', '#a9dfbf'],
+            electric: ['#f1c40f', '#fff9c4'],
+            ghost: ['#9b59b6', '#d7bde2'],
+            normal: ['#ecf0f1', '#bdc3c7'],
+        };
+        const [outer, inner] = colors[element] || colors.normal;
+        this.#projectiles.push({
+            x: fromX, y: fromY,
+            startX: fromX, startY: fromY,
+            targetX: toX, targetY: toY,
+            step: 0, maxSteps: 14,
+            element, outer, inner,
+        });
+    }
+
+    static update() {
+        for (let i = this.#projectiles.length - 1; i >= 0; i--) {
+            const pr = this.#projectiles[i];
+            pr.step++;
+            const t = pr.step / pr.maxSteps;
+            pr.x = pr.startX + (pr.targetX - pr.startX) * t;
+            pr.y = pr.startY + (pr.targetY - pr.startY) * t - Math.sin(t * Math.PI) * 6;
+            if (pr.step >= pr.maxSteps) {
+                ParticleSystem.emit(pr.element === 'water' ? 'splash' : 'sparkle', pr.targetX, pr.targetY, 7);
+                this.#projectiles.splice(i, 1);
+            }
+        }
+    }
+
+    static draw(ctx) {
+        for (const pr of this.#projectiles) {
+            const x = Math.round(pr.x);
+            const y = Math.round(pr.y);
+            ctx.fillStyle = pr.outer;
+            ctx.fillRect(x - 2, y - 2, 5, 5);
+            ctx.fillStyle = pr.inner;
+            ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+    }
+}
+
 class WeatherSystem {
     static TYPES = ['clear', 'rain', 'snow', 'blossom'];
     static #mode = 'clear';
@@ -1208,6 +1276,7 @@ class Game {
         WeatherSystem.update();
         SeasonSystem.update();
         FireflySystem.update();
+        ProjectileSystem.update();
         ParticleSystem.update();
 
         // Spawn occasional cleanable weeds (every ~90s, max 2)
@@ -1265,6 +1334,7 @@ class Game {
         if (!inDecorMode) {
             SeasonSystem.draw(this.contextBuffer);
             FireflySystem.draw(this.contextBuffer);
+            ProjectileSystem.draw(this.contextBuffer);
             ParticleSystem.draw(this.contextBuffer);
             WeatherSystem.draw(this.contextBuffer);
         }
