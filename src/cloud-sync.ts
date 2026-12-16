@@ -187,6 +187,24 @@ export class CloudSyncService {
         return data;
     }
 
+    public async forceRaid(
+        raiderPet: { specie: string; name: string; power: number },
+        nowMs = Date.now(),
+    ): Promise<{ dispatchedRaid?: { id?: string; targetName: string; raiderName: string } | null; error?: string } | null> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return { error: 'Not configured' }; }
+        if (!(await this.ensureRegistered())) { return { error: 'Auth failed' }; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/events/batch`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify({ commits: 0, testsPassed: 0, bugFixes: 0, force: true, raider: raiderPet }),
+        });
+        const data = await res.json().catch(() => ({})) as { etag?: string; error?: string; dispatchedRaid?: { id?: string; targetName: string; raiderName: string } | null };
+        if (data.etag) { this.lastEtag = data.etag; }
+        if (data.dispatchedRaid) { this.lastRaiderAt = nowMs; }
+        return data;
+    }
+
     public async resolveRaid(raidId: string, defenderWon: boolean, defenderPetName: string): Promise<{ summary?: string; etag?: string } | null> {
         const cfg = this.getConfig();
         if (!cfg || !this.isConfigured()) { return null; }
