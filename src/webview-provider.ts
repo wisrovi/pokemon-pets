@@ -9,11 +9,13 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     public static readonly viewType = 'pokemon-pets';
 
     private view?: vscode.WebviewView;
+    private panel?: vscode.WebviewPanel;
     private messageHandler?: MessageHandler;
     private visibilityHandler?: VisibilityHandler;
 
     /** Listeners tied to the currently resolved view; disposed on re-resolve. */
     private viewDisposables: vscode.Disposable[] = [];
+    private panelDisposables: vscode.Disposable[] = [];
 
     constructor(private readonly context: vscode.ExtensionContext) {}
 
@@ -27,13 +29,50 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         this.visibilityHandler = handler;
     }
 
-    /** Sends a message to the webview. */
+    /** Sends a message to the active webview(s). */
     public postMessage(message: unknown): void {
         this.view?.webview.postMessage(message);
+        this.panel?.webview.postMessage(message);
+    }
+
+    /** Opens or reveals a fullscreen editor-tab webview panel for the garden. */
+    public async openFullscreenTab(): Promise<void> {
+        if (this.panel) {
+            this.panel.reveal(vscode.ViewColumn.One);
+            return;
+        }
+        const panel = vscode.window.createWebviewPanel(
+            'pokemonPetsPanel',
+            'Pokemon Pets Garden',
+            vscode.ViewColumn.One,
+            {
+                enableScripts: true,
+                retainContextWhenHidden: true,
+                localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+            },
+        );
+        this.panel = panel;
+        panel.webview.html = await this.getHtmlContent(panel.webview);
+        this.panelDisposables.push(
+            panel.webview.onDidReceiveMessage(message => {
+                this.messageHandler?.(message);
+            }),
+            panel.onDidDispose(() => {
+                if (this.panel === panel) {
+                    this.panel = undefined;
+                    for (const d of this.panelDisposables) { d.dispose(); }
+                    this.panelDisposables = [];
+                }
+            }),
+        );
     }
 
     public dispose(): void {
         this.disposeViewListeners();
+        for (const d of this.panelDisposables) { d.dispose(); }
+        this.panelDisposables = [];
+        this.panel?.dispose();
+        this.panel = undefined;
     }
 
     private disposeViewListeners(): void {
