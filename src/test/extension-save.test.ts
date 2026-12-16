@@ -33,6 +33,13 @@ vi.mock('vscode', () => ({
         onDidChangeConfiguration: (handler: any) => { ui.onConfig = handler; return { dispose() {} }; },
         onDidSaveTextDocument: (handler: any) => { ui.onFileSave = handler; return { dispose() {} }; },
     },
+    tasks: {
+        onDidEndTaskProcess: () => ({ dispose() {} }),
+    },
+    languages: {
+        onDidChangeDiagnostics: () => ({ dispose() {} }),
+        getDiagnostics: () => [],
+    },
     window: {
         state: ui.state,
         onDidChangeWindowState: (handler: any) => { ui.onWindowState = handler; return { dispose() {} }; },
