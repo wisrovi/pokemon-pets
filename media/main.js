@@ -2487,6 +2487,9 @@ function handleSpawnMessage(message) {
         case 'arena_battle_start':
             if (Game.isArenaMode) { startTerminalArenaBattle(message); }
             break;
+        case 'arena_idle_leader':
+            if (Game.isArenaMode) { spawnArenaIdleLeader(message); }
+            break;
         case 'flow_state':
             applyFlowState(message);
             break;
@@ -3038,6 +3041,11 @@ function closePetInspectHud() {
 
 function pdLevel(pd) {
     return Math.min(100, Math.max(pd.level ?? 0, pd.candyFed ?? 0));
+}
+
+if (document.body?.dataset?.mode === 'terminal_arena') {
+    document.body.classList.add('terminal-arena');
+    if (typeof Game.setArenaMode === 'function') { Game.setArenaMode(true); }
 }
 
 const pokeApiCache = new Map();
@@ -3636,9 +3644,47 @@ function handleRaiderReturned(msg) {
 
 const spawnedRaidIds = new Set();
 
+let arenaIdleWalker = null;
+let arenaBattleActive = false;
+
+function spawnArenaIdleLeader(msg) {
+    if (arenaBattleActive) { return; }
+    if (arenaIdleWalker) {
+        arenaIdleWalker.active = false;
+        arenaIdleWalker.remove();
+        arenaIdleWalker = null;
+    }
+    const w = Math.max(240, Math.floor((Game.canvas?.width ?? 480) / (Game.scale || 1)));
+    const h = Math.max(80, Math.floor((Game.canvas?.height ?? 140) / (Game.scale || 1)));
+    const floorY = Math.max(16, h - 38);
+    const sp = (msg.specie ?? 'pikachu').toLowerCase();
+    const spr = (msg.sprite ?? sp).toString().toLowerCase().replaceAll(' ', '_');
+    const sz = msg.spriteSize === 48 ? 48 : 32;
+    const walker = new Pokemon(msg.name ?? 'Leader', sp, 'generation 1', {
+        form: sp,
+        spriteName: spr,
+        spriteSize: sz,
+        nature: 'Curious',
+        isShiny: Boolean(msg.isShiny),
+    });
+    const idx = Game.pets.indexOf(walker);
+    if (idx >= 0) { Game.pets.splice(idx, 1); }
+    walker.isWild = true;
+    walker.raiderLabel = `★ ${msg.name ?? 'Leader'}`;
+    walker.moveTo(new Vec2(Math.round(w * 0.25), floorY));
+    walker.ai?.moveTowards(new Vec2(Math.round(w * 0.72), floorY));
+    arenaIdleWalker = walker;
+}
+
 function startTerminalArenaBattle(msg) {
     if (msg.raidId && spawnedRaidIds.has(`arena_${msg.raidId}`)) { return; }
     if (msg.raidId) { spawnedRaidIds.add(`arena_${msg.raidId}`); }
+    arenaBattleActive = true;
+    if (arenaIdleWalker) {
+        arenaIdleWalker.active = false;
+        arenaIdleWalker.remove();
+        arenaIdleWalker = null;
+    }
 
     const w = Math.max(240, Math.floor((Game.canvas?.width ?? 480) / (Game.scale || 1)));
     const h = Math.max(80, Math.floor((Game.canvas?.height ?? 140) / (Game.scale || 1)));
@@ -3741,6 +3787,7 @@ function startTerminalArenaBattle(msg) {
         setTimeout(() => {
             leftFighter.active = false; leftFighter.remove();
             rightFighter.active = false; rightFighter.remove();
+            arenaBattleActive = false;
         }, 1800);
     }, endAt + 1800);
 }
