@@ -1,5 +1,13 @@
 -- D1 Schema for wPokemon Team Multiplayer (Quota-Safe)
 
+CREATE TABLE IF NOT EXISTS teams (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    is_public INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS trainers (
     id TEXT PRIMARY KEY,
     team_code TEXT NOT NULL,
