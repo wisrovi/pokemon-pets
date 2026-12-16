@@ -180,8 +180,13 @@ class Navigation {
      */
     static findNearestWalkableCell(grid, gx, gy, maxRadius = 15) {
         const { cols, rows, walkable } = grid;
-        const clampC = Math.max(0, Math.min(cols - 1, gx));
-        const clampR = Math.max(0, Math.min(rows - 1, gy));
+        if (!Number.isFinite(cols) || !Number.isFinite(rows) || cols <= 0 || rows <= 0) {
+            return { c: 0, r: 0 };
+        }
+        const safeGx = Number.isFinite(gx) ? gx : 0;
+        const safeGy = Number.isFinite(gy) ? gy : 0;
+        const clampC = Math.max(0, Math.min(cols - 1, safeGx));
+        const clampR = Math.max(0, Math.min(rows - 1, safeGy));
         if (walkable[clampR * cols + clampC] === 1) {
             return { c: clampC, r: clampR };
         }
@@ -217,10 +222,12 @@ class Navigation {
      * Returns an array of { x, y } waypoints (excluding start), or [] if unreachable.
      */
     static findPath(startX, startY, targetX, targetY, spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles) {
+        const safeMaxX = Number.isFinite(maxPosX) ? Math.max(0, maxPosX) : 0;
+        const safeMaxY = Number.isFinite(maxPosY) ? Math.max(0, maxPosY) : 0;
         if (!obstacles || obstacles.length === 0) {
             return [{
-                x: Math.max(0, Math.min(maxPosX, Math.round(targetX))),
-                y: Math.max(0, Math.min(maxPosY, Math.round(targetY))),
+                x: Math.max(0, Math.min(safeMaxX, Math.round(Number.isFinite(targetX) ? targetX : 0))),
+                y: Math.max(0, Math.min(safeMaxY, Math.round(Number.isFinite(targetY) ? targetY : 0))),
             }];
         }
 
