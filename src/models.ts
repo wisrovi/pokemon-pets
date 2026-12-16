@@ -44,6 +44,11 @@ export type Decoration = {
     name: string;
 };
 
+export type GardenLayoutSlot = {
+    name: string;
+    decoration: Decoration[];
+};
+
 export type BallTier = 'poke' | 'great' | 'ultra' | 'master';
 
 export type CapturedBall = {
@@ -151,6 +156,7 @@ export class Save {
     public houses: PokemonHouse[] = [];
     public eggs: PokemonEgg[] = [];
     public decoration: Decoration[] = [];
+    public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
     public plants: PlantInstance[] = [];
     public inventory: Inventory = {};
     public autoFeed: boolean = false;
