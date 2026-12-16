@@ -3618,7 +3618,7 @@ function openTeamSyncModal(data) {
     const formTitle = document.createElement('div');
     formTitle.classList.add('ballModalInfo');
     formTitle.style.marginTop = '6px';
-    formTitle.innerText = 'Cloudflare Worker Settings (Token saved in VS Code SecretStorage):';
+    formTitle.innerText = `Auto Identity: ${data.trainerName || 'trainer'} (${data.trainerId || 'auto'}) — Enter your Group Name:`;
     content.appendChild(formTitle);
 
     const makeInput = (id, placeholder, val, type = 'text') => {
@@ -3634,63 +3634,46 @@ function openTeamSyncModal(data) {
         return inp;
     };
 
-    const urlInp = makeInput('teamWorkerUrlInp', 'Worker URL (e.g. https://wpokemon-team.workers.dev)', data.workerUrl);
-    const teamInp = makeInput('teamCodeInp', 'Team Code (e.g. ECAPTURE)', data.teamCode);
-    const idInp = makeInput('teamTrainerIdInp', 'Trainer ID (e.g. william)', data.trainerId);
-    const nameInp = makeInput('teamTrainerNameInp', 'Display Name (e.g. William)', data.trainerName);
-    const tokInp = makeInput('teamTokenInp', 'Personal Secret Token (min 6 chars)', '', 'password');
+    const teamInp = makeInput('teamCodeInp', 'Group / Team Name (e.g. ECAPTURE_SQUAD)', data.teamCode);
 
     const saveBtn = document.createElement('button');
     saveBtn.type = 'button';
     saveBtn.classList.add('menuButton');
-    saveBtn.innerText = '💾 Save & Sync Now';
+    saveBtn.innerText = '💾 Save Group & Sync';
     saveBtn.onclick = () => {
         Menus.close();
         vscode.postMessage({
             type: 'save_cloud_setup',
-            workerUrl: urlInp.value,
             teamCode: teamInp.value,
-            trainerId: idInp.value,
-            trainerName: nameInp.value,
-            token: tokInp.value,
         });
     };
     content.appendChild(saveBtn);
 
+    const createGrpBtn = document.createElement('button');
+    createGrpBtn.type = 'button';
+    createGrpBtn.classList.add('menuButton');
+    createGrpBtn.innerText = '➕ Create Group';
+    createGrpBtn.onclick = () => {
+        vscode.postMessage({ type: 'create_team', code: teamInp.value, name: teamInp.value });
+    };
+    content.appendChild(createGrpBtn);
+
+    const joinGrpBtn = document.createElement('button');
+    joinGrpBtn.type = 'button';
+    joinGrpBtn.classList.add('menuButton');
+    joinGrpBtn.innerText = '🚪 Join Group';
+    joinGrpBtn.onclick = () => {
+        vscode.postMessage({ type: 'join_team', code: teamInp.value });
+    };
+    content.appendChild(joinGrpBtn);
+
     if (data.configured) {
-        const grpTitle = document.createElement('div');
-        grpTitle.classList.add('ballModalInfo');
-        grpTitle.style.marginTop = '8px';
-        grpTitle.innerText = '👥 Team Groups (Create / Join / Search — Raiders only battle inside your group):';
-        content.appendChild(grpTitle);
-
-        const grpCodeInp = makeInput('teamGroupCodeInp', 'Group Code (e.g. ECAPTURE)', '');
-        const grpNameInp = makeInput('teamGroupNameInp', 'Group Name (for Create, e.g. eCapture AI)', '');
-
-        const createGrpBtn = document.createElement('button');
-        createGrpBtn.type = 'button';
-        createGrpBtn.classList.add('menuButton');
-        createGrpBtn.innerText = '➕ Create Group';
-        createGrpBtn.onclick = () => {
-            vscode.postMessage({ type: 'create_team', code: grpCodeInp.value, name: grpNameInp.value });
-        };
-        content.appendChild(createGrpBtn);
-
-        const joinGrpBtn = document.createElement('button');
-        joinGrpBtn.type = 'button';
-        joinGrpBtn.classList.add('menuButton');
-        joinGrpBtn.innerText = '🚪 Join Group by Code';
-        joinGrpBtn.onclick = () => {
-            vscode.postMessage({ type: 'join_team', code: grpCodeInp.value });
-        };
-        content.appendChild(joinGrpBtn);
-
         const searchGrpBtn = document.createElement('button');
         searchGrpBtn.type = 'button';
         searchGrpBtn.classList.add('menuButton');
         searchGrpBtn.innerText = '🔍 Search Public Groups';
         searchGrpBtn.onclick = () => {
-            vscode.postMessage({ type: 'search_teams', query: grpCodeInp.value });
+            vscode.postMessage({ type: 'search_teams', query: teamInp.value });
         };
         content.appendChild(searchGrpBtn);
 
