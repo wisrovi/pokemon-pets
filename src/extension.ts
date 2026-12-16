@@ -2189,11 +2189,64 @@ async function handleCloudSaveUpload(): Promise<void> {
         webview.postMessage({ type: 'show_message', text: 'Configure Team Sync first!' });
         return;
     }
-    const ok = await cloudSync.uploadCloudSave(JSON.stringify(saveManager.save));
+    const res = await cloudSync.uploadCloudSave(JSON.stringify(saveManager.save));
+    if (res.skipped) {
+        webview.postMessage({ type: 'show_message', text: '☁ Cloud Save already up to date (0 writes).' });
+        return;
+    }
     webview.postMessage({
         type: 'show_message',
-        text: ok ? '☁ Cloud Save uploaded to Cloudflare D1!' : 'Cloud Save upload failed.',
+        text: res.ok
+            ? (res.delta ? '☁ Cloud Save delta synced to D1!' : '☁ Cloud Save uploaded to Cloudflare D1!')
+            : 'Cloud Save upload failed.',
     });
+}
+
+async function handleCreateTeam(message: any): Promise<void> {
+    if (!cloudSync?.isConfigured()) {
+        webview.postMessage({ type: 'show_message', text: 'Save Worker URL, Trainer ID & Token first!' });
+        return;
+    }
+    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
+    const name = typeof message.name === 'string' ? message.name.trim() : code;
+    const res = await cloudSync.createTeam(code, name, true);
+    if (!res.ok) {
+        webview.postMessage({ type: 'show_message', text: `❌ ${res.error ?? 'Could not create group'}` });
+        return;
+    }
+    if (res.team?.code) {
+        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
+    }
+    webview.postMessage({ type: 'show_message', text: `✅ Group '${res.team?.name}' (${res.team?.code}) created & joined!` });
+    await syncCloudTick(true);
+}
+
+async function handleJoinTeam(message: any): Promise<void> {
+    if (!cloudSync?.isConfigured()) {
+        webview.postMessage({ type: 'show_message', text: 'Save Worker URL, Trainer ID & Token first!' });
+        return;
+    }
+    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
+    const res = await cloudSync.joinTeam(code);
+    if (!res.ok) {
+        webview.postMessage({ type: 'show_message', text: `❌ ${res.error ?? 'Group not found'}` });
+        return;
+    }
+    if (res.team?.code) {
+        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
+    }
+    webview.postMessage({ type: 'show_message', text: `✅ Joined group '${res.team?.name}' (${res.team?.code})!` });
+    await syncCloudTick(true);
+}
+
+async function handleSearchTeams(message: any): Promise<void> {
+    if (!cloudSync?.isConfigured()) {
+        webview.postMessage({ type: 'show_message', text: 'Save Worker URL, Trainer ID & Token first!' });
+        return;
+    }
+    const query = typeof message.query === 'string' ? message.query.trim() : '';
+    const teams = await cloudSync.searchTeams(query);
+    webview.postMessage({ type: 'team_search_results', teams });
 }
 
 async function handleTriggerAutoTournament(): Promise<void> {
@@ -2484,6 +2537,9 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     save_cloud_setup: handleSaveCloudSetup,
     request_team_sync: handleRequestTeamSync,
     cloud_save_upload: handleCloudSaveUpload,
+    create_team: handleCreateTeam,
+    join_team: handleJoinTeam,
+    search_teams: handleSearchTeams,
     trigger_auto_tournament: handleTriggerAutoTournament,
     pet_rest_in_house: handlePetRestInHouse,
     house_neighbor_visit: handleHouseNeighborVisit,
