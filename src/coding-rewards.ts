@@ -29,6 +29,8 @@ export class CodingRewardsTracker {
     private readonly cooldowns = new Map<string, number>();
     /** Running count of rewarded saves (for friendship threshold). */
     private saveCount = 0;
+    private lastTaskRewardTime = 0;
+    private lastDiagRewardTime = 0;
 
     /** Process a file-save event. Returns a reward, or undefined if on cooldown / disabled. */
     public onFileSave(filePath: string, petCount: number, config: CodingRewardsConfig): RewardEvent | undefined {
@@ -99,5 +101,28 @@ export class CodingRewardsTracker {
             : -1;
 
         return { gold: config.pushGold, friendship, candyPetIndex };
+    }
+
+    /** Process a successful VS Code build/test task (exit code 0) with a 60s cooldown. */
+    public onTaskSuccess(petCount: number, config: CodingRewardsConfig, now: number = Date.now()): RewardEvent | undefined {
+        if (!config.enabled || petCount === 0) { return undefined; }
+        if (now - this.lastTaskRewardTime < 60_000) { return undefined; }
+        this.lastTaskRewardTime = now;
+        return { gold: 25, friendship: new Map<number, number>(), candyPetIndex: -1 };
+    }
+
+    /** Process clearing all workspace diagnostics errors (>0 -> 0) with a 60s cooldown. */
+    public onErrorsCleared(
+        prevErrors: number,
+        nextErrors: number,
+        petCount: number,
+        config: CodingRewardsConfig,
+        now: number = Date.now(),
+    ): RewardEvent | undefined {
+        if (!config.enabled || petCount === 0) { return undefined; }
+        if (prevErrors <= 0 || nextErrors !== 0) { return undefined; }
+        if (now - this.lastDiagRewardTime < 60_000) { return undefined; }
+        this.lastDiagRewardTime = now;
+        return { gold: 10, friendship: new Map<number, number>(), candyPetIndex: -1 };
     }
 }
