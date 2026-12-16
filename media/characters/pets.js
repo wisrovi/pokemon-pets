@@ -349,10 +349,15 @@ class AI {
             }
         }
 
-        const sleepChance = this.character?.nature === 'Lazy' ? 55
+        let sleepChance = this.character?.nature === 'Lazy' ? 55
             : this.character?.nature === 'Energetic' ? 15
             : 30;
-        //Check action (sleep vs active movement based on nature)
+        if (this.character?.isNocturnal) {
+            sleepChance = Game.nightOverlayActive ? 5 : Math.min(75, sleepChance + 20);
+        } else if (Game.nightOverlayActive) {
+            sleepChance = Math.min(80, sleepChance + 25);
+        }
+        //Check action (sleep vs active movement based on nature & nocturnal rhythm)
         if (this.#canSleep && !this.#isSleeping && Util.randomExclusive(100) < sleepChance) {
             //Animate sleep
             this.character.animate('sleep');
@@ -709,6 +714,16 @@ class PetAI extends AI {
 //Characters
 class PokemonCharacter extends Character {
 
+    static NOCTURNAL_SPECIES = new Set([
+        'gastly', 'haunter', 'gengar', 'misdreavus', 'mismagius', 'murkrow', 'honchkrow',
+        'sneasel', 'weavile', 'hoothoot', 'noctowl', 'zubat', 'golbat', 'crobat', 'umbreon',
+        'shuppet', 'banette', 'duskull', 'dusclops', 'dusknoir', 'sableye', 'absol',
+        'volbeat', 'illumise', 'drifloon', 'drifblim', 'stunky', 'skuntank', 'spiritomb',
+        'darkrai', 'zorua', 'zoroark', 'litwick', 'lampent', 'chandelure', 'noibat',
+        'noivern', 'rowlet', 'dartrix', 'decidueye', 'lunatone', 'clefairy', 'clefable',
+        'meowth', 'persian', 'vulpix', 'rattata', 'raticate', 'snorunt'
+    ]);
+
     // Pet info
     #specie = '';
     #color = 'Color';
@@ -718,6 +733,9 @@ class PokemonCharacter extends Character {
     get specie() { return this.#specie; }
     get color() { return this.#color; }
     get isWaterType() { return this._isWaterType; }
+    get isNocturnal() {
+        return PokemonCharacter.NOCTURNAL_SPECIES.has((this.#specie || '').toLowerCase());
+    }
 
     // Constructor
     constructor(name, specie, color, config = {}, config_ai = {}) {
