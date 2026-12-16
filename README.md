@@ -2,13 +2,19 @@
 
 <div align="center">
 
-An interactive Pokémon pet garden for VS Code — collect, evolve, decorate, train in Gyms, and team up via Cloudflare Workers + D1!
+**Turn every line of code into an adventure with your team!** Collect, evolve, build pixel-art gardens, and challenge your coworkers' Pokémon in the **Terminal Battle Arena** for **500-coin wagers** — with zero-setup **Office LAN P2P** and optional Cloudflare Workers + D1 sync.
 
 ![wPokemon](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
 <br>
 ![wPokemon](https://i.ibb.co/fY5VDhDX/pokegif2.gif)
 
 </div>
+
+## Why Install wPokemon with Your Team?
+
+- **Code to Power Up**: Every file save, Git commit (with `+25%` Conventional Commits bonus), branch switch, push, and passing test task earns **Gold, XP, and Friendship**—rewarding real engineering habits without taking you out of your editor.
+- **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **Raider** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (random 30s–120s) in the **Terminal Battle Arena** above your terminal bar, and bring your Pokémon home with **`+500$` Gold & XP**!
+- **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
 
 ## Key Technologies and Libraries
 - **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
@@ -81,6 +87,8 @@ For bug reports, feature requests, or contributions, please use the official rep
 - `pokemon-pets.maxPokemon`: maximum number of Pokémon you can have at once (`6`, max `12`)
 - `pokemon-pets.dayNightCycle`: toggles the day/night visual tinting
 - `pokemon-pets.syncSaveBackup`: back up the save via VS Code Settings Sync (`true`)
+- `pokemon-pets.syncBackend`: multiplayer sync transport (`"lan"` default for zero-quota Office LAN P2P, `"cloudflare"`, or `"off"`)
+- `pokemon-pets.arenaBattleDurationSeconds`: duration in seconds of each Terminal Battle Arena duel (`0` default = random `30s`–`120s`, or `5`–`180`)
 - `pokemon-pets.telemetry`: toggles local stats tracking
 - `pokemon-pets.rewards.enabled`: toggles coding activity rewards (`true`)
 - `pokemon-pets.rewards.saveGold`: gold earned per file save (`2`)
@@ -145,6 +153,14 @@ If you like this extension, please share it with your team and consider leaving 
 You might also enjoy my other extensions under the **wpipe** publisher:
 
 - **[WPipe Tools](https://marketplace.visualstudio.com/items?itemName=wpipe.wpipe-vscode)** - Productivity and pipeline tooling for VS Code.
+
+## Running Unit Tests (Docker)
+
+All unit tests run inside an isolated Docker container using **Vitest** (`./run_tests_docker.sh`):
+
+```bash
+./run_tests_docker.sh
+```
 
 ## Resource Consumption
 
