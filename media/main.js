@@ -198,6 +198,20 @@ function syncHouses(list) {
     if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
 }
 
+function syncGyms(list) {
+    for (const gym of [...Game.gyms]) {
+        gym.remove();
+    }
+    Game.gyms.length = 0;
+    if (Array.isArray(list)) {
+        for (const item of list) {
+            const obj = new PokemonGymObject(item);
+            Game.gyms.push(obj);
+        }
+    }
+    if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+}
+
 function buildOrVisitHouseForPet(pet) {
     if (!pet) { return; }
     const existing = Game.houses.find(h => h.ownerName === pet.name);
@@ -305,6 +319,108 @@ function openLayoutsMenu(slots) {
     Menus.toggle('ballMenu', true);
 }
 
+function openWeatherPickerMenu() {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content) { return; }
+    if (title) { title.innerText = 'Weather Control'; }
+    content.innerHTML = '';
+
+    const options = [
+        { id: 'auto', label: 'Auto (Rotate)' },
+        { id: 'clear', label: 'Clear' },
+        { id: 'rain', label: 'Rain' },
+        { id: 'snow', label: 'Snow' },
+        { id: 'blossom', label: 'Cherry Blossoms' },
+    ];
+    for (const opt of options) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.classList.add('menuButton');
+        btn.innerText = opt.label;
+        btn.onclick = () => {
+            if (typeof WeatherSystem !== 'undefined') {
+                if (opt.id === 'auto') {
+                    WeatherSystem.unlockAuto();
+                    const lbl = document.getElementById('actionsWeather');
+                    if (lbl) { lbl.innerText = 'Weather: Auto'; }
+                } else {
+                    WeatherSystem.setMode(opt.id, true);
+                    const lbl = document.getElementById('actionsWeather');
+                    if (lbl) { lbl.innerText = `Weather: ${Util.titleCase(opt.id)}`; }
+                }
+            }
+            Menus.close();
+            Game.showMessage(`Weather: ${opt.label}`);
+        };
+        content.appendChild(btn);
+    }
+    Menus.toggle('ballMenu', true);
+}
+
+function openTimeSettingsMenu() {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content) { return; }
+    if (title) { title.innerText = 'Day / Night Control'; }
+    content.innerHTML = '';
+
+    const modes = [
+        { id: 'auto', label: 'Auto (Clock)' },
+        { id: 'day', label: 'Force Day' },
+        { id: 'night', label: 'Force Night' },
+    ];
+    for (const m of modes) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.classList.add('menuButton');
+        btn.innerText = m.label;
+        btn.onclick = () => {
+            timeOverride = m.id;
+            const label = document.getElementById('actionsTime');
+            if (label) { label.innerText = `Time: ${Util.titleCase(m.id)}`; }
+            if (m.id === 'night') { updateNightOverlay('night', 0.48); }
+            else if (m.id === 'day') { updateNightOverlay('day', 0); }
+            else { updateNightOverlay(lastAutoDayNight.timeOfDay, lastAutoDayNight.opacity); }
+            Menus.close();
+            Game.showMessage(`Time: ${m.label}`);
+        };
+        content.appendChild(btn);
+    }
+
+    const row = document.createElement('div');
+    row.classList.add('ballModalInfo');
+    row.style.marginTop = '6px';
+    row.innerText = 'Nightfall Hour (0-23):';
+    content.appendChild(row);
+
+    const hourInput = document.createElement('input');
+    hourInput.type = 'number';
+    hourInput.min = '0';
+    hourInput.max = '23';
+    hourInput.value = '20';
+    hourInput.classList.add('menuSearchInput');
+    hourInput.style.marginBottom = '6px';
+    content.appendChild(hourInput);
+
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.classList.add('menuButton');
+    applyBtn.innerText = 'Apply Nightfall Hour';
+    applyBtn.onclick = () => {
+        const val = Math.max(0, Math.min(23, Math.floor(Number(hourInput.value) || 20)));
+        timeOverride = 'auto';
+        const label = document.getElementById('actionsTime');
+        if (label) { label.innerText = 'Time: Auto'; }
+        vscode.postMessage({ type: 'set_night_hours', nightStartHour: val });
+        Menus.close();
+        Game.showMessage(`Nightfall set to ${val}:00`);
+    };
+    content.appendChild(applyBtn);
+
+    Menus.toggle('ballMenu', true);
+}
+
 function renderTrainerCard(card) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
@@ -329,6 +445,35 @@ function renderTrainerCard(card) {
         content.appendChild(row);
     }
     Menus.toggle('ballMenu', true);
+}
+
+function generatePetChatReply(pet, prompt) {
+    const msg = (prompt || '').toLowerCase();
+    const sp = Util.titleCase(pet.specie || 'Pokemon');
+    const nature = pet.nature || 'Curious';
+    if (/(hello|hi|hola|hey)/.test(msg)) {
+        return `${sp}: ${nature === 'Shy' ? '...hi!' : 'Pika! Hello!'}`;
+    }
+    if (/(battle|fight|spar|gym|strong)/.test(msg)) {
+        return nature === 'Lazy' ? `${sp}: Maybe after a nap...` : `${sp}: Ready to battle!`;
+    }
+    if (/(hungry|food|berry|eat|comer)/.test(msg)) {
+        return `${sp}: Berries sound yummy!`;
+    }
+    if (/(sleep|night|tired|dormir)/.test(msg)) {
+        return Game.nightOverlayActive ? `${sp}: Cozy night vibes!` : `${sp}: Wide awake!`;
+    }
+    if (typeof WeatherSystem !== 'undefined' && WeatherSystem.mode === 'rain') {
+        return `${sp}: Splish splash rain!`;
+    }
+    const defaults = {
+        Energetic: `${sp}: Let's run around!`,
+        Lazy: `${sp}: *yawns happily*`,
+        Curious: `${sp}: What are we coding?`,
+        Shy: `${sp}: *smiles quietly*`,
+        Builder: `${sp}: Let's build more!`,
+    };
+    return defaults[nature] || `${sp}: Happy to be here!`;
 }
 
 function openSignpostMenu(signObj) {
@@ -445,6 +590,76 @@ function renderTournamentResult(res) {
     backBtn.innerText = 'Back to Roster';
     backBtn.onclick = () => openTournamentMenu();
     content.appendChild(backBtn);
+
+    Menus.toggle('ballMenu', true);
+}
+
+function openGymMenu(gymObj) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content || !gymObj) { return; }
+
+    if (title) { title.innerText = `🏟 ${gymObj.gymName} (Lv.${gymObj.level})`; }
+    content.innerHTML = '';
+
+    const info = document.createElement('div');
+    info.classList.add('ballModalInfo');
+    info.style.marginBottom = '6px';
+    info.innerText = `Prestige: ${gymObj.prestige} · Wins: ${gymObj.wins} · Medals: ${gymObj.medals} 🏅\nDefenders (${gymObj.assignedPets.length}/3): ${gymObj.assignedPets.join(', ') || 'None'}`;
+    content.appendChild(info);
+
+    const battleBtn = document.createElement('button');
+    battleBtn.type = 'button';
+    battleBtn.classList.add('menuButton');
+    battleBtn.innerText = '⚔ Challenge NPC Challenger';
+    battleBtn.onclick = () => {
+        Menus.close();
+        vscode.postMessage({ type: 'gym_challenge', gymId: gymObj.gymId });
+    };
+    content.appendChild(battleBtn);
+
+    if (gymObj.level < 3) {
+        const upCost = gymObj.level === 1 ? 400 : 800;
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.classList.add('menuButton');
+        upBtn.innerText = `⬆ Upgrade to Lv.${gymObj.level + 1} (${upCost}$)`;
+        upBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'upgrade_gym', gymId: gymObj.gymId });
+        };
+        content.appendChild(upBtn);
+    }
+
+    const rosterHeader = document.createElement('div');
+    rosterHeader.classList.add('ballModalInfo');
+    rosterHeader.style.marginTop = '6px';
+    rosterHeader.innerText = 'Assign / Remove Defenders (Passive XP + Auto-Defense):';
+    content.appendChild(rosterHeader);
+
+    for (const pet of Game.pets) {
+        if (!pet || pet.isWild) { continue; }
+        const assigned = gymObj.assignedPets.includes(pet.name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.classList.add('menuButton');
+        btn.innerText = assigned ? `✓ ${pet.name} (Defending - Remove)` : `+ Assign ${pet.name}`;
+        btn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'assign_gym_pet', gymId: gymObj.gymId, petName: pet.name });
+        };
+        content.appendChild(btn);
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.classList.add('menuButton');
+    removeBtn.innerText = '🗑 Demolish Gym (+250$ Refund)';
+    removeBtn.onclick = () => {
+        Menus.close();
+        vscode.postMessage({ type: 'remove_gym', gymId: gymObj.gymId });
+    };
+    content.appendChild(removeBtn);
 
     Menus.toggle('ballMenu', true);
 }
@@ -2201,6 +2416,8 @@ function handleSpawnMessage(message) {
             const nature = typeof message.nature === 'string' ? message.nature : 'Curious';
             const isShiny = Boolean(message.isShiny);
             const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize, nature, isShiny); // NOSONAR - constructor registers in Game.pets
+            pet.isRaider = Boolean(message.isRaider);
+            pet.raiderLabel = pet.isRaider ? '⚔ Raider' : '';
             if (typeof message.x === 'number' && typeof message.y === 'number') {
                 pet.moveTo(new Vec2(message.x, message.y));
             }
@@ -2211,6 +2428,33 @@ function handleSpawnMessage(message) {
             break;
         case 'houses':
             syncHouses(message.value);
+            break;
+        case 'gyms':
+            syncGyms(message.value);
+            break;
+        case 'gym_defense_event': {
+            if (message.text) { Game.showMessage(message.text); }
+            const targetGym = Game.gyms.find(g => g.gymId === message.gymId);
+            if (targetGym && typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit(message.won ? 'heart' : 'dust', targetGym.pos.x + 20, targetGym.pos.y + 12, 8);
+            }
+            break;
+        }
+        case 'raider_updated': {
+            for (let i = 0; i < Game.pets.length; i++) {
+                const p = Game.pets[i];
+                if (!p) { continue; }
+                p.isRaider = (i === message.petIndex) ? Boolean(message.isRaider) : false;
+                p.raiderLabel = p.isRaider ? '⚔ Raider' : '';
+            }
+            if (inspectedPetIndex >= 0) { openPetInspectHud(inspectedPetIndex); }
+            break;
+        }
+        case 'team_sync_state':
+            openTeamSyncModal(message);
+            break;
+        case 'incoming_raider':
+            spawnIncomingRaider(message);
             break;
         case 'eggs':
             syncEggs(message.value);
@@ -2533,7 +2777,49 @@ function tryStartPetPlay() {
 setInterval(tryStartPetPlay, PET_PLAY_CHECK_MS);
 
 //Cursor events
+let chainBuildState = null;
+let mapPanState = null;
+
+function computeChainGridPoints(startPos, endPos, stepX, stepY) {
+    const points = [];
+    const sx = Math.round(startPos.x / stepX) * stepX;
+    const sy = Math.round(startPos.y / stepY) * stepY;
+    const ex = Math.round(endPos.x / stepX) * stepX;
+    const ey = Math.round(endPos.y / stepY) * stepY;
+    const dx = Math.abs(ex - sx);
+    const dy = Math.abs(ey - sy);
+    const steps = Math.max(1, Math.round(Math.max(dx / stepX, dy / stepY)));
+    const seen = new Set();
+    for (let i = 0; i <= Math.min(steps, 25); i++) {
+        const t = i / steps;
+        const px = Math.round((sx + (ex - sx) * t) / stepX) * stepX;
+        const py = Math.round((sy + (ey - sy) * t) / stepY) * stepY;
+        const key = `${px},${py}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            points.push(new Vec2(px, py));
+        }
+    }
+    return points;
+}
+
 function handleDecorMouseDown(pos) {
+    // Chain build when a pending purchase is held
+    const pending = Game.decoration.find(d => d && d.isPendingPurchase);
+    if (pending && DecorMode.action === DecorMode.ACTION_MOVE) {
+        const stepX = Math.max(16, pending.size.x);
+        const stepY = Math.max(16, pending.size.y);
+        const start = pending.snapPos(pos);
+        chainBuildState = {
+            pending,
+            info: pending.pendingPurchase,
+            stepX,
+            stepY,
+            start,
+            points: [start],
+        };
+        return;
+    }
     //Sort objects
     Game.sortObjects();
 
@@ -2545,7 +2831,36 @@ function handleDecorMouseDown(pos) {
     }
 }
 
+document.body.addEventListener('contextmenu', (e) => {
+    if (mapPanState?.moved) { e.preventDefault(); }
+});
+
+document.body.addEventListener('mousemove', (event) => {
+    if (mapPanState) {
+        const dx = event.clientX - mapPanState.lastX;
+        const dy = event.clientY - mapPanState.lastY;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { mapPanState.moved = true; }
+        mapPanState.lastX = event.clientX;
+        mapPanState.lastY = event.clientY;
+        Game.panBy(-dx / Game.scale, -dy / Game.scale);
+        return;
+    }
+    if (chainBuildState) {
+        const { pending, stepX, stepY, start } = chainBuildState;
+        const pts = computeChainGridPoints(start, Cursor.posScaled, stepX, stepY);
+        chainBuildState.points = pts;
+        const totalCost = (pending.price || 0) * pts.length;
+        Game.chainBuildPreview = pts.length > 1
+            ? { points: pts, size: pending.size, affordable: Game.money >= totalCost }
+            : null;
+    }
+});
+
 document.body.onmousedown = event => {
+    if (event.button === 1 || event.button === 2 || (event.altKey && event.button === 0)) {
+        mapPanState = { lastX: event.clientX, lastY: event.clientY, moved: false };
+        return;
+    }
     //Menu open -> Ignore click
     if (Menus.current) { return; }
 
@@ -2559,6 +2874,36 @@ document.body.onmousedown = event => {
 };
 
 function handleDecorMouseUp(pos) {
+    if (chainBuildState) {
+        const { pending, info, points } = chainBuildState;
+        chainBuildState = null;
+        Game.chainBuildPreview = null;
+        if (points.length > 1 && info) {
+            const preset = DecorationPreset[info.category]?.[info.name];
+            const unitPrice = preset?.price ?? 0;
+            const maxAffordable = unitPrice > 0 ? Math.floor(Game.money / unitPrice) : points.length;
+            const toPlace = points.slice(0, Math.min(points.length, maxAffordable));
+            if (toPlace.length > 0) {
+                pending.cancelPendingPurchase();
+                const totalCost = unitPrice * toPlace.length;
+                if (totalCost > 0) { Game.setMoney(Game.money - totalCost); }
+                for (const pt of toPlace) {
+                    new Decoration(preset, { pos: pt }); // NOSONAR
+                    vscode.postMessage({
+                        type: 'add_decor',
+                        x: pt.x,
+                        y: pt.y,
+                        category: info.category,
+                        name: info.name,
+                        price: unitPrice,
+                    });
+                }
+                if (preset?.autoTileGroup) { Decoration.updateAutoTiling(preset.autoTileGroup); }
+                Game.showMessage(`Placed ${toPlace.length}x ${preset?.name ?? info.name}!`);
+                return;
+            }
+        }
+    }
     switch (DecorMode.action) {
         case DecorMode.ACTION_MOVE:
             for (const decoration of Game.decoration) { decoration.stopDragging(); }
@@ -2602,13 +2947,18 @@ function handleDefaultMouseUp(pos) {
         //Outside Build Mode, plain decorations never react to clicks - skip
         //them before the expensive pixel-perfect test (a getImageData GPU
         //readback per object; dozens of ground tiles would make clicks crawl)
-        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate && !obj.toyType) { continue; }
+        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate && !obj.toyType && !obj.shrineType && !obj.isGreenhousePot && !obj.isSignpost) { continue; }
         if (obj.checkMouseUp(pos)) { consumed = true; break; }
     }
     if (!consumed) { Game.setAction(Action.NONE); }
 }
 
 document.body.onmouseup = event => {
+    if (mapPanState) {
+        const wasMoved = mapPanState.moved;
+        mapPanState = null;
+        if (wasMoved) { return; }
+    }
     //Menu open -> Ignore click
     if (Menus.current) { return; }
 
@@ -2666,12 +3016,16 @@ function openPetInspectHud(petIndex) {
     const metaEl = document.getElementById('petHudMeta');
     const unequipBtn = document.getElementById('petHudUnequipBtn');
     const leaderBtn = document.getElementById('petHudLeaderBtn');
+    const raiderBtn = document.getElementById('petHudRaiderBtn');
     const renameRow = document.getElementById('petHudRenameRow');
+    const talkRow = document.getElementById('petHudTalkRow');
     if (!hud || !nameEl || !metaEl) { return; }
 
     nameEl.innerText = pet.isShiny ? `✨ ${pet.name}` : pet.name;
     if (renameRow) { renameRow.hidden = true; }
+    if (talkRow) { talkRow.hidden = true; }
     if (leaderBtn) { leaderBtn.innerText = Game.leaderPet === pet ? '★ Unset' : '★ Leader'; }
+    if (raiderBtn) { raiderBtn.innerText = pet.isRaider ? '⚔ Unset Raider' : '⚔ Raider'; }
 
     const pd = pokedexData[petIndex];
     if (pd) {
@@ -2849,18 +3203,21 @@ function toggleFocusTimer() {
         vscode.postMessage({ type: 'request_layouts' });
     });
     on('actionsTournamentBtn', () => openTournamentMenu());
+    on('actionsGymBtn', () => {
+        Menus.close();
+        const x = Math.round((Game.camera?.x ?? 0) + 110 + Game.gyms.length * 64);
+        const y = Math.round((Game.camera?.y ?? 0) + 64);
+        vscode.postMessage({ type: 'place_gym', x, y });
+    });
+    on('actionsTeamBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'request_team_sync' });
+    });
     on('actionsFullscreenBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'open_fullscreen_tab' });
     });
-    on('actionsWeatherBtn', () => {
-        if (typeof WeatherSystem === 'undefined') { return; }
-        const mode = WeatherSystem.cycleMode();
-        const label = document.getElementById('actionsWeather');
-        if (label) { label.innerText = `Weather: ${Util.titleCase(mode)}`; }
-        Menus.close();
-        Game.showMessage(`Weather: ${Util.titleCase(mode)}`);
-    });
+    on('actionsWeatherBtn', () => openWeatherPickerMenu());
     if (typeof SeasonSystem !== 'undefined') {
         const sLabel = document.getElementById('actionsSeason');
         if (sLabel) { sLabel.innerText = `Season: ${Util.titleCase(SeasonSystem.season)}`; }
@@ -2873,21 +3230,17 @@ function toggleFocusTimer() {
         Menus.close();
         Game.showMessage(`Season: ${Util.titleCase(next)}`);
     });
-    on('actionsTimeBtn', () => {
-        const order = ['auto', 'night', 'day'];
-        const next = order[(order.indexOf(timeOverride) + 1) % order.length];
-        timeOverride = next;
-        const label = document.getElementById('actionsTime');
-        if (label) { label.innerText = `Time: ${Util.titleCase(next)}`; }
-        if (next === 'night') {
-            updateNightOverlay('night', 0.48);
-        } else if (next === 'day') {
-            updateNightOverlay('day', 0);
-        } else {
-            updateNightOverlay(lastAutoDayNight.timeOfDay, lastAutoDayNight.opacity);
-        }
+    on('actionsTimeBtn', () => openTimeSettingsMenu());
+    on('actionsSpeedBtn', () => {
+        if (typeof Game === 'undefined' || typeof Game.setTimeScale !== 'function') { return; }
+        const order = [1, 2, 4];
+        const next = order[(order.indexOf(Game.timeScale) + 1) % order.length];
+        Game.setTimeScale(next);
+        const label = document.getElementById('actionsSpeed');
+        if (label) { label.innerText = `Speed: ${next}x`; }
+        vscode.postMessage({ type: 'set_time_scale', scale: next });
         Menus.close();
-        Game.showMessage(`Time: ${Util.titleCase(next)}`);
+        Game.showMessage(`Game Speed: ${next}x`);
     });
     on('actionsEggBtn', () => {
         Menus.close();
@@ -2999,6 +3352,32 @@ function toggleFocusTimer() {
         }
         vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
     });
+    on('petHudTalkBtn', () => {
+        const talkRow = document.getElementById('petHudTalkRow');
+        const talkInput = document.getElementById('petHudTalkInput');
+        if (talkRow) {
+            talkRow.hidden = !talkRow.hidden;
+            if (!talkRow.hidden && talkInput) {
+                talkInput.value = '';
+                talkInput.focus();
+            }
+        }
+    });
+    on('petHudTalkSendBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const p = Game.pets[inspectedPetIndex];
+        const talkInput = document.getElementById('petHudTalkInput');
+        const talkRow = document.getElementById('petHudTalkRow');
+        if (!p || !talkInput) { return; }
+        const reply = generatePetChatReply(p, talkInput.value);
+        if (typeof p.say === 'function') { p.say(reply, 95); }
+        p.ai.playWithFriend(PetMoods.HEART);
+        if (typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('heart', p.pos.x + p.size.x / 2, p.pos.y + 4, 4);
+        }
+        if (talkRow) { talkRow.hidden = true; }
+        vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
+    });
     on('petHudSparBtn', () => {
         if (inspectedPetIndex < 0) { return; }
         if (Game.pets.length < 2) {
@@ -3072,6 +3451,145 @@ function toggleFocusTimer() {
         }
         openPetInspectHud(inspectedPetIndex);
     });
+    on('petHudRaiderBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        vscode.postMessage({ type: 'toggle_raider', petIndex: inspectedPetIndex });
+    });
+}
+
+function spawnIncomingRaider(msg) {
+    const specie = (msg.raiderSpecie ?? 'pikachu').toLowerCase();
+    const visitor = new Pokemon(msg.raiderName ?? 'Raider', specie, 'generation 1', specie, specie, 32, 'Energetic', false);
+    // Remove from Game.pets so it stays a temporary visitor and isn't saved locally
+    const idx = Game.pets.indexOf(visitor);
+    if (idx >= 0) { Game.pets.splice(idx, 1); }
+    visitor.isWild = true;
+    visitor.raiderLabel = `⚔ De: ${msg.attackerName ?? 'Team'}`;
+    visitor.moveTo(new Vec2(4, 48));
+
+    const defender = Game.pets.find(p => p && p.name === msg.defenderName) ?? Game.pets[0];
+    if (defender) {
+        visitor.ai.moveTowards(defender.pos);
+        setTimeout(() => {
+            if (typeof ProjectileSystem !== 'undefined') {
+                ProjectileSystem.launch(visitor.pos, defender.pos, 'fire');
+                ProjectileSystem.launch(defender.pos, visitor.pos, 'normal');
+            }
+            if (typeof visitor.say === 'function') {
+                visitor.say(msg.defenderWon ? 'Good defense!' : 'Raided! ★', 80);
+            }
+            Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
+        }, 1200);
+    } else {
+        Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
+    }
+
+    setTimeout(() => {
+        visitor.ai.moveTowards(new Vec2(0, 48));
+        setTimeout(() => visitor.remove(), 1800);
+    }, 4500);
+}
+
+function openTeamSyncModal(data) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content) { return; }
+    if (title) { title.innerText = '🌐 Team Sync & Cloudflare Raids'; }
+    content.innerHTML = '';
+
+    if (data.configured && data.sync) {
+        const s = data.sync;
+        if (s.boss) {
+            const bossDiv = document.createElement('div');
+            bossDiv.classList.add('ballModalInfo');
+            bossDiv.innerText = `🐉 Weekly Boss: ${s.boss.boss_name} · HP ${s.boss.hp}/${s.boss.max_hp} · Defeated: ${s.boss.defeated_count}x`;
+            content.appendChild(bossDiv);
+        }
+        if (s.mission) {
+            const misDiv = document.createElement('div');
+            misDiv.classList.add('ballModalInfo');
+            misDiv.innerText = `🎯 Team Mission: ${s.mission.progress_commits}/${s.mission.goal_commits} commits`;
+            content.appendChild(misDiv);
+        }
+        if (s.latestTournament?.summary) {
+            const tourDiv = document.createElement('div');
+            tourDiv.classList.add('ballModalInfo');
+            tourDiv.innerText = `🏆 ${s.latestTournament.summary}`;
+            content.appendChild(tourDiv);
+        }
+        if (Array.isArray(s.leaderboard) && s.leaderboard.length > 0) {
+            const lbDiv = document.createElement('div');
+            lbDiv.classList.add('ballModalInfo');
+            lbDiv.style.marginTop = '4px';
+            lbDiv.innerText = '🏅 Leaderboard:\n' + s.leaderboard.map((r, i) =>
+                `${i + 1}. ${r.display_name} — ${r.code_score} pts · ${r.raid_stars}★ · ${r.defense_medals}🛡`
+            ).join('\n');
+            content.appendChild(lbDiv);
+        }
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.classList.add('menuButton');
+        uploadBtn.innerText = '☁ Upload Cloud Save to D1';
+        uploadBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'cloud_save_upload' });
+        };
+        content.appendChild(uploadBtn);
+
+        const tourBtn = document.createElement('button');
+        tourBtn.type = 'button';
+        tourBtn.classList.add('menuButton');
+        tourBtn.innerText = '🏆 Run Auto-Tournament';
+        tourBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'trigger_auto_tournament' });
+        };
+        content.appendChild(tourBtn);
+    }
+
+    const formTitle = document.createElement('div');
+    formTitle.classList.add('ballModalInfo');
+    formTitle.style.marginTop = '6px';
+    formTitle.innerText = 'Cloudflare Worker Settings (Token saved in VS Code SecretStorage):';
+    content.appendChild(formTitle);
+
+    const makeInput = (id, placeholder, val, type = 'text') => {
+        const inp = document.createElement('input');
+        inp.id = id;
+        inp.type = type;
+        inp.placeholder = placeholder;
+        inp.value = val ?? '';
+        inp.style.width = '100%';
+        inp.style.marginBottom = '4px';
+        inp.style.padding = '4px';
+        content.appendChild(inp);
+        return inp;
+    };
+
+    const urlInp = makeInput('teamWorkerUrlInp', 'Worker URL (e.g. https://wpokemon-team.workers.dev)', data.workerUrl);
+    const teamInp = makeInput('teamCodeInp', 'Team Code (e.g. ECAPTURE)', data.teamCode);
+    const idInp = makeInput('teamTrainerIdInp', 'Trainer ID (e.g. william)', data.trainerId);
+    const nameInp = makeInput('teamTrainerNameInp', 'Display Name (e.g. William)', data.trainerName);
+    const tokInp = makeInput('teamTokenInp', 'Personal Secret Token (min 6 chars)', '', 'password');
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.classList.add('menuButton');
+    saveBtn.innerText = '💾 Save & Sync Now';
+    saveBtn.onclick = () => {
+        Menus.close();
+        vscode.postMessage({
+            type: 'save_cloud_setup',
+            workerUrl: urlInp.value,
+            teamCode: teamInp.value,
+            trainerId: idInp.value,
+            trainerName: nameInp.value,
+            token: tokInp.value,
+        });
+    };
+    content.appendChild(saveBtn);
+
+    Menus.toggle('ballMenu', true);
 }
 wireStaticUiEvents();
 
@@ -3129,6 +3647,11 @@ document.addEventListener('keydown', (e) => {
     else if (key === '2') { Menus.close(); Game.setAction(Game.isAction(Action.CAPTURE_BALL) ? Action.NONE : Action.CAPTURE_BALL); }
     else if (key === '3') { Menus.close(); Game.setAction(Game.isAction(Action.WATER) ? Action.NONE : Action.WATER); }
     else if (key === '4') { selectConsumable('candy'); }
+    else if (key === 'arrowleft') { Game.panBy(-24, 0); }
+    else if (key === 'arrowright') { Game.panBy(24, 0); }
+    else if (key === 'arrowup') { Game.panBy(0, -24); }
+    else if (key === 'arrowdown') { Game.panBy(0, 24); }
+    else if (key === 'home') { Game.resetCamera(); Game.showMessage('Camera reset'); }
     else if (key === '?' || key === 'h') {
         Game.showMessage('Shortcuts: B Build · P Pokédex · I Backpack · S Shop · T Tournament · M Menu · 1-4 Tools · Esc Close');
     }
