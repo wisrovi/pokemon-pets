@@ -2114,12 +2114,31 @@ function readCloudConfig(): CloudConfig | null {
     return { workerUrl, teamCode, trainerId, trainerName, token };
 }
 
+function getArenaBattleDurationMs(): number {
+    const sec = vscode.workspace.getConfiguration('pokemon-pets').get<number>('arenaBattleDurationSeconds', 0);
+    if (typeof sec === 'number' && Number.isFinite(sec) && sec > 0) {
+        return Math.max(5000, Math.min(180_000, Math.round(sec * 1000)));
+    }
+    return 30_000 + Math.floor(Math.random() * 90_001);
+}
+
+function findPokemonForm(specieOrForm: string): { name: string; sprite: string; spriteSize?: number } | undefined {
+    const key = (specieOrForm || '').trim().toLowerCase();
+    if (!key) { return undefined; }
+    for (const sp of Object.values(Pokemons).flat()) {
+        const exactForm = sp.forms.find(f => f.name.toLowerCase() === key);
+        if (exactForm) { return exactForm; }
+        if (sp.name.toLowerCase() === key) { return sp.forms[0]; }
+    }
+    return undefined;
+}
+
 function getActiveRaiderPayload(): { specie: string; name: string; power: number } | null {
     const raider = saveManager.save.pets.find(p => p.isRaider);
     if (!raider) { return null; }
     const stats = getCombatStats(raider);
     const power = stats.atk + stats.def + getPetLevel(raider) * 2;
-    return { specie: raider.specie, name: raider.name, power };
+    return { specie: raider.form ?? raider.specie, name: raider.name, power };
 }
 
 async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
@@ -2324,6 +2343,7 @@ async function handleForceRaid(message?: any): Promise<void> {
             raider = getActiveRaiderPayload();
         }
         if (!raider || !lanP2P) { return; }
+        await lanP2P.scanLocalhostPorts();
         const targetId = typeof message?.targetId === 'string' ? message.targetId.trim() : undefined;
         const res = await lanP2P.sendRaidToPeer(raider, targetId);
         if (!res.ok) {
@@ -2332,32 +2352,34 @@ async function handleForceRaid(message?: any): Promise<void> {
             void vscode.window.showWarningMessage(errTxt);
             return;
         }
+        const battleDurationMs = getArenaBattleDurationMs();
         const txt = `⚔ ${raider.name} left via LAN to raid ${res.targetName ?? 'Teammate'}!`;
-        webview.postMessage({ type: 'raider_departed', petName: raider.name, targetName: res.targetName ?? 'Teammate' });
+        webview.postMessage({ type: 'raider_departed', petName: raider.name, targetName: res.targetName ?? 'Teammate', durationMs: battleDurationMs });
         webview.postMessage({ type: 'show_message', text: txt });
-        const atkSpMatch = Object.values(Pokemons).flat().find(s =>
-            s.name.toLowerCase() === raider.specie.toLowerCase() ||
-            s.forms.some(f => f.name.toLowerCase() === raider.specie.toLowerCase())
-        );
-        const atkForm = atkSpMatch?.forms[0];
+        const atkForm = findPokemonForm(raider.specie);
+        const targetPeer = lanP2P.getActivePeers().find(p => p.instanceId === targetId || p.displayName === res.targetName);
+        const previewDefSpecie = (targetPeer?.raider?.specie ?? (raider.specie.toLowerCase() === 'pikachu' ? 'bulbasaur' : 'pikachu')).toLowerCase();
+        const previewDefName = targetPeer?.raider?.name ?? (previewDefSpecie === 'bulbasaur' ? 'Bulbasaur' : 'Pikachu');
+        const previewDefForm = findPokemonForm(previewDefSpecie);
         const previewCombat = resolveElementalCombat(
             { specie: raider.specie, power: raider.power },
-            { specie: 'pikachu', power: Math.max(25, raider.power) },
+            { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
         );
         void webview.revealArenaPanel().then(() => {
             webview.postToArena({
                 type: 'arena_battle_start',
                 raidId: res.raidId ?? `lan_${Date.now()}`,
+                durationMs: battleDurationMs,
                 attackerOwner: 'You',
                 attackerPetName: raider.name,
                 attackerSpecie: raider.specie,
                 attackerSprite: atkForm?.sprite ?? raider.specie.toLowerCase().replaceAll(' ', '_'),
                 attackerSpriteSize: atkForm?.spriteSize ?? 32,
                 defenderOwner: res.targetName ?? 'LAN Peer',
-                defenderPetName: 'Guard',
-                defenderSpecie: 'pikachu',
-                defenderSprite: 'pikachu',
-                defenderSpriteSize: 32,
+                defenderPetName: previewDefName,
+                defenderSpecie: previewDefSpecie,
+                defenderSprite: previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
+                defenderSpriteSize: previewDefForm?.spriteSize ?? 32,
                 defenderWon: previewCombat.defenderWon,
                 attackerElement: previewCombat.attackerElement,
                 defenderElement: previewCombat.defenderElement,
@@ -2402,11 +2424,7 @@ async function handleForceRaid(message?: any): Promise<void> {
             });
             webview.postMessage({ type: 'show_message', text: txt });
             void vscode.window.showInformationMessage(txt);
-            const atkSpMatch = Object.values(Pokemons).flat().find(s =>
-                s.name.toLowerCase() === raider.specie.toLowerCase() ||
-                s.forms.some(f => f.name.toLowerCase() === raider.specie.toLowerCase())
-            );
-            const atkForm = atkSpMatch?.forms[0];
+            const atkForm = findPokemonForm(raider.specie);
             const previewCombat = resolveElementalCombat(
                 { specie: raider.specie, power: raider.power },
                 { specie: 'pikachu', power: Math.max(25, raider.power) },
@@ -2525,6 +2543,10 @@ async function handleRequestTeamSync(): Promise<void> {
         const vsCfg = vscode.workspace.getConfiguration('pokemon-pets');
         const defaults = getDefaultCloudIdentity();
         const teamCode = (vsCfg.get<string>('teamCode', '') ?? '').trim();
+        if (getSyncBackend() === 'lan' && lanP2P) {
+            lanP2P.broadcastBeacon();
+            await lanP2P.scanLocalhostPorts();
+        }
         webview.postMessage({
             type: 'team_sync_state',
             backend: getSyncBackend(),
@@ -2884,7 +2906,10 @@ function handleUnequipItem(message: any): void {
 
 /** Dispatch table: webview message type → handler. */
 const messageHandlers: Record<string, (message: any) => void | Promise<void>> = {
-    init: () => initGame(),
+    init: () => {
+        webview.postMessage({ type: 'reset' });
+        initGame();
+    },
     money_delta: handleMoneyDelta,
     spawn_wild_pokemon: handleSpawnWildPokemon,
     wild_pokemon_caught: handleWildPokemonCaught,
@@ -2963,10 +2988,10 @@ async function handleWebviewMessage(message: any): Promise<void> {
     if (typeof message?.type !== 'string') { return; }
     const msgType = message.type.toLowerCase();
     const userActionTypes = new Set(['force_raid', 'request_team_sync', 'save_cloud_setup', 'create_team', 'join_team', 'search_teams', 'toggle_raider']);
-    if (!canEditGame() && userActionTypes.has(msgType) && !saveManager.readOnly) {
+    if (!canEditGame() && userActionTypes.has(msgType)) {
         gameSession?.setFocused(true);
     }
-    if (!canEditGame() && msgType !== 'init') {
+    if (!canEditGame() && msgType !== 'init' && msgType !== 'request_team_sync') {
         if (userActionTypes.has(msgType)) {
             void vscode.window.showInformationMessage('wPokemon is switching to this window — click again in a moment.');
         }
@@ -3563,7 +3588,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (p >= bestPower) { bestPower = p; defender = pet; }
             }
             const defenderName = defender ? defender.name : 'Wild Guard';
-            const defenderSpecie = defender ? defender.specie : 'eevee';
+            const defenderSpecie = defender ? (defender.form ?? defender.specie) : 'eevee';
             const combat = resolveElementalCombat(
                 { specie: raid.raiderSpecie, power: raid.raiderPower },
                 { specie: defenderSpecie, power: Math.max(25, bestPower), restedBuff: Boolean(defender?.restedUntilMs && defender.restedUntilMs > Date.now()) },
@@ -3575,23 +3600,29 @@ export function activate(context: vscode.ExtensionContext): void {
                 defenderLevelUp = xpRes.leveledUp;
                 defenderNewLevel = xpRes.newLevel;
             }
+            const RAID_WAGER_COINS = 500;
+            const battleDurationMs = getArenaBattleDurationMs();
             if (combat.defenderWon) {
                 saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
-                saveManager.updateMoney(saveManager.save.money + 35);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 35 });
+                saveManager.updateMoney(saveManager.save.money + RAID_WAGER_COINS);
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: RAID_WAGER_COINS });
+            } else {
+                saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
             saveManager.scheduleSave();
             webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
 
-            const spMatch = Object.values(Pokemons).flat().find(s => s.name.toLowerCase() === raid.raiderSpecie.toLowerCase());
-            const formMatch = spMatch?.forms[0];
-            const defSpMatch = Object.values(Pokemons).flat().find(s => s.name.toLowerCase() === defenderSpecie.toLowerCase());
-            const defFormMatch = defSpMatch?.forms[0];
-            const summary = `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${combat.defenderWon ? defenderName + ' defended!' : raid.raiderName + ' won!'}`;
+            const formMatch = findPokemonForm(raid.raiderSpecie);
+            const defFormMatch = findPokemonForm(defenderSpecie);
+            const summary = combat.defenderWon
+                ? `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${defenderName} won (+${RAID_WAGER_COINS}$)!`
+                : `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${raid.raiderName} won (-${RAID_WAGER_COINS}$)!`;
 
             webview.postMessage({
                 type: 'incoming_raider',
                 raidId: raid.raidId,
+                durationMs: battleDurationMs,
                 attackerName: raid.attackerName,
                 raiderSpecie: raid.raiderSpecie,
                 raiderName: raid.raiderName,
@@ -3612,6 +3643,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 webview.postToArena({
                     type: 'arena_battle_start',
                     raidId: raid.raidId,
+                    durationMs: battleDurationMs,
                     attackerOwner: raid.attackerName,
                     attackerPetName: raid.raiderName,
                     attackerSpecie: raid.raiderSpecie,
@@ -3641,10 +3673,14 @@ export function activate(context: vscode.ExtensionContext): void {
                 leveledUp = xpRes.leveledUp;
                 newLevel = xpRes.newLevel;
             }
+            const RAID_WAGER_COINS = 500;
             if (won) {
                 saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
-                saveManager.updateMoney(saveManager.save.money + 40);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 40 });
+                saveManager.updateMoney(saveManager.save.money + RAID_WAGER_COINS);
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: RAID_WAGER_COINS });
+            } else {
+                saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
             saveManager.scheduleSave();
             webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
@@ -3677,11 +3713,7 @@ export function activate(context: vscode.ExtensionContext): void {
         }
         const leader = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
         if (leader) {
-            const sp = Object.values(Pokemons).flat().find(s =>
-                s.name.toLowerCase() === leader.specie.toLowerCase() ||
-                s.forms.some(f => f.name.toLowerCase() === leader.specie.toLowerCase())
-            );
-            const f = sp?.forms[0];
+            const f = findPokemonForm(leader.form ?? leader.specie);
             webview.postToArena({
                 type: 'arena_idle_leader',
                 name: leader.name,
