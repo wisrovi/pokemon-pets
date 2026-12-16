@@ -25,6 +25,8 @@ export type Pet = {
     heldItem?: string;
     nature?: PetNature;
     isShiny?: boolean;
+    /** True when this Pokémon is marked as the player's personal Raider for team cross-garden battles. */
+    isRaider?: boolean;
 };
 
 /** Returns the effective level (0-100) from explicit XP level and candyFed. */
@@ -119,6 +121,18 @@ export type PokemonHouse = {
     level: number;      // 1..3
 };
 
+export type PokemonGym = {
+    id: string;
+    x: number;
+    y: number;
+    name: string;
+    level: number;          // 1..3
+    assignedPets: string[]; // up to 3 pet names
+    prestige: number;
+    wins: number;
+    medals: number;
+};
+
 export type PokemonEgg = {
     id: string;
     x: number;
@@ -204,7 +218,10 @@ export class Save {
     public capturedBalls: CapturedBall[] = [];
     public storedBalls: Pet[] = [];
     public houses: PokemonHouse[] = [];
+    public gyms: PokemonGym[] = [];
     public eggs: PokemonEgg[] = [];
+    public raidStars: number = 0;
+    public defenseMedals: number = 0;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
     public plants: PlantInstance[] = [];
