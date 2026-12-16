@@ -1729,6 +1729,31 @@ function handlePetRestInHouse(message: any): void {
     webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home (Lv.${level})! (+HP/+STA)` });
 }
 
+let lastShrineBlessingAt = 0;
+
+function handleShrineBlessing(message: any): void {
+    const shrineType = typeof message.shrineType === 'string' ? message.shrineType : 'elemental';
+    const now = Date.now();
+    if (now - lastShrineBlessingAt < 15000) {
+        const waitSec = Math.ceil((15000 - (now - lastShrineBlessingAt)) / 1000);
+        webview.postMessage({ type: 'show_message', text: `Shrine recharging (${waitSec}s)...` });
+        return;
+    }
+    lastShrineBlessingAt = now;
+    for (const pet of saveManager.save.pets) {
+        const maxHp = getMaxHp(pet);
+        const maxSta = getMaxStamina(pet);
+        pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 10);
+        pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 15);
+        pet.friendship = Math.min(255, (pet.friendship ?? 0) + 1);
+    }
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'pet_stats', value: buildPetStats() });
+    handleRequestPokedexSilent();
+    const label = shrineType.charAt(0).toUpperCase() + shrineType.slice(1);
+    webview.postMessage({ type: 'show_message', text: `${label} Shrine blessed your Pokémon! (+10 HP / +15 STA / +1 Friendship)` });
+}
+
 function handleHouseNeighborVisit(message: any): void {
     const visitorIndex = message.visitorIndex;
     const ownerName = typeof message.ownerName === 'string' ? message.ownerName : '';
@@ -1867,6 +1892,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     remove_house: handleRemoveHouse,
     pet_rest_in_house: handlePetRestInHouse,
     house_neighbor_visit: handleHouseNeighborVisit,
+    shrine_blessing: handleShrineBlessing,
     buy_mystery_egg: handleBuyMysteryEgg,
     warm_egg: handleWarmEgg,
     request_layouts: () => sendLayoutsSnapshot(),
