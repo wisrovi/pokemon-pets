@@ -17,6 +17,8 @@ export type Pet = {
     sprite?: string;
     spriteSize?: 32 | 48;
     candyFed?: number;
+    level?: number;
+    xp?: number;
     hp?: number;
     stamina?: number;
     friendship?: number;
@@ -25,15 +27,52 @@ export type Pet = {
     isShiny?: boolean;
 };
 
-/** Returns the maximum HP for a pet based on its level (candyFed). */
+/** Returns the effective level (0-100) from explicit XP level and candyFed. */
+export function getPetLevel(pet: Pet): number {
+    return Math.min(100, Math.max(pet.level ?? 0, pet.candyFed ?? 0));
+}
+
+/** Returns combat stats derived from level, nature, and shiny status. */
+export function getCombatStats(pet: Pet): { level: number; xp: number; xpToNext: number; atk: number; def: number; spd: number } {
+    const level = getPetLevel(pet);
+    const xp = Math.max(0, Math.floor(pet.xp ?? 0));
+    const shinyBonus = pet.isShiny ? 2 : 0;
+    const atk = 10 + level * 2 + (pet.nature === 'Energetic' ? 3 : 0) + shinyBonus;
+    const def = 10 + level * 2 + (pet.nature === 'Builder' || pet.nature === 'Lazy' ? 3 : 0) + shinyBonus;
+    const spd = 10 + level * 2 + (pet.nature === 'Curious' || pet.nature === 'Energetic' ? 3 : 0) + shinyBonus;
+    return { level, xp, xpToNext: 100, atk, def, spd };
+}
+
+/** Grants XP to a pet and levels up every 100 XP (capped at Lv.100). */
+export function grantPetXp(pet: Pet, amount: number): { leveledUp: boolean; newLevel: number } {
+    const safeAmount = Math.max(0, Math.floor(amount));
+    const startLevel = getPetLevel(pet);
+    if (startLevel >= 100) {
+        pet.level = 100;
+        pet.xp = 0;
+        return { leveledUp: false, newLevel: 100 };
+    }
+    let totalXp = Math.max(0, Math.floor(pet.xp ?? 0)) + safeAmount;
+    let level = startLevel;
+    while (totalXp >= 100 && level < 100) {
+        totalXp -= 100;
+        level++;
+    }
+    if (level >= 100) { totalXp = 0; }
+    pet.level = level;
+    pet.xp = totalXp;
+    return { leveledUp: level > startLevel, newLevel: level };
+}
+
+/** Returns the maximum HP for a pet based on its level. */
 export function getMaxHp(pet: Pet): number {
-    const level = Math.min(pet.candyFed ?? 0, 100);
+    const level = getPetLevel(pet);
     return 50 + level * 2;
 }
 
-/** Returns the maximum stamina for a pet based on its level (candyFed). */
+/** Returns the maximum stamina for a pet based on its level. */
 export function getMaxStamina(pet: Pet): number {
-    const level = Math.min(pet.candyFed ?? 0, 100);
+    const level = getPetLevel(pet);
     return 50 + level * 2;
 }
 
