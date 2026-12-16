@@ -17,6 +17,14 @@ export interface RewardEvent {
     candyPetIndex: number;
 }
 
+const CONVENTIONAL_RE = /^(?:\[(?:FEATURE|FIX|DOCS|REFACTOR|TEST|CHORE|STYLE|PERF|BUILD|CI)\]|(?:feat|fix|docs|refactor|test|chore|style|perf|build|ci)(?:\([^)]+\))?:)/i;
+
+/** Returns true when a commit message follows Conventional Commits or bracketed tag format. */
+export function isConventionalCommitMessage(message?: string): boolean {
+    if (typeof message !== 'string') { return false; }
+    return CONVENTIONAL_RE.test(message.trim());
+}
+
 /**
  * Tracks file-save events and calculates rewards.
  * Manages per-file cooldowns to prevent abuse.
@@ -31,6 +39,7 @@ export class CodingRewardsTracker {
     private saveCount = 0;
     private lastTaskRewardTime = 0;
     private lastDiagRewardTime = 0;
+    private lastBranchRewardTime = 0;
 
     /** Process a file-save event. Returns a reward, or undefined if on cooldown / disabled. */
     public onFileSave(filePath: string, petCount: number, config: CodingRewardsConfig): RewardEvent | undefined {
@@ -78,11 +87,25 @@ export class CodingRewardsTracker {
         }
     }
 
-    /** Process a git-commit event. Returns a gold-only reward, or undefined if disabled. */
-    public onGitCommit(petCount: number, config: CodingRewardsConfig): RewardEvent | undefined {
+    /** Process a git-commit event. Grants +25% gold & +1 friendship for Conventional Commits. */
+    public onGitCommit(petCount: number, config: CodingRewardsConfig, commitMessage?: string): RewardEvent | undefined {
         if (!config.enabled || petCount === 0 || config.commitGold <= 0) { return undefined; }
 
-        return { gold: config.commitGold, friendship: new Map<number, number>(), candyPetIndex: -1 };
+        const conventional = isConventionalCommitMessage(commitMessage);
+        const gold = conventional ? Math.round(config.commitGold * 1.25) : config.commitGold;
+        const friendship = new Map<number, number>();
+        if (conventional) {
+            friendship.set(Math.floor(Math.random() * petCount), 1);
+        }
+        return { gold, friendship, candyPetIndex: -1 };
+    }
+
+    /** Process switching Git branches with a 60s cooldown. */
+    public onGitBranchSwitch(petCount: number, config: CodingRewardsConfig, now: number = Date.now()): RewardEvent | undefined {
+        if (!config.enabled || petCount === 0) { return undefined; }
+        if (now - this.lastBranchRewardTime < 60_000) { return undefined; }
+        this.lastBranchRewardTime = now;
+        return { gold: 15, friendship: new Map<number, number>(), candyPetIndex: -1 };
     }
 
     /** Process a git-push event. Returns a reward, or undefined if disabled. */
