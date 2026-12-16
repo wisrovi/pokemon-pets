@@ -18,7 +18,7 @@ export type Consumable = {
     name: string;
     price: number;
     description: string;
-    category: 'candy' | 'stone' | 'food' | 'potion' | 'mulch';
+    category: 'candy' | 'stone' | 'held' | 'food' | 'potion' | 'mulch';
     restoreHp?: number;
     restoreStamina?: number;
     friendshipGain?: number; // Amount of friendship gained when consumed
@@ -48,6 +48,7 @@ export type PlantType = {
 };
 
 export const EVERSTONE_ID = 'everstone';
+export const UTILITY_HELD_ITEMS = new Set(['soothe_bell', 'leftovers', 'lucky_egg', 'amulet_coin']);
 
 export const Consumables: Consumable[] = [
     { id: 'candy', name: 'Rare Candy', price: 100, description: 'Feed to a Pokémon to help it grow.', category: 'candy', friendshipGain: 5 },
@@ -67,6 +68,10 @@ export const Consumables: Consumable[] = [
     { id: 'shiny_stone', name: 'Shiny Stone', price: 1200, description: 'A stone that shines brilliantly.', category: 'stone' },
     { id: 'ice_stone', name: 'Ice Stone', price: 1000, description: 'A stone that feels cold to the touch.', category: 'stone' },
     { id: EVERSTONE_ID, name: 'Everstone', price: 500, description: 'A held stone that prevents evolution until removed.', category: 'stone' },
+    { id: 'soothe_bell', name: 'Soothe Bell', price: 400, description: 'Boosts Friendship gains by +50% while held.', category: 'held' },
+    { id: 'leftovers', name: 'Leftovers', price: 500, description: 'Restores +10 HP after sparring and tournaments while held.', category: 'held' },
+    { id: 'lucky_egg', name: 'Lucky Egg', price: 600, description: 'Boosts XP earned by +50% while held.', category: 'held' },
+    { id: 'amulet_coin', name: 'Amulet Coin', price: 650, description: 'Doubles Gold earned in sparring and tournaments while held.', category: 'held' },
     { id: 'growth_mulch', name: 'Growth Mulch', price: 200, description: 'Reduces growth time by 25% for 1 hour.', category: 'mulch' },
     { id: 'damp_mulch', name: 'Damp Mulch', price: 200, description: 'Increases harvest yield by 1. Consumed after one harvest.', category: 'mulch' },
     { id: 'gooey_mulch', name: 'Gooey Mulch', price: 300, description: 'Grants 1 extra regrow. Single-harvest only, one use.', category: 'mulch' },
