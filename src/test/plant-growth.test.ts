@@ -83,4 +83,11 @@ describe('computePlantPhase', () => {
         expect(outside.phase).toBe(0);
         expect(inside.phase).toBe(1);
     });
+
+    it('accelerates growth when timeScale is 2x or 4x', () => {
+        const start = 1_000_000_000_000;
+        expect(computePlantPhase(plantAt(0, start), plantType, start + 0.5 * HOUR_MS, false, 1).phase).toBe(0);
+        expect(computePlantPhase(plantAt(0, start), plantType, start + 0.5 * HOUR_MS, false, 2).phase).toBe(1);
+        expect(computePlantPhase(plantAt(0, start), plantType, start + 0.8 * HOUR_MS, false, 4).phase).toBe(2);
+    });
 });
