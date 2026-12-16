@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
+import { resolveElementalCombat } from './elemental';
 import { CloudSyncService, getDefaultCloudIdentity, type CloudConfig, type IncomingRaid } from './cloud-sync';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
@@ -12,6 +13,8 @@ import { EvolutionService } from './evolution';
 import { DayNightCycle } from './day-night';
 import { StreakService } from './streak';
 import { CodingRewardsTracker, isConventionalCommitMessage, type CodingRewardsConfig, type RewardEvent } from './coding-rewards';
+import { KeystrokeFlowTracker } from './flow-tracker';
+import { t } from './localize';
 import { isReadyForAutoHarvest } from './auto-harvest';
 import { computePlantPhase } from './plant-growth';
 import {
@@ -29,6 +32,7 @@ let telemetry: TelemetryService;
 let evolution: EvolutionService;
 let streakService: StreakService;
 let rewardsTracker: CodingRewardsTracker;
+const flowTracker = new KeystrokeFlowTracker();
 let cloudSync: CloudSyncService | undefined;
 let extensionSecrets: vscode.SecretStorage | undefined;
 let extensionGlobalState: vscode.Memento | undefined;
@@ -37,6 +41,7 @@ const processedIncomingRaidIds = new Set<string>();
 const notifiedResolvedRaidIds = new Set<string>();
 let nextAutoRaidAtMs = Date.now() + (10 + Math.floor(Math.random() * 11)) * 60_000;
 let unifiedTickInterval: ReturnType<typeof setInterval> | undefined;
+let cloudSyncInterval: ReturnType<typeof setInterval> | undefined;
 let unifiedTickCounter = 0;
 let streakToastTimer: ReturnType<typeof setTimeout> | undefined;
 let dailyReminderTimer: ReturnType<typeof setTimeout> | undefined;
@@ -965,6 +970,37 @@ function ensureUnifiedTick(): void {
             drainStamina();
         }
 
+        // Night house rest buff: recover stamina & grant Well-Rested bonus
+        const { nightStartHour, nightEndHour } = getNightHours();
+        if (DayNightCycle.getTimeOfDay(new Date(), nightStartHour, nightEndHour) === 'night' && saveManager.save.houses.length > 0) {
+            const restedUntil = Date.now() + 8 * 3600_000;
+            for (const pet of saveManager.save.pets) {
+                const maxStam = getMaxStamina(pet);
+                pet.stamina = Math.min(maxStam, (pet.stamina ?? maxStam) + 4);
+                pet.restedUntilMs = restedUntil;
+            }
+            saveManager.scheduleSave();
+        }
+
+        // Keystroke Flow Mode evaluation
+        const flow = flowTracker.evaluateWindow();
+        const focusPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+        if (flow.inFlow && focusPet) {
+            grantPetXp(focusPet, flow.bonusXp);
+            saveManager.scheduleSave();
+            nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
+        }
+        const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
+        webview.postMessage({
+            type: 'flow_state',
+            active: flow.inFlow,
+            velocity: flow.velocity,
+            showHud,
+            petName: focusPet?.name ?? '',
+            level: focusPet ? getPetLevel(focusPet) : 1,
+            xp: focusPet ? Math.max(0, Math.floor(focusPet.xp ?? 0)) : 0,
+        });
+
         // Gym passive training & periodic NPC challenger defense
         tickGyms();
 
@@ -977,13 +1013,31 @@ function ensureUnifiedTick(): void {
 
         // Mirror the save into Settings Sync (no-op when unchanged)
         syncSaveBackup();
+
+        // Silent automatic delta Cloud Save to D1 every 10 minutes (0 writes if unchanged)
+        if (unifiedTickCounter % 10 === 0 && cloudSync?.isConfigured()) {
+            void cloudSync.uploadCloudSave(JSON.stringify(saveManager.save));
+        }
     }, 60_000);
+
+    if (cloudSyncInterval === undefined) {
+        cloudSyncInterval = setInterval(() => {
+            if (!canEditGame() || !cloudSync?.isConfigured()) { return; }
+            if (vscode.window?.state?.focused || webview.isWebviewVisible()) {
+                void syncCloudTick(false);
+            }
+        }, 15_000);
+    }
 }
 
 function stopUnifiedTick(): void {
     if (unifiedTickInterval !== undefined) {
         clearInterval(unifiedTickInterval);
         unifiedTickInterval = undefined;
+    }
+    if (cloudSyncInterval !== undefined) {
+        clearInterval(cloudSyncInterval);
+        cloudSyncInterval = undefined;
     }
 }
 
@@ -2075,25 +2129,83 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
         }
     }
     const defenderName = defender ? defender.name : 'Wild Guard';
-    const defenderWon = bestPower >= raid.raider_power;
+    const defenderSpecie = defender ? defender.specie : 'eevee';
+    const spMatch = Object.values(Pokemons).flat().find(s =>
+        s.name.toLowerCase() === raid.raider_specie.toLowerCase() ||
+        s.forms.some(f => f.name.toLowerCase() === raid.raider_specie.toLowerCase() || f.sprite.toLowerCase() === raid.raider_specie.toLowerCase())
+    );
+    const formMatch = spMatch?.forms.find(f => f.name.toLowerCase() === raid.raider_specie.toLowerCase()) ?? spMatch?.forms[0];
+    const combat = resolveElementalCombat(
+        { specie: raid.raider_specie, power: raid.raider_power },
+        { specie: defenderSpecie, power: Math.max(25, bestPower), restedBuff: Boolean((defender as { restedUntilMs?: number } | undefined)?.restedUntilMs && (defender as { restedUntilMs?: number }).restedUntilMs! > Date.now()) },
+    );
+    const defenderWon = combat.defenderWon;
     const res = await cloudSync.resolveRaid(raid.id, defenderWon, defenderName);
+
+    let defenderLevelUp = false;
+    let defenderNewLevel = defender ? getPetLevel(defender) : 1;
+    if (defender) {
+        const xpRes = grantPetXp(defender, combat.defenderXpGain);
+        defenderLevelUp = xpRes.leveledUp;
+        defenderNewLevel = xpRes.newLevel;
+    }
 
     if (defenderWon) {
         saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
         saveManager.updateMoney(saveManager.save.money + 35);
-        saveManager.scheduleSave();
         webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 35 });
     }
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
 
-    webview.postMessage({
+    const defSpMatch = Object.values(Pokemons).flat().find(s =>
+        s.name.toLowerCase() === defenderSpecie.toLowerCase() ||
+        s.forms.some(f => f.name.toLowerCase() === defenderSpecie.toLowerCase() || f.sprite.toLowerCase() === defenderSpecie.toLowerCase())
+    );
+    const defFormMatch = defSpMatch?.forms.find(f => f.name.toLowerCase() === defenderSpecie.toLowerCase()) ?? defSpMatch?.forms[0];
+
+    const raidPayload = {
         type: 'incoming_raider',
         raidId: raid.id,
         attackerName: raid.attacker_name,
         raiderSpecie: raid.raider_specie,
         raiderName: raid.raider_name,
+        raiderForm: formMatch?.name ?? raid.raider_specie,
+        raiderSprite: formMatch?.sprite ?? raid.raider_specie.toLowerCase().replaceAll(' ', '_'),
+        raiderSpriteSize: formMatch?.spriteSize ?? 32,
         defenderName,
+        defenderSpecie,
         defenderWon,
+        defenderLevelUp,
+        defenderNewLevel,
+        attackerElement: combat.attackerElement,
+        defenderElement: combat.defenderElement,
+        attackerEffectiveness: combat.attackerEffectiveness,
+        defenderEffectiveness: combat.defenderEffectiveness,
+        rounds: combat.rounds,
         summary: res?.summary ?? `${raid.attacker_name}'s ${raid.raider_name} raided your garden!`,
+    };
+    webview.postMessage(raidPayload);
+    void webview.revealArenaPanel().then(() => {
+        webview.postToArena({
+            type: 'arena_battle_start',
+            raidId: raid.id,
+            attackerOwner: raid.attacker_name,
+            attackerPetName: raid.raider_name,
+            attackerSpecie: raid.raider_specie,
+            attackerSprite: raidPayload.raiderSprite,
+            attackerSpriteSize: raidPayload.raiderSpriteSize,
+            defenderOwner: 'You',
+            defenderPetName: defenderName,
+            defenderSpecie,
+            defenderSprite: defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
+            defenderSpriteSize: defFormMatch?.spriteSize ?? 32,
+            defenderWon,
+            attackerElement: combat.attackerElement,
+            defenderElement: combat.defenderElement,
+            rounds: combat.rounds,
+            summary: raidPayload.summary,
+        });
     });
 }
 
@@ -2126,7 +2238,7 @@ async function syncCloudTick(force = false): Promise<void> {
                 }
             }
         }
-        const sync = await cloudSync.pollTeamSync(focused, force);
+        const sync = await cloudSync.pollTeamSync(focused, force, Date.now(), webview.isWebviewVisible());
         if (!sync || sync.notModified) { return; }
 
         for (const raid of sync.incomingRaids) {
@@ -2138,36 +2250,49 @@ async function syncCloudTick(force = false): Promise<void> {
             if (cfg && resRaid.attacker_id === cfg.trainerId && !notifiedResolvedRaidIds.has(resRaid.id)) {
                 notifiedResolvedRaidIds.add(resRaid.id);
                 const won = resRaid.winner_id === cfg.trainerId;
+                const raiderPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+                let raiderLeveledUp = false;
+                let raiderNewLevel = raiderPet ? getPetLevel(raiderPet) : 1;
+                if (raiderPet) {
+                    const xpRes = grantPetXp(raiderPet, won ? 22 : 8);
+                    raiderLeveledUp = xpRes.leveledUp;
+                    raiderNewLevel = xpRes.newLevel;
+                }
                 if (won) {
                     saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
                     saveManager.updateMoney(saveManager.save.money + 40);
-                    saveManager.scheduleSave();
                     webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 40 });
                 }
+                saveManager.scheduleSave();
+                webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
                 webview.postMessage({
                     type: 'raider_returned',
                     raidId: resRaid.id,
                     won,
+                    leveledUp: raiderLeveledUp,
+                    newLevel: raiderNewLevel,
                     summary: resRaid.summary,
                 });
             }
         }
 
-        webview.postMessage({
-            type: 'team_sync_state',
-            configured: true,
-            teamCode: cfg?.teamCode ?? '',
-            trainerId: cfg?.trainerId ?? '',
-            trainerName: cfg?.trainerName ?? '',
-            workerUrl: cfg?.workerUrl ?? '',
-            sync,
-        });
+        if (force) {
+            webview.postMessage({
+                type: 'team_sync_state',
+                configured: true,
+                teamCode: cfg?.teamCode ?? '',
+                trainerId: cfg?.trainerId ?? '',
+                trainerName: cfg?.trainerName ?? '',
+                workerUrl: cfg?.workerUrl ?? '',
+                sync,
+            });
+        }
     } catch (err) {
         log('Cloud team sync skipped:', err);
     }
 }
 
-async function handleForceRaid(): Promise<void> {
+async function handleForceRaid(message?: any): Promise<void> {
     if (!cloudSync?.isConfigured()) {
         const msg = 'Configure Team Sync (Worker URL, Group, Trainer ID & Secret Token) first!';
         webview.postMessage({ type: 'show_message', text: msg });
@@ -2191,7 +2316,8 @@ async function handleForceRaid(): Promise<void> {
     if (!raider) { return; }
 
     try {
-        const res = await cloudSync.forceRaid(raider);
+        const targetId = typeof message?.targetId === 'string' ? message.targetId.trim() : undefined;
+        const res = await cloudSync.forceRaid(raider, Date.now(), targetId);
         if (res?.dispatchedRaid) {
             const txt = `⚔ ${res.dispatchedRaid.raiderName} left your farm to raid ${res.dispatchedRaid.targetName}!`;
             webview.postMessage({
@@ -2201,6 +2327,36 @@ async function handleForceRaid(): Promise<void> {
             });
             webview.postMessage({ type: 'show_message', text: txt });
             void vscode.window.showInformationMessage(txt);
+            const atkSpMatch = Object.values(Pokemons).flat().find(s =>
+                s.name.toLowerCase() === raider.specie.toLowerCase() ||
+                s.forms.some(f => f.name.toLowerCase() === raider.specie.toLowerCase())
+            );
+            const atkForm = atkSpMatch?.forms[0];
+            const previewCombat = resolveElementalCombat(
+                { specie: raider.specie, power: raider.power },
+                { specie: 'pikachu', power: Math.max(25, raider.power) },
+            );
+            void webview.revealArenaPanel().then(() => {
+                webview.postToArena({
+                    type: 'arena_battle_start',
+                    raidId: res.dispatchedRaid?.id ?? `out_${Date.now()}`,
+                    attackerOwner: 'You',
+                    attackerPetName: raider.name,
+                    attackerSpecie: raider.specie,
+                    attackerSprite: atkForm?.sprite ?? raider.specie.toLowerCase().replaceAll(' ', '_'),
+                    attackerSpriteSize: atkForm?.spriteSize ?? 32,
+                    defenderOwner: res.dispatchedRaid?.targetName ?? 'Team',
+                    defenderPetName: 'Guard',
+                    defenderSpecie: 'pikachu',
+                    defenderSprite: 'pikachu',
+                    defenderSpriteSize: 32,
+                    defenderWon: previewCombat.defenderWon,
+                    attackerElement: previewCombat.attackerElement,
+                    defenderElement: previewCombat.defenderElement,
+                    rounds: previewCombat.rounds,
+                    summary: txt,
+                });
+            });
         } else {
             const errTxt = res?.error ? `❌ ${res.error}` : 'No teammates found in your group yet!';
             webview.postMessage({ type: 'show_message', text: errTxt });
@@ -2303,7 +2459,7 @@ async function handleRequestTeamSync(): Promise<void> {
 
 async function handleCloudSaveUpload(): Promise<void> {
     if (!cloudSync?.isConfigured()) {
-        webview.postMessage({ type: 'show_message', text: 'Configure Team Sync first!' });
+        webview.postMessage({ type: 'show_message', text: t('Configure Team Sync first!') });
         return;
     }
     const res = await cloudSync.uploadCloudSave(JSON.stringify(saveManager.save));
@@ -2380,7 +2536,7 @@ async function handleSearchTeams(message: any): Promise<void> {
 
 async function handleTriggerAutoTournament(): Promise<void> {
     if (!cloudSync?.isConfigured()) {
-        webview.postMessage({ type: 'show_message', text: 'Configure Team Sync first!' });
+        webview.postMessage({ type: 'show_message', text: t('Configure Team Sync first!') });
         return;
     }
     const res = await cloudSync.triggerAutoTournament();
@@ -3334,6 +3490,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         webview,
         vscode.window.registerWebviewViewProvider(WebViewProvider.viewType, webview),
+        vscode.window.registerWebviewViewProvider(WebViewProvider.panelViewType, webview),
 
         // Listen for configuration changes
         vscode.workspace.onDidChangeConfiguration(handleConfigurationChange),
@@ -3384,9 +3541,19 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('pokemon-pets.exportPokemon', exportPokemonCommand),
         registerGameCommand('pokemon-pets.importPokemon', importPokemonCommand),
         vscode.commands.registerCommand('pokemon-pets.showStats', showStatsCommand),
+        vscode.commands.registerCommand('pokemon-pets.configureKeybindings', () =>
+            vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'pokemon-pets')
+        ),
         registerGameCommand('pokemon-pets.renamePet', renamePetCommand),
 
         // ── Coding activity rewards ─────────────────────────────────────
+        ...(typeof vscode.workspace.onDidChangeTextDocument === 'function'
+            ? [vscode.workspace.onDidChangeTextDocument(e => {
+                if (!canEditGame()) { return; }
+                if (e.document.uri.scheme !== 'file') { return; }
+                flowTracker.recordKeystrokes(e.contentChanges.length);
+            })]
+            : []),
         vscode.workspace.onDidSaveTextDocument(doc => {
             if (!canEditGame()) { return; }
             // Only reward real file saves (not settings, untitled buffers, etc.)
