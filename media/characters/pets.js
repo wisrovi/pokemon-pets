@@ -564,6 +564,7 @@ class PetAI extends AI {
                 if (typeof ParticleSystem !== 'undefined') {
                     ParticleSystem.emit('sparkle', bx + 5, by + 6, 6);
                 }
+                if (typeof SoundFX !== 'undefined') { SoundFX.play('capture'); }
                 this.character.remove();
                 vscode.postMessage({ type: 'capture_pet', index: petIndex, x: bx, y: by, ballType: Game.selectedBallTier ?? 'poke' });
             }
