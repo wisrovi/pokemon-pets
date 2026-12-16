@@ -29,7 +29,7 @@ Use the server to:
 - Pet moods and interactions (including candy and pokéball actions).
 - Wild Pokémon spawn system with catch rewards.
 - In-game store and decoration mode (move/sell/place decor).
-- **Decoration Categories, Garden Layouts & Openable Fence Gates** - Ground Tiles, Decor Plants, Lamps, Mid Misc, Small Misc, Fences (including interactive click-to-open Fence Gates), Special banners, plus 3 Save/Load Garden Layout preset slots in Actions.
+- **Decoration Categories, Interactive Toys, Garden Layouts & Openable Fence Gates** - Ground Tiles, Decor Plants, Lamps, Mid Misc, Small Misc (including interactive Food Bowl, Pet Cushion, and Trampoline that pets use autonomously), Fences (including click-to-open Fence Gates), Special banners, plus 3 Save/Load Garden Layout preset slots.
 - **Ground Tiles** - Free 15-piece Pond, Sand Path, Dirt Path sets, plus horizontal/vertical Wooden Bridges for crossing water features. Each set includes matching plant details, and ground tiles render beneath Pokémon, plants, and ordinary decorations.
 - **HP & Stamina** - Pokémon have health and stamina that drain over time; fainted Pokémon leave.
 - **Auto Feed** - Automatically feeds low-health pets using your cheapest food and potions, and harvests ripe plants after a five-minute grace period.
