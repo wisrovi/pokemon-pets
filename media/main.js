@@ -2568,6 +2568,13 @@ function toggleFocusTimer() {
         Menus.close();
         toggleFocusTimer();
     });
+    on('actionsSoundBtn', () => {
+        if (typeof SoundFX === 'undefined') { return; }
+        const onState = SoundFX.toggle();
+        const label = document.getElementById('actionsSoundLabel');
+        if (label) { label.innerText = `Sound SFX: ${onState ? 'ON' : 'OFF'}`; }
+        Game.showMessage(`Sound SFX: ${onState ? 'ON' : 'OFF'}`);
+    });
     on('focusTimerBadge', () => stopFocusTimer());
 
     //Badges menu
@@ -2637,6 +2644,7 @@ function toggleFocusTimer() {
             if (typeof ParticleSystem !== 'undefined') {
                 ParticleSystem.emit('heart', pet.pos.x + pet.size.x / 2, pet.pos.y + 6, 5);
             }
+            if (typeof SoundFX !== 'undefined') { SoundFX.play('heart'); }
         }
         vscode.postMessage({ type: 'pet_affection', index: inspectedPetIndex });
     });
