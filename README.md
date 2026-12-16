@@ -35,7 +35,7 @@ Use the server to:
 - **Auto Feed** - Automatically feeds low-health pets using your cheapest food and potions, and harvests ripe plants after a five-minute grace period.
 - **Pokédex, Evolution Hints, Shiny Variants & Pokémon Natures** - View all your Pokémon with level, next evolution requirements (`candy`, `stone`, `friendship`, `time of day`), personality nature (`Energetic`, `Lazy`, `Curious`, `Shy`, `Builder`), `✨ Shiny` sparkle variants (1/64 chance), HP bar, Stamina bar, and friendship tier.
 - **Rename Pokémon** - Give your Pokémon custom nicknames from the actions menu or command palette.
-- **Seeds & Plants** - Buy seeds, plant them with a ghost preview of the grown plant, and harvest berries when they mature.
+- **Seeds, Plants, Watering Can & Garden Weeds** - Buy seeds, plant them with a ghost preview, water growing plants with the Watering Can from Actions to boost growth, clear occasional garden weeds for `+10$`, and harvest berries when they mature.
   - Use Build Mode's `+` button to finalize the current placement and reopen the last visited shop page.
   - Build Mode keeps three session-based shortcut slots for quickly placing recently purchased decorations, ground tiles, or seeds again.
 - **Mulch System** - Apply mulch to plants for bonuses. A colored dot appears below mulched plants so you always know which type is active:
