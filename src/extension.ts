@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
-import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina } from './models';
+import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, grantPetXp } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -599,18 +599,26 @@ function buildPetStats(): { hp: number; stamina: number; maxHp: number; maxStami
     }));
 }
 
-/** Sends fresh pokédex data to the webview. */
-function refreshPokedex(): void {
-    webview.postMessage({ type: 'pokedex', value: saveManager.save.pets.map(p => ({
+/** Builds a pokédex payload entry with level, XP, and combat stats. */
+function buildPokedexEntry(p: Pet) {
+    const stats = getCombatStats(p);
+    return {
         name: p.name, specie: p.specie, sprite: p.sprite, spriteSize: p.spriteSize,
         candyFed: p.candyFed ?? 0, friendship: p.friendship ?? 0,
+        level: stats.level, xp: stats.xp, xpToNext: stats.xpToNext,
+        atk: stats.atk, def: stats.def, spd: stats.spd,
         hp: p.hp ?? getMaxHp(p), stamina: p.stamina ?? getMaxStamina(p),
         maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
         heldItem: p.heldItem,
         nature: p.nature,
         isShiny: p.isShiny,
         evolutionHint: evolution.getEvolutionHint(p),
-    })) });
+    };
+}
+
+/** Sends fresh pokédex data to the webview. */
+function refreshPokedex(): void {
+    webview.postMessage({ type: 'pokedex', value: saveManager.save.pets.map(buildPokedexEntry) });
 }
 
 /**
@@ -1244,6 +1252,8 @@ function handleSparringComplete(message: any): void {
 
     addFriendship(indexA, 4);
     addFriendship(indexB, 4);
+    const lvA = grantPetXp(petA, 25);
+    const lvB = grantPetXp(petB, 25);
     checkAndHandleHeldItemEvolution(indexA);
     checkAndHandleHeldItemEvolution(indexB);
 
@@ -1253,9 +1263,10 @@ function handleSparringComplete(message: any): void {
     addProgress('goldEarnedTotal', reward);
 
     webview.postMessage({ type: 'money', value: saveManager.save.money, reward });
+    const levelNote = lvA.leveledUp ? ` · ${petA.name} Lv.${lvA.newLevel}!` : (lvB.leveledUp ? ` · ${petB.name} Lv.${lvB.newLevel}!` : '');
     webview.postMessage({
         type: 'show_message',
-        text: `${petA.name} & ${petB.name} finished a friendly spar! (+${reward}$, +4 ♥)`,
+        text: `${petA.name} & ${petB.name} finished a friendly spar! (+${reward}$, +25 XP${levelNote})`,
     });
     refreshPokedex();
 }
@@ -1643,16 +1654,7 @@ function handlePetAffection(message: any): void {
 }
 
 function handleRequestPokedexSilent(): void {
-    webview.postMessage({ type: 'pokedex_silent', value: saveManager.save.pets.map(p => ({
-        name: p.name, specie: p.specie, sprite: p.sprite, spriteSize: p.spriteSize,
-        candyFed: p.candyFed ?? 0, friendship: p.friendship ?? 0,
-        hp: p.hp ?? getMaxHp(p), stamina: p.stamina ?? getMaxStamina(p),
-        maxHp: getMaxHp(p), maxStamina: getMaxStamina(p),
-        heldItem: p.heldItem,
-        nature: p.nature,
-        isShiny: p.isShiny,
-        evolutionHint: evolution.getEvolutionHint(p),
-    })) });
+    webview.postMessage({ type: 'pokedex_silent', value: saveManager.save.pets.map(buildPokedexEntry) });
 }
 
 function handleAddHouse(message: any): void {
@@ -1741,6 +1743,7 @@ function handleShrineBlessing(message: any): void {
     }
     lastShrineBlessingAt = now;
     for (const pet of saveManager.save.pets) {
+        grantPetXp(pet, 15);
         const maxHp = getMaxHp(pet);
         const maxSta = getMaxStamina(pet);
         pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 10);
@@ -1762,6 +1765,7 @@ function handleHouseNeighborVisit(message: any): void {
     if (!visitor || visitor.name === ownerName) { return; }
 
     visitor.friendship = Math.min(255, (visitor.friendship ?? 0) + 2);
+    grantPetXp(visitor, 15);
     const owner = saveManager.save.pets.find(p => p.name === ownerName);
     if (owner) {
         owner.friendship = Math.min(255, (owner.friendship ?? 0) + 2);
