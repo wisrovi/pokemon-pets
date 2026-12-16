@@ -15,6 +15,7 @@ class AI {
     #waypoints = [];
     #repathCount = 0;
     #gatheringForHouse = false;
+    #neighborVisitCooldown = 0;
     
     get character() { return this.#character; }
     get state() { return this.#state; }
@@ -307,7 +308,34 @@ class AI {
                 this.moveTowards(doorSpot);
                 return;
             }
+
+            // Visit a neighbor's completed house
+            const neighborHouses = Game.houses.filter(h => h && h.progress >= 100 && h.ownerName !== this.character.name);
+            if (neighborHouses.length > 0 && this.#neighborVisitCooldown <= 0 && Util.randomExclusive(100) < 16) {
+                const targetHouse = neighborHouses[Util.randomExclusive(neighborHouses.length)];
+                const doorSpot = new Vec2(
+                    Util.clamp(targetHouse.x, 0, this.character.maxPosX),
+                    Util.clamp(targetHouse.y + 18, 0, this.character.maxPosY)
+                );
+                const dist = Math.hypot(this.character.pos.x - doorSpot.x, this.character.pos.y - doorSpot.y);
+                if (dist <= 22) {
+                    this.#neighborVisitCooldown = 60 * Game.fps;
+                    if (typeof ParticleSystem !== 'undefined') {
+                        ParticleSystem.emit('heart', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 4);
+                    }
+                    if (typeof this.showMood === 'function') { this.showMood(); }
+                    const visitorIndex = Game.pets.indexOf(this.character);
+                    if (visitorIndex >= 0) {
+                        vscode.postMessage({ type: 'house_neighbor_visit', visitorIndex, ownerName: targetHouse.ownerName });
+                    }
+                    this.setState(AI.SPECIAL);
+                    return;
+                }
+                this.moveTowards(doorSpot);
+                return;
+            }
         }
+        if (this.#neighborVisitCooldown > 0) { this.#neighborVisitCooldown--; }
 
         //Visit interactive toys / furniture (Food Bowl, Cushion, Trampoline)
         if (this.character && Array.isArray(Game.decoration)) {
