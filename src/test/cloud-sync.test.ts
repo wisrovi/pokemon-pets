@@ -295,6 +295,17 @@ describe('Phase E: Cloudflare Worker + CloudSyncService', () => {
         const tourney = await handleWorkerRequest(req('/api/tournament/auto', 'POST', 'william', 'secret_w_123'), env, t0 + 24_000);
         const tourneyJson = await tourney.json() as any;
         assert.strictEqual(tourneyJson.tournament.winner_id, 'william');
+
+        // force: true dispatches a raid even inside cooldown
+        const forced = await handleWorkerRequest(req('/api/events/batch', 'POST', 'william', 'secret_w_123', {
+            commits: 0,
+            testsPassed: 0,
+            bugFixes: 0,
+            force: true,
+            raider: { specie: 'charizard', name: 'Blaze', power: 85 },
+        }), env, t0 + 25_000);
+        const forcedJson = await forced.json() as any;
+        assert.strictEqual(forcedJson.dispatchedRaid.targetId, 'raul');
     });
 
     it('batches events and enforces window focus + cooldown in CloudSyncService', async () => {
