@@ -157,6 +157,53 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         return jsonResponse({ error: 'Trainer not registered. Call /api/auth/register first.' }, 401);
     }
 
+    if (path === '/api/teams/create' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({})) as { code?: string; name?: string; isPublic?: boolean };
+        const code = sanitizeId((body.code ?? teamCode).toUpperCase(), 24);
+        const name = (body.name ?? code).trim().slice(0, 32) || code;
+        if (code.length < 3) {
+            return jsonResponse({ error: 'Group code must be at least 3 characters' }, 400);
+        }
+        const dup = await env.DB.prepare('SELECT code FROM teams WHERE code = ?').bind(code).first();
+        if (dup) {
+            return jsonResponse({ error: `Group '${code}' already exists` }, 409);
+        }
+        const isPublic = body.isPublic === false ? 0 : 1;
+        await env.DB.prepare(
+            'INSERT INTO teams (code, name, owner_id, is_public, created_at) VALUES (?, ?, ?, ?, ?)'
+        ).bind(code, name, trainerId, isPublic, nowMs).run();
+        await env.DB.prepare('UPDATE trainers SET team_code = ?, updated_at = ? WHERE id = ?')
+            .bind(code, nowMs, trainerId).run();
+        const etag = bumpTeamVersion(code, nowMs);
+        return jsonResponse({ ok: true, team: { code, name, owner_id: trainerId, is_public: isPublic }, etag });
+    }
+
+    if (path === '/api/teams/join' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({})) as { code?: string };
+        const code = sanitizeId((body.code ?? '').toUpperCase(), 24);
+        if (code.length < 3) {
+            return jsonResponse({ error: 'Invalid group code' }, 400);
+        }
+        const team = await env.DB.prepare('SELECT code, name, owner_id FROM teams WHERE code = ?')
+            .bind(code).first<{ code: string; name: string; owner_id: string }>();
+        if (!team) {
+            return jsonResponse({ error: `Group '${code}' not found` }, 404);
+        }
+        await env.DB.prepare('UPDATE trainers SET team_code = ?, updated_at = ? WHERE id = ?')
+            .bind(code, nowMs, trainerId).run();
+        const etag = bumpTeamVersion(code, nowMs);
+        return jsonResponse({ ok: true, team, etag });
+    }
+
+    if (path === '/api/teams/search' && request.method === 'GET') {
+        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 24);
+        const like = `%${q}%`;
+        const rows = await env.DB.prepare(
+            'SELECT t.code, t.name, t.owner_id, COUNT(tr.id) AS members FROM teams t LEFT JOIN trainers tr ON tr.team_code = t.code WHERE (t.is_public = 1 OR t.code = ?) AND (t.code LIKE ? OR t.name LIKE ?) GROUP BY t.code ORDER BY members DESC LIMIT 10'
+        ).bind(q.toUpperCase(), like, like).all();
+        return jsonResponse({ ok: true, teams: rows.results });
+    }
+
     if (path === '/api/team/sync' && request.method === 'GET') {
         const currentTag = getTeamVersion(teamCode);
         const ifNoneMatch = request.headers.get('If-None-Match');
@@ -201,9 +248,17 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         if (raw.length > 262_144) {
             return jsonResponse({ error: 'Cloud save exceeds 256KB limit' }, 413);
         }
+        let nextJson = raw;
+        const parsed = JSON.parse(raw) as { patch?: Record<string, unknown> };
+        if (parsed && typeof parsed === 'object' && parsed.patch && typeof parsed.patch === 'object') {
+            const cur = await env.DB.prepare('SELECT cloud_save_json FROM trainers WHERE id = ?')
+                .bind(trainerId).first<{ cloud_save_json: string | null }>();
+            const base = cur?.cloud_save_json ? JSON.parse(cur.cloud_save_json) as Record<string, unknown> : {};
+            nextJson = JSON.stringify({ ...base, ...parsed.patch });
+        }
         await env.DB.prepare('UPDATE trainers SET cloud_save_json = ?, updated_at = ? WHERE id = ?')
-            .bind(raw, nowMs, trainerId).run();
-        return jsonResponse({ ok: true, updatedAt: nowMs });
+            .bind(nextJson, nowMs, trainerId).run();
+        return jsonResponse({ ok: true, updatedAt: nowMs, delta: Boolean(parsed?.patch) });
     }
 
     if (path === '/api/save/sync' && request.method === 'GET') {
@@ -272,9 +327,11 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         let dispatchedRaid: Record<string, unknown> | null = null;
         const canRaid = body.raider && scoreGain > 0 && (nowMs - rl.last_raid_at >= cooldownMs);
         if (canRaid && body.raider) {
-            const teammates = await env.DB.prepare(
-                'SELECT id, display_name FROM trainers WHERE team_code = ? AND id != ?'
-            ).bind(teamCode, trainerId).all<{ id: string; display_name: string }>();
+            const activeTeam = await env.DB.prepare('SELECT code FROM teams WHERE code = ?').bind(teamCode).first();
+            const teammates = activeTeam
+                ? await env.DB.prepare('SELECT id, display_name FROM trainers WHERE team_code = ? AND id != ?')
+                    .bind(teamCode, trainerId).all<{ id: string; display_name: string }>()
+                : { results: [] as Array<{ id: string; display_name: string }> };
             if (teammates.results.length > 0) {
                 const target = teammates.results[Math.floor(Math.random() * teammates.results.length)];
                 const raidId = `raid_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
