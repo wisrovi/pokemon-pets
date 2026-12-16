@@ -78,6 +78,7 @@ export class CloudSyncService {
     private lastEtag = '';
     private lastPollAt = 0;
     private lastRaiderAt = 0;
+    private lastUploadedSnapshot: Record<string, unknown> | null = null;
     private pendingBatch = { commits: 0, testsPassed: 0, bugFixes: 0 };
     private registered = false;
 
@@ -200,16 +201,78 @@ export class CloudSyncService {
         return data;
     }
 
-    public async uploadCloudSave(saveJson: string): Promise<boolean> {
+    public async uploadCloudSave(saveJson: string): Promise<{ ok: boolean; skipped?: boolean; delta?: boolean }> {
         const cfg = this.getConfig();
-        if (!cfg || !this.isConfigured()) { return false; }
-        if (!(await this.ensureRegistered())) { return false; }
+        if (!cfg || !this.isConfigured()) { return { ok: false }; }
+        if (!(await this.ensureRegistered())) { return { ok: false }; }
+
+        const parsed = JSON.parse(saveJson) as Record<string, unknown>;
+        let payloadBody = saveJson;
+        let isDelta = false;
+        if (this.lastUploadedSnapshot) {
+            const patch: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(parsed)) {
+                if (JSON.stringify(this.lastUploadedSnapshot[k]) !== JSON.stringify(v)) {
+                    patch[k] = v;
+                }
+            }
+            if (Object.keys(patch).length === 0) {
+                return { ok: true, skipped: true };
+            }
+            payloadBody = JSON.stringify({ patch });
+            isDelta = true;
+        }
+
         const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/save/sync`, {
             method: 'POST',
             headers: this.buildHeaders(cfg),
-            body: saveJson,
+            body: payloadBody,
         });
-        return res.ok;
+        if (res.ok) {
+            this.lastUploadedSnapshot = parsed;
+        }
+        return { ok: res.ok, delta: isDelta };
+    }
+
+    public async createTeam(code: string, name: string, isPublic = true): Promise<{ ok: boolean; error?: string; team?: { code: string; name: string } }> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return { ok: false, error: 'Not configured' }; }
+        if (!(await this.ensureRegistered())) { return { ok: false, error: 'Auth failed' }; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/teams/create`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify({ code, name, isPublic }),
+        });
+        const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; team?: { code: string; name: string }; etag?: string };
+        if (data.etag) { this.lastEtag = data.etag; }
+        return { ok: res.ok && Boolean(data.ok), error: data.error, team: data.team };
+    }
+
+    public async joinTeam(code: string): Promise<{ ok: boolean; error?: string; team?: { code: string; name: string } }> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return { ok: false, error: 'Not configured' }; }
+        if (!(await this.ensureRegistered())) { return { ok: false, error: 'Auth failed' }; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/teams/join`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify({ code }),
+        });
+        const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; team?: { code: string; name: string }; etag?: string };
+        if (data.etag) { this.lastEtag = data.etag; }
+        return { ok: res.ok && Boolean(data.ok), error: data.error, team: data.team };
+    }
+
+    public async searchTeams(query = ''): Promise<Array<{ code: string; name: string; members: number }>> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return []; }
+        if (!(await this.ensureRegistered())) { return []; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/teams/search?q=${encodeURIComponent(query)}`, {
+            method: 'GET',
+            headers: this.buildHeaders(cfg),
+        });
+        if (!res.ok) { return []; }
+        const data = await res.json().catch(() => ({})) as { teams?: Array<{ code: string; name: string; members: number }> };
+        return Array.isArray(data.teams) ? data.teams : [];
     }
 
     public async downloadCloudSave(): Promise<{ saveJson: string | null; updatedAt: number } | null> {
