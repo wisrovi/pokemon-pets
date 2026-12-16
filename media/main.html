@@ -120,6 +120,10 @@
                         <img src="{media}sprites/ui/seeds.png" alt="Watering Can">
                         <span>Watering Can</span>
                     </button>
+                    <button type="button" id="actionsFocusBtn" class="menuButton">
+                        <img src="{media}sprites/ui/sun.png" alt="Focus Timer">
+                        <span id="actionsFocusLabel">Focus Timer (25m)</span>
+                    </button>
 
                 </div>
             </div>
@@ -226,6 +230,9 @@
                 <span id="candyText">0</span>
             </button>
         </div>
+
+        <!-- Focus Timer Badge -->
+        <button type="button" id="focusTimerBadge" hidden title="Click to stop Focus Timer">⏱ 25:00</button>
 
         <!-- Cursor -->
         <div id="cursor"></div>
