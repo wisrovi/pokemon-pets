@@ -2523,6 +2523,34 @@ export function activate(context: vscode.ExtensionContext): void {
                 bumpProgress('savesRewarded');
             }
         }),
+        ...(vscode.tasks?.onDidEndTaskProcess ? [vscode.tasks.onDidEndTaskProcess(e => {
+            if (!canEditGame() || e.exitCode !== 0) { return; }
+            const reward = rewardsTracker.onTaskSuccess(saveManager.save.pets.length, getRewardsConfig());
+            if (reward) {
+                applyReward(reward);
+                webview.postMessage({ type: 'show_message', text: `✅ Task passed! +${reward.gold}$` });
+            }
+        })] : []),
+        ...(vscode.languages?.onDidChangeDiagnostics ? [(() => {
+            let lastErrorCount = 0;
+            return vscode.languages.onDidChangeDiagnostics(() => {
+                if (!canEditGame()) { return; }
+                let totalErrors = 0;
+                for (const [, diags] of vscode.languages.getDiagnostics()) {
+                    for (const d of diags) {
+                        if (d.severity === vscode.DiagnosticSeverity.Error) { totalErrors++; }
+                    }
+                }
+                const reward = rewardsTracker.onErrorsCleared(
+                    lastErrorCount, totalErrors, saveManager.save.pets.length, getRewardsConfig(),
+                );
+                lastErrorCount = totalErrors;
+                if (reward) {
+                    applyReward(reward);
+                    webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
+                }
+            });
+        })()] : []),
     );
 
     // Watch for git commits & pushes (non-critical - logs and continues if unavailable)
