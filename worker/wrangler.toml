@@ -1,0 +1,12 @@
+name = "wpokemon-team-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wpokemon_team_db"
+database_id = "<YOUR_D1_DATABASE_ID>"
+
+[vars]
+RAIDER_COOLDOWN_SECONDS = "900"
+MAX_EVENTS_PER_DAY = "120"
