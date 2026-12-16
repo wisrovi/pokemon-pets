@@ -736,6 +736,49 @@ class PokemonEggObject extends GameObject {
     }
 }
 
+//Cleanable garden weed that grants small gold rewards when cleared
+class GardenWeedObject extends GameObject {
+
+    get isWeed() { return true; }
+
+    constructor(x, y) {
+        super({
+            active: true,
+            name: 'Garden Weed',
+            pos: new Vec2(x, y),
+            size: new Vec2(16, 16),
+        });
+    }
+
+    isPosInSprite(pos, canvas, ctx) {
+        return this.isPosInBounds(pos);
+    }
+
+    mouseUp(pos) {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        if (typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('sparkle', this.pos.x + 8, this.pos.y + 8, 5);
+        }
+        Game.weeds.removeItem(this);
+        this.remove();
+        vscode.postMessage({ type: 'weed_cleared' });
+        return true;
+    }
+
+    draw(ctx, options = {}) {
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+        ctx.fillStyle = '#2ecc71';
+        ctx.fillRect(x + 3, y + 8, 2, 6);
+        ctx.fillRect(x + 7, y + 5, 2, 9);
+        ctx.fillRect(x + 11, y + 7, 2, 7);
+        ctx.fillStyle = '#27ae60';
+        ctx.fillRect(x + 2, y + 7, 2, 2);
+        ctx.fillRect(x + 12, y + 6, 2, 2);
+    }
+}
+
 class ParticleSystem {
     static #particles = [];
     static MAX_PARTICLES = 60;
@@ -981,6 +1024,17 @@ class Game {
 
         WeatherSystem.update();
         ParticleSystem.update();
+
+        // Spawn occasional cleanable weeds (every ~90s, max 2)
+        this.#weedTimer++;
+        if (this.#weedTimer >= 1800) {
+            this.#weedTimer = 0;
+            if (this.#weeds.length < 2 && this.#windowSizeScaled.x > 48 && this.#windowSizeScaled.y > 48) {
+                const wx = Math.floor(Math.random() * Math.max(16, this.#windowSizeScaled.x - 32)) + 8;
+                const wy = Math.floor(Math.random() * Math.max(16, this.#windowSizeScaled.y - 32)) + 16;
+                this.#weeds.push(new GardenWeedObject(wx, wy));
+            }
+        }
     };
 
     //Rendering
@@ -1047,6 +1101,8 @@ class Game {
     static #storedBalls = [];    //List of Pet objects stored in backpack/PC
     static #houses = [];         //List of PokemonHouse objects in the garden
     static #eggs = [];           //List of PokemonEggObject instances in the garden
+    static #weeds = [];          //List of GardenWeedObject instances in the garden
+    static #weedTimer = 0;
     static #wildPokemonSpawner = new Timeout(() => vscode.postMessage({ type: 'spawn_wild_pokemon' }));
 
     static get objects() { return this.#objects; }
@@ -1062,6 +1118,7 @@ class Game {
     static set storedBalls(value) { this.#storedBalls = Array.isArray(value) ? value : []; }
     static get houses() { return this.#houses; }
     static get eggs() { return this.#eggs; }
+    static get weeds() { return this.#weeds; }
     static get wildPokemonSpawner() { return this.#wildPokemonSpawner; }
 
     static sortObjects = () => {
