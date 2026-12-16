@@ -779,6 +779,99 @@ class GardenWeedObject extends GameObject {
     }
 }
 
+class SeasonSystem {
+    static SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+    static #season = SeasonSystem.#defaultSeason();
+    static #particles = [];
+
+    static #defaultSeason() {
+        const m = new Date().getMonth();
+        if (m >= 2 && m <= 4) { return 'spring'; }
+        if (m >= 5 && m <= 7) { return 'summer'; }
+        if (m >= 8 && m <= 10) { return 'autumn'; }
+        return 'winter';
+    }
+
+    static get season() { return this.#season; }
+
+    static setSeason(season) {
+        if (!this.SEASONS.includes(season)) { return; }
+        this.#season = season;
+        this.#particles = [];
+        const w = Math.max(120, Game.windowSizeScaled.x);
+        const h = Math.max(120, Game.windowSizeScaled.y);
+        for (let i = 0; i < 12; i++) {
+            this.#particles.push({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.35 + Math.random() * 0.4,
+            });
+        }
+    }
+
+    static cycleSeason() {
+        const idx = this.SEASONS.indexOf(this.#season);
+        const next = this.SEASONS[(idx + 1) % this.SEASONS.length];
+        this.setSeason(next);
+        return next;
+    }
+
+    static update() {
+        if (this.#particles.length === 0) { this.setSeason(this.#season); }
+        const w = Math.max(120, Game.windowSizeScaled.x);
+        const h = Math.max(120, Game.windowSizeScaled.y);
+        for (const p of this.#particles) {
+            p.phase += 0.06;
+            if (this.#season === 'summer') {
+                p.x += Math.cos(p.phase) * 0.3;
+                p.y += Math.sin(p.phase * 0.7) * 0.25;
+            } else {
+                p.y += p.speed;
+                p.x += Math.sin(p.phase) * 0.4;
+            }
+            if (p.y > h) { p.y = -4; p.x = Math.random() * w; }
+            if (p.y < -4) { p.y = h; }
+            if (p.x < -4) { p.x = w; }
+            if (p.x > w + 4) { p.x = 0; }
+        }
+    }
+
+    static draw(ctx) {
+        const w = Game.canvasBuffer.width;
+        const h = Game.canvasBuffer.height;
+        if (this.#season === 'autumn') {
+            ctx.fillStyle = 'rgba(210, 120, 40, 0.07)';
+            ctx.fillRect(0, 0, w, h);
+        } else if (this.#season === 'winter') {
+            ctx.fillStyle = 'rgba(180, 220, 255, 0.08)';
+            ctx.fillRect(0, 0, w, h);
+        } else if (this.#season === 'summer') {
+            ctx.fillStyle = 'rgba(255, 220, 120, 0.05)';
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        if (WeatherSystem.mode !== 'clear') { return; }
+        for (const p of this.#particles) {
+            const x = Math.round(p.x);
+            const y = Math.round(p.y);
+            if (this.#season === 'spring') {
+                ctx.fillStyle = 'rgba(255, 182, 213, 0.75)';
+                ctx.fillRect(x, y, 2, 2);
+            } else if (this.#season === 'summer') {
+                ctx.fillStyle = `rgba(255, 240, 130, ${0.4 + 0.4 * Math.abs(Math.sin(p.phase))})`;
+                ctx.fillRect(x, y, 2, 2);
+            } else if (this.#season === 'autumn') {
+                ctx.fillStyle = (x % 2 === 0) ? 'rgba(230, 110, 30, 0.85)' : 'rgba(190, 60, 30, 0.85)';
+                ctx.fillRect(x, y, 3, 2);
+            } else if (this.#season === 'winter') {
+                ctx.fillStyle = 'rgba(240, 248, 255, 0.8)';
+                ctx.fillRect(x, y, 2, 2);
+            }
+        }
+    }
+}
+
 class SoundFX {
     static #enabled = false;
     static #ctx = null;
@@ -1068,6 +1161,7 @@ class Game {
         }
 
         WeatherSystem.update();
+        SeasonSystem.update();
         ParticleSystem.update();
 
         // Spawn occasional cleanable weeds (every ~90s, max 2)
@@ -1121,8 +1215,9 @@ class Game {
             obj.draw(this.contextBuffer);
         }
 
-        //Draw weather & particle effects over scene (outside decor mode)
+        //Draw weather, seasonal & particle effects over scene (outside decor mode)
         if (!inDecorMode) {
+            SeasonSystem.draw(this.contextBuffer);
             ParticleSystem.draw(this.contextBuffer);
             WeatherSystem.draw(this.contextBuffer);
         }
