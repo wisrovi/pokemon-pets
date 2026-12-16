@@ -1,0 +1,238 @@
+import * as http from 'node:http';
+import * as https from 'node:https';
+
+export type CloudConfig = {
+    workerUrl: string;
+    teamCode: string;
+    trainerId: string;
+    trainerName: string;
+    token: string;
+};
+
+export type IncomingRaid = {
+    id: string;
+    team_code: string;
+    attacker_id: string;
+    attacker_name: string;
+    defender_id: string;
+    defender_name: string;
+    raider_specie: string;
+    raider_name: string;
+    raider_power: number;
+    status: string;
+    created_at: number;
+};
+
+export type TeamSyncPayload = {
+    notModified?: boolean;
+    etag?: string;
+    incomingRaids: IncomingRaid[];
+    recentResolved: Array<{ id: string; summary: string; winner_id: string; attacker_id: string; defender_id: string }>;
+    boss?: { boss_specie: string; boss_name: string; hp: number; max_hp: number; defeated_count: number };
+    mission?: { goal_commits: number; progress_commits: number };
+    leaderboard: Array<{ id: string; display_name: string; raid_stars: number; defense_medals: number; code_score: number }>;
+    latestTournament?: { summary: string; winner_name: string } | null;
+};
+
+export const RAIDER_COOLDOWN_MS = 15 * 60 * 1000;
+export const POLL_MIN_INTERVAL_MS = 60 * 1000;
+
+type FetchResponseLike = {
+    ok: boolean;
+    status: number;
+    json(): Promise<any>;
+};
+type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<FetchResponseLike>;
+
+/** Works on both Node 18+ (global fetch) and older VS Code / code-server Node 16 runtimes. */
+function defaultHttpFetch(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<FetchResponseLike> {
+    if (typeof globalThis.fetch === 'function') {
+        return globalThis.fetch(url, init);
+    }
+    return new Promise((resolve, reject) => {
+        const parsed = new URL(url);
+        const mod = parsed.protocol === 'https:' ? https : http;
+        const req = mod.request(parsed, {
+            method: init?.method ?? 'GET',
+            headers: init?.headers,
+        }, res => {
+            const chunks: Buffer[] = [];
+            res.on('data', c => chunks.push(Buffer.from(c)));
+            res.on('end', () => {
+                const status = res.statusCode ?? 500;
+                const text = Buffer.concat(chunks).toString('utf8');
+                resolve({
+                    ok: status >= 200 && status < 300,
+                    status,
+                    json: async () => JSON.parse(text),
+                });
+            });
+        });
+        req.on('error', reject);
+        if (init?.body) { req.write(init.body); }
+        req.end();
+    });
+}
+
+export class CloudSyncService {
+    private lastEtag = '';
+    private lastPollAt = 0;
+    private lastRaiderAt = 0;
+    private pendingBatch = { commits: 0, testsPassed: 0, bugFixes: 0 };
+    private registered = false;
+
+    constructor(
+        private getConfig: () => CloudConfig | null,
+        private fetchFn: FetchLike = defaultHttpFetch,
+    ) {}
+
+    public isConfigured(): boolean {
+        const cfg = this.getConfig();
+        return Boolean(cfg && cfg.workerUrl && cfg.teamCode && cfg.trainerId && cfg.token.length >= 6);
+    }
+
+    public queueActivity(delta: { commits?: number; testsPassed?: number; bugFixes?: number }): void {
+        this.pendingBatch.commits += Math.max(0, Math.floor(delta.commits ?? 0));
+        this.pendingBatch.testsPassed += Math.max(0, Math.floor(delta.testsPassed ?? 0));
+        this.pendingBatch.bugFixes += Math.max(0, Math.floor(delta.bugFixes ?? 0));
+    }
+
+    public getPendingBatch() {
+        return { ...this.pendingBatch };
+    }
+
+    private buildHeaders(cfg: CloudConfig, extra: Record<string, string> = {}): Record<string, string> {
+        return {
+            'Content-Type': 'application/json',
+            'X-Trainer-Id': cfg.trainerId,
+            'X-Team-Code': cfg.teamCode,
+            'Authorization': `Bearer ${cfg.token}`,
+            ...extra,
+        };
+    }
+
+    private baseUrl(cfg: CloudConfig): string {
+        return cfg.workerUrl.replace(/\/+$/, '');
+    }
+
+    public async ensureRegistered(): Promise<boolean> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return false; }
+        if (this.registered) { return true; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/auth/register`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify({ displayName: cfg.trainerName || cfg.trainerId }),
+        });
+        if (res.ok) {
+            this.registered = true;
+            return true;
+        }
+        return false;
+    }
+
+    public resetRegistration(): void {
+        this.registered = false;
+        this.lastEtag = '';
+    }
+
+    public async pollTeamSync(isWindowFocused: boolean, force = false, nowMs = Date.now()): Promise<TeamSyncPayload | null> {
+        if (!isWindowFocused && !force) { return null; }
+        if (!force && nowMs - this.lastPollAt < POLL_MIN_INTERVAL_MS) { return null; }
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return null; }
+        if (!(await this.ensureRegistered())) { return null; }
+
+        this.lastPollAt = nowMs;
+        const headers = this.buildHeaders(cfg, this.lastEtag ? { 'If-None-Match': this.lastEtag } : {});
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/team/sync`, { method: 'GET', headers });
+        if (res.status === 304) {
+            return { notModified: true, incomingRaids: [], recentResolved: [], leaderboard: [] };
+        }
+        if (!res.ok) { return null; }
+        const data = await res.json() as TeamSyncPayload;
+        if (data.etag) { this.lastEtag = data.etag; }
+        return data;
+    }
+
+    public async flushActivity(
+        raiderPet: { specie: string; name: string; power: number } | null,
+        nowMs = Date.now(),
+    ): Promise<{ dispatchedRaid?: { targetName: string; raiderName: string } | null; bossDamage?: number } | null> {
+        const { commits, testsPassed, bugFixes } = this.pendingBatch;
+        if (commits === 0 && testsPassed === 0 && bugFixes === 0) { return null; }
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return null; }
+        if (!(await this.ensureRegistered())) { return null; }
+
+        const canSendRaider = Boolean(raiderPet && (nowMs - this.lastRaiderAt >= RAIDER_COOLDOWN_MS));
+        const payload = {
+            commits,
+            testsPassed,
+            bugFixes,
+            raider: canSendRaider ? raiderPet : undefined,
+        };
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/events/batch`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) { return null; }
+
+        this.pendingBatch = { commits: 0, testsPassed: 0, bugFixes: 0 };
+        const data = await res.json() as { etag?: string; dispatchedRaid?: { targetName: string; raiderName: string } | null; bossDamage?: number };
+        if (data.etag) { this.lastEtag = data.etag; }
+        if (data.dispatchedRaid) { this.lastRaiderAt = nowMs; }
+        return data;
+    }
+
+    public async resolveRaid(raidId: string, defenderWon: boolean, defenderPetName: string): Promise<{ summary?: string; etag?: string } | null> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return null; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/raids/resolve`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: JSON.stringify({ raidId, defenderWon, defenderPetName }),
+        });
+        if (!res.ok) { return null; }
+        const data = await res.json() as { summary?: string; etag?: string };
+        if (data.etag) { this.lastEtag = data.etag; }
+        return data;
+    }
+
+    public async uploadCloudSave(saveJson: string): Promise<boolean> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return false; }
+        if (!(await this.ensureRegistered())) { return false; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/save/sync`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+            body: saveJson,
+        });
+        return res.ok;
+    }
+
+    public async downloadCloudSave(): Promise<{ saveJson: string | null; updatedAt: number } | null> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return null; }
+        if (!(await this.ensureRegistered())) { return null; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/save/sync`, {
+            method: 'GET',
+            headers: this.buildHeaders(cfg),
+        });
+        if (!res.ok) { return null; }
+        return await res.json() as { saveJson: string | null; updatedAt: number };
+    }
+
+    public async triggerAutoTournament(): Promise<{ tournament?: { summary: string; winner_name: string } } | null> {
+        const cfg = this.getConfig();
+        if (!cfg || !this.isConfigured()) { return null; }
+        if (!(await this.ensureRegistered())) { return null; }
+        const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/tournament/auto`, {
+            method: 'POST',
+            headers: this.buildHeaders(cfg),
+        });
+        if (!res.ok) { return null; }
+        return await res.json() as { tournament?: { summary: string; winner_name: string } };
+    }
+}
