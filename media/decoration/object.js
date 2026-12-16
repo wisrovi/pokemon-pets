@@ -11,6 +11,8 @@ class Decoration extends GameObject {
     #toyType = null;
     #shrineType = null;
     #isGreenhousePot = false;
+    #isSignpost = false;
+    #note = '';
     #autoTileGroup = null;
     #autoTileOrigin = null;
     #lightRadius = 0;
@@ -27,6 +29,9 @@ class Decoration extends GameObject {
     get toyType() { return this.#toyType; }
     get shrineType() { return this.#shrineType; }
     get isGreenhousePot() { return this.#isGreenhousePot; }
+    get isSignpost() { return this.#isSignpost; }
+    get note() { return this.#note; }
+    set note(v) { this.#note = typeof v === 'string' ? v.trim().slice(0, 48) : ''; }
     get autoTileGroup() { return this.#autoTileGroup; }
     get autoTileOrigin() { return this.#autoTileOrigin; }
     get lightRadius() { return this.#lightRadius; }
@@ -58,6 +63,8 @@ class Decoration extends GameObject {
         if (typeof preset.toyType === 'string') this.#toyType = preset.toyType;
         if (typeof preset.shrineType === 'string') this.#shrineType = preset.shrineType;
         if (preset.isGreenhousePot === true) this.#isGreenhousePot = true;
+        if (preset.isSignpost === true) this.#isSignpost = true;
+        if (typeof config.note === 'string') this.#note = config.note.trim().slice(0, 48);
         if (typeof preset.autoTileGroup === 'string') this.#autoTileGroup = preset.autoTileGroup;
         if (typeof preset.autoTileOrigin === 'object') this.#autoTileOrigin = preset.autoTileOrigin;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
@@ -144,6 +151,16 @@ class Decoration extends GameObject {
     }
 
     mouseDown(pos) {
+        // Interactive signpost outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#isSignpost) {
+            if (typeof openSignpostMenu === 'function') {
+                openSignpostMenu(this);
+            } else {
+                Game.showMessage(this.#note || 'Garden Signpost (empty)');
+            }
+            return true;
+        }
+
         // Interactive greenhouse pot outside build mode
         if (!Game.isAction(Action.DECOR) && this.#isGreenhousePot) {
             Game.showMessage('Greenhouse Pot: nearby berry plants grow 35% faster!');
@@ -197,6 +214,16 @@ class Decoration extends GameObject {
             this.#gateOpen = !this.#gateOpen;
             if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
             Game.showMessage(this.#gateOpen ? 'Gate opened' : 'Gate closed');
+            return true;
+        }
+
+        // Interactive signpost outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#isSignpost) {
+            if (typeof openSignpostMenu === 'function') {
+                openSignpostMenu(this);
+            } else {
+                Game.showMessage(this.#note || 'Garden Signpost (empty)');
+            }
             return true;
         }
 
@@ -314,11 +341,29 @@ class Decoration extends GameObject {
     }
 
     isPosInSprite(pos, canvas, ctx) {
-        if (this.#isBridge || this.#isGate || this.#toyType || this.#shrineType || this.#isGreenhousePot) { return this.isPosInBounds(pos); }
+        if (this.#isBridge || this.#isGate || this.#toyType || this.#shrineType || this.#isGreenhousePot || this.#isSignpost) { return this.isPosInBounds(pos); }
         return super.isPosInSprite(pos, canvas, ctx);
     }
 
     draw(ctx, options = {}) {
+        if (this.#isSignpost) {
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            const x = Math.round(pos.x);
+            const y = Math.round(pos.y);
+            // Wooden post
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(x + 7, y + 9, 2, 7);
+            // Wooden board
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(x + 1, y + 2, 14, 8);
+            ctx.fillStyle = '#c49a6c';
+            ctx.fillRect(x + 2, y + 3, 12, 6);
+            // Text lines
+            ctx.fillStyle = this.#note ? '#3b2412' : '#7f6244';
+            ctx.fillRect(x + 3, y + 4, 10, 1);
+            ctx.fillRect(x + 3, y + 6, 8, 1);
+            return;
+        }
         if (this.#isGreenhousePot) {
             const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
             const x = Math.round(pos.x);
