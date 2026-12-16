@@ -16,6 +16,12 @@
 - **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **Raider** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (random 30s–120s) in the **Terminal Battle Arena** above your terminal bar, and bring your Pokémon home with **`+500$` Gold & XP**!
 - **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
 
+## Repository Structure
+
+- [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + HTML5 Canvas 2D + LAN P2P + `./extension/run_tests_docker.sh`)
+- [`android-app/`](android-app/README.md) — **wPokemon Android Companion** (Kotlin + Jetpack Compose + Cloudflare Worker client + `./android-app/run_tests_docker.sh` + [`demo_android.webm`](android-app/demo_android.webm))
+- [`worker/`](worker/README.md) — **Cloudflare Worker + D1 Backend** (Serverless squad sync, ETag `304` caching, raids, bosses, and missions)
+
 ## Key Technologies and Libraries
 - **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
 - **HTML5 Canvas 2D Game Engine** (custom sprite animation, A* / obstacle-aware navigation, camera panning, particle & projectile systems, procedural Web Audio SFX/BGM)
@@ -109,6 +115,12 @@ If it is not visible:
 - `Cmd+Shift+P` (macOS)
 
 Then run: **Focus on Pokemon Pets View**.
+
+## Repository Structure
+
+- [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + HTML5 Canvas 2D + LAN P2P + `./extension/run_tests_docker.sh`)
+- [`android-app/`](android-app/README.md) — **wPokemon Android Companion** (Kotlin + Jetpack Compose + Cloudflare Worker client + `./android-app/run_tests_docker.sh` + [`demo_android.webm`](android-app/demo_android.webm))
+- [`worker/`](worker/README.md) — **Cloudflare Worker + D1 Backend** (Serverless squad sync, ETag `304` caching, raids, bosses, and missions)
 
 ## Key Technologies and Libraries
 
