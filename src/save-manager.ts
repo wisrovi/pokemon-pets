@@ -410,6 +410,14 @@ export class SaveManager {
             pet.candyFed = candyFed;
             updated = true;
         }
+        if (pet.level !== undefined) {
+            const clampedLevel = Math.min(100, toNonNegativeInt(pet.level));
+            if (pet.level !== clampedLevel) { pet.level = clampedLevel; updated = true; }
+        }
+        if (pet.xp !== undefined) {
+            const clampedXp = Math.min(99, toNonNegativeInt(pet.xp));
+            if (pet.xp !== clampedXp) { pet.xp = clampedXp; updated = true; }
+        }
         const maxHp = getMaxHp(pet);
         const maxStamina = getMaxStamina(pet);
         if (typeof pet.hp !== 'number' || !Number.isFinite(pet.hp) || pet.hp <= 0) { pet.hp = maxHp; updated = true; }
