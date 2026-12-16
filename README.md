@@ -127,6 +127,15 @@ Press **F5** in VS Code to launch the Extension Development Host.
 | `npm run test:coverage` | Run tests with coverage report |
 | `npm run bundle`        | Bundle production build        |
 
+### Running Tests & Coverage in Docker
+
+Run the full syntax check, TypeScript build, ESLint, and Vitest suite inside an isolated Node 22 Docker container:
+
+```bash
+./run_tests_docker.sh
+./run_tests_docker.sh --coverage
+```
+
 ## Enjoying Pokemon Pets?
 
 If you like this extension, please share it with your friends and consider leaving a ⭐⭐⭐⭐⭐ rating on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=AnasFiguigui.pokemon-pets)!
