@@ -49,7 +49,7 @@ Use the server to:
 - **Branching evolutions** - Eevee evolves into 8 forms via evolution stones.
 - **Day/Night cycle & Dynamic Weather** - Time-based visual tinting, wild Pokémon variation, and toggleable/auto-rotating weather effects (Clear, Rain, Snow, Cherry Blossoms) with pets seeking shelter during rain.
 - **Coding Activity Rewards** - Earn gold and friendship by coding. File saves, Git commits, Git pushes, successful VS Code build/test tasks (`+25$`), and fixing all workspace errors (`+10$`) grant rewards. Per-file and task cooldowns prevent abuse. All multipliers are configurable in settings.
-- **Daily coding streaks** - Earn gold bonuses for consecutive coding days.
+- **Pomodoro Focus Companion** - Start a 25-minute Focus Timer from Actions; completing a session rewards `+50$`, `+1 Rare Candy`, and `+10` friendship to all your Pokémon.
 - **Achievements & Badges** - 54 gym badges to earn, each tied to an achievement, from "feed your first candy" to "own all 8 Eevee evolutions". Locked badges show live progress bars; unlocking grants gold. Open **Badges** from the Actions menu.
 - **Daily Reward Calendar** - A monthly login calendar in the Badges menu: claim today's reward (gold, potions, candy, stones) each day you open VS Code. Miss a day and it stays missed - a full month earns a special badge. Resets every month.
 - **Pet Playdates & Daycare Pokémon Eggs** - Pokémon occasionally walk up to each other and play, reacting with matching emotes and earning friendship. High-friendship playdates can discover a Pokémon Egg (or buy a Mystery Egg in Actions), which hatches when warmed by clicking it.
