@@ -3034,9 +3034,10 @@ document.onmouseleave = event => {
 function closePetInspectHud() {
     inspectedPetIndex = -1;
     const hud = document.getElementById('petInspectHud');
-    const renameRow = document.getElementById('petHudRenameRow');
+    const renameRow = document.getElementById('petInspectHud') ? document.getElementById('petHudRenameRow') : null;
     if (hud) { hud.hidden = true; }
     if (renameRow) { renameRow.hidden = true; }
+    document.getElementById('flowXpHud')?.classList.remove('hudHiddenByInspect');
 }
 
 function pdLevel(pd) {
@@ -3113,6 +3114,7 @@ function openPetInspectHud(petIndex) {
     }
 
     hud.hidden = false;
+    document.getElementById('flowXpHud')?.classList.add('hudHiddenByInspect');
     vscode.postMessage({ type: 'request_pokedex_silent' });
 
     void fetchPokeApiInfo(pet.specie).then(info => {
@@ -3545,11 +3547,13 @@ let raiderReturnFallbackTimer = null;
 
 let activeRaidFlag = null;
 let raiderDepartedAtMs = 0;
+let raiderExpectedDurationMs = 20_000;
 
 function handleRaiderDeparted(msg) {
     const raider = Game.pets.find(p => p && (p.name === msg.petName || p.isRaider));
     if (!raider) { return; }
     raiderDepartedAtMs = Date.now();
+    raiderExpectedDurationMs = Math.max(5000, Number(msg.durationMs) || 20_000);
     if (activeRaidFlag) {
         activeRaidFlag.remove();
         activeRaidFlag = null;
@@ -3559,20 +3563,14 @@ function handleRaiderDeparted(msg) {
     if (typeof RaidFlagObject !== 'undefined') {
         activeRaidFlag = new RaidFlagObject(flagX, flagY, raider.name, msg.targetName ?? 'Team');
     }
-    if (typeof raider.say === 'function') {
-        raider.say(`⚔ Off to ${msg.targetName ?? 'neighbor'}!`, 60);
-    }
-    raider.ai.moveTowards(new Vec2(0, 48));
-    setTimeout(() => {
-        raider.active = false;
-        raider.awayRaiding = true;
-    }, 1100);
+    raider.active = false;
+    raider.awayRaiding = true;
     if (raiderReturnFallbackTimer) { clearTimeout(raiderReturnFallbackTimer); }
     raiderReturnFallbackTimer = setTimeout(() => {
         if (raider.awayRaiding) {
             handleRaiderReturned({ fromFallback: true, won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
         }
-    }, 160_000);
+    }, raiderExpectedDurationMs + 8000);
 }
 
 function applyFlowState(msg) {
@@ -3618,8 +3616,8 @@ updateHudClock();
 
 function handleRaiderReturned(msg) {
     const elapsed = Date.now() - raiderDepartedAtMs;
-    if (!msg.fromFallback && raiderDepartedAtMs > 0 && elapsed < 120_000) {
-        setTimeout(() => handleRaiderReturned({ ...msg, fromFallback: true }), 120_000 - elapsed);
+    if (!msg.fromFallback && raiderDepartedAtMs > 0 && elapsed < raiderExpectedDurationMs) {
+        setTimeout(() => handleRaiderReturned({ ...msg, fromFallback: true }), raiderExpectedDurationMs - elapsed);
         return;
     }
     if (raiderReturnFallbackTimer) {
@@ -3656,19 +3654,25 @@ function spawnArenaIdleLeader(msg) {
         arenaIdleWalker.remove();
         arenaIdleWalker = null;
     }
-    const w = Math.max(240, Math.floor((Game.canvas?.width ?? 480) / (Game.scale || 1)));
-    const h = Math.max(80, Math.floor((Game.canvas?.height ?? 140) / (Game.scale || 1)));
-    const floorY = Math.max(16, h - 38);
+    Game.camera.x = 0;
+    Game.camera.y = 0;
+    const w = Math.max(240, Game.canvasBuffer?.width ?? Game.canvas?.width ?? 480);
+    const h = Math.max(80, Game.canvasBuffer?.height ?? Game.canvas?.height ?? 152);
+    const sz = msg.spriteSize === 48 ? 48 : 32;
+    const floorTop = Math.max(24, h - 46);
+    const floorY = Math.max(8, floorTop - sz + 18);
     const sp = (msg.specie ?? 'pikachu').toLowerCase();
     const spr = (msg.sprite ?? sp).toString().toLowerCase().replaceAll(' ', '_');
-    const sz = msg.spriteSize === 48 ? 48 : 32;
-    const walker = new Pokemon(msg.name ?? 'Leader', sp, 'generation 1', {
-        form: sp,
-        spriteName: spr,
-        spriteSize: sz,
-        nature: 'Curious',
-        isShiny: Boolean(msg.isShiny),
-    });
+    const walker = new Pokemon(
+        msg.name ?? 'Leader',
+        sp,
+        'generation 1',
+        sp,
+        spr,
+        sz,
+        'Curious',
+        Boolean(msg.isShiny),
+    );
     const idx = Game.pets.indexOf(walker);
     if (idx >= 0) { Game.pets.splice(idx, 1); }
     walker.isWild = true;
@@ -3687,30 +3691,45 @@ function startTerminalArenaBattle(msg) {
         arenaIdleWalker.remove();
         arenaIdleWalker = null;
     }
+    if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+        ProjectileSystem.clear();
+    }
+    for (const obj of [...Game.objects]) {
+        if (typeof PokemonCharacter !== 'undefined' && obj instanceof PokemonCharacter) {
+            obj.active = false;
+            obj.remove();
+        }
+    }
 
-    const w = Math.max(240, Math.floor((Game.canvas?.width ?? 480) / (Game.scale || 1)));
-    const h = Math.max(80, Math.floor((Game.canvas?.height ?? 140) / (Game.scale || 1)));
-    const floorY = Math.max(16, h - 38);
+    Game.camera.x = 0;
+    Game.camera.y = 0;
+    const w = Math.max(240, Game.canvasBuffer?.width ?? Game.canvas?.width ?? 480);
+    const h = Math.max(80, Game.canvasBuffer?.height ?? Game.canvas?.height ?? 152);
+    const floorTop = Math.max(24, h - 46);
 
     const makeFighter = (specieRaw, name, spriteRaw, sizeRaw, label, startX, endX) => {
         const sp = (specieRaw ?? 'pikachu').toLowerCase();
         const spr = (spriteRaw ?? sp).toString().toLowerCase().replaceAll(' ', '_');
         const sz = sizeRaw === 48 ? 48 : 32;
-        const fighter = new Pokemon(name ?? 'Fighter', sp, 'generation 1', {
-            form: sp,
-            spriteName: spr,
-            spriteSize: sz,
-            nature: 'Energetic',
-            isShiny: false,
-        });
+        const fighterFloorY = Math.max(8, floorTop - sz + 18);
+        const fighter = new Pokemon(
+            name ?? 'Fighter',
+            sp,
+            'generation 1',
+            sp,
+            spr,
+            sz,
+            'Energetic',
+            false,
+        );
         const idx = Game.pets.indexOf(fighter);
         if (idx >= 0) { Game.pets.splice(idx, 1); }
         fighter.isWild = true;
         fighter.raiderLabel = label;
         fighter.combatHpPct = 100;
-        fighter.raidExpiresAtMs = Date.now() + 128_000;
-        fighter.moveTo(new Vec2(startX, floorY));
-        fighter.ai?.moveTowards(new Vec2(endX, floorY));
+        fighter.raidExpiresAtMs = Date.now() + (Math.max(5000, Number(msg.durationMs) || 20_000) + 6000);
+        fighter.moveTo(new Vec2(startX, fighterFloorY));
+        fighter.ai?.moveTowards(new Vec2(endX, fighterFloorY));
         return fighter;
     };
 
@@ -3737,169 +3756,166 @@ function startTerminalArenaBattle(msg) {
         ? msg.rounds
         : [{ actor: 'attacker', element: msg.attackerElement ?? 'normal', effectiveness: 1, damage: 15, attackerHpPct: 100, defenderHpPct: msg.defenderWon ? 65 : 0 }];
 
-    const totalFightMs = 120_000;
-    const stepMs = Math.max(4500, Math.floor(totalFightMs / rounds.length));
+    const totalFightMs = Math.max(5000, Number(msg.durationMs) || 20_000);
+    const turnIntervalMs = Math.min(2200, Math.max(1200, Math.floor(totalFightMs / 8)));
+    const totalTurns = Math.max(rounds.length, Math.floor(totalFightMs / turnIntervalMs));
+    const leftHomeX = Math.round(w * 0.28);
+    const rightHomeX = Math.round(w * 0.68);
+    const elemIcons = { fire: '🔥', water: '💧', electric: '⚡', grass: '🍃', ice: '❄', psychic: '🔮', dragon: '🐉', dark: '🌑', fighting: '🥊', normal: '💥' };
 
-    rounds.forEach((r, i) => {
-        setTimeout(() => {
-            const isAtk = r.actor === 'attacker';
-            const actorPet = isAtk ? leftFighter : rightFighter;
-            const targetPet = isAtk ? rightFighter : leftFighter;
-            const clashX = isAtk ? Math.round(w * 0.44) : Math.round(w * 0.52);
-            actorPet.ai?.moveTowards(new Vec2(clashX, floorY));
+    let arenaCombatTimer = null;
+    const arenaTurnTimeouts = [];
+    const trackTimeout = (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        arenaTurnTimeouts.push(id);
+        return id;
+    };
+    const clearCombatTimers = () => {
+        if (arenaCombatTimer) {
+            clearInterval(arenaCombatTimer);
+            arenaCombatTimer = null;
+        }
+        while (arenaTurnTimeouts.length > 0) {
+            clearTimeout(arenaTurnTimeouts.pop());
+        }
+    };
+
+    const executeCombatTurn = (turnIdx) => {
+        if (!arenaBattleActive || !leftFighter.active || !rightFighter.active) {
+            clearCombatTimers();
+            return;
+        }
+        const round = rounds[turnIdx % rounds.length];
+        const progress = (turnIdx + 1) / totalTurns;
+        const isAtk = (turnIdx % 2 === 0);
+        const actorPet = isAtk ? leftFighter : rightFighter;
+        const targetPet = isAtk ? rightFighter : leftFighter;
+        const actorY = actorPet.pos.y;
+        const el = isAtk ? (msg.attackerElement ?? round.element ?? 'normal') : (msg.defenderElement ?? round.element ?? 'normal');
+        const clashX = isAtk ? Math.round(w * 0.44) : Math.round(w * 0.52);
+        const homeX = isAtk ? leftHomeX : rightHomeX;
+
+        actorPet.ai?.moveTowards(new Vec2(clashX, actorY));
+        trackTimeout(() => {
+            if (!arenaBattleActive || !leftFighter.active || !rightFighter.active) { return; }
             if (typeof ProjectileSystem !== 'undefined') {
                 ProjectileSystem.launch(
                     actorPet.pos.x + 14,
                     actorPet.pos.y + 12,
                     targetPet.pos.x + 14,
                     targetPet.pos.y + 12,
-                    r.element || 'normal',
+                    el,
                 );
             }
             if (typeof ParticleSystem !== 'undefined') {
-                ParticleSystem.emit(r.element === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 14, targetPet.pos.y + 12, 9);
+                ParticleSystem.emit(el === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 14, targetPet.pos.y + 12, 11);
             }
-            leftFighter.combatHpPct = r.attackerHpPct;
-            rightFighter.combatHpPct = r.defenderHpPct;
-            if (typeof actorPet.say === 'function') {
-                const effTag = r.effectiveness > 1.1 ? ` Super ${r.effectiveness}x!` : '';
-                actorPet.say(`⚔ -${r.damage ?? 12} HP${effTag}`, 55);
+            const dmg = round.damage ?? (10 + (turnIdx % 9));
+            const finalLoserHp = 0;
+            const finalWinnerHp = 28;
+            if (isAtk) {
+                const targetFloor = msg.defenderWon ? finalWinnerHp : finalLoserHp;
+                rightFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
+            } else {
+                const targetFloor = msg.defenderWon ? finalLoserHp : finalWinnerHp;
+                leftFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
             }
-        }, 1200 + i * stepMs);
-    });
+            const icon = elemIcons[el] ?? '⚔';
+            const effTag = (round.effectiveness ?? 1) > 1.1 ? ' Super!' : '';
+            actorPet.say?.(`${icon} -${dmg} HP${effTag}`, 55);
+            trackTimeout(() => {
+                if (actorPet.active) { actorPet.ai?.moveTowards(new Vec2(homeX, actorY)); }
+            }, 650);
+        }, 420);
+    };
 
-    const endAt = Math.max(121_200, 1200 + rounds.length * stepMs + 400);
+    // Start first clash right after fighters enter the stage, then keep lively exchanges
+    trackTimeout(() => {
+        executeCombatTurn(0);
+        let turn = 1;
+        arenaCombatTimer = setInterval(() => {
+            if (turn >= totalTurns || !arenaBattleActive || !leftFighter.active || !rightFighter.active) {
+                clearCombatTimers();
+                return;
+            }
+            executeCombatTurn(turn);
+            turn++;
+        }, turnIntervalMs);
+    }, 800);
+
+    const endAt = totalFightMs + 900;
     setTimeout(() => {
+        clearCombatTimers();
+        if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+            ProjectileSystem.clear();
+        }
         const winner = msg.defenderWon ? rightFighter : leftFighter;
         const loser = msg.defenderWon ? leftFighter : rightFighter;
         if (typeof ParticleSystem !== 'undefined') {
-            ParticleSystem.emit('sparkle', winner.pos.x + 14, winner.pos.y + 12, 16);
+            ParticleSystem.emit('sparkle', winner.pos.x + 14, winner.pos.y + 12, 18);
             ParticleSystem.emit('smoke', loser.pos.x + 14, loser.pos.y + 12, 12);
         }
-        winner.say?.('🏆 Victory!', 90);
-        loser.say?.('↩ Returning...', 90);
+        winner.say?.('🏆 +500$!', 90);
+        loser.say?.('💸 -500$', 90);
         leftFighter.combatHpPct = null;
         rightFighter.combatHpPct = null;
         Game.showMessage(msg.summary ?? '⚔ Terminal Arena duel finished!');
     }, endAt);
 
     setTimeout(() => {
-        leftFighter.ai?.moveTowards(new Vec2(-24, floorY));
-        rightFighter.ai?.moveTowards(new Vec2(w + 24, floorY));
+        clearCombatTimers();
+        if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+            ProjectileSystem.clear();
+        }
+        leftFighter.ai?.moveTowards(new Vec2(-24, leftFighter.pos.y));
+        rightFighter.ai?.moveTowards(new Vec2(w + 24, rightFighter.pos.y));
         setTimeout(() => {
+            if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+                ProjectileSystem.clear();
+            }
             leftFighter.active = false; leftFighter.remove();
             rightFighter.active = false; rightFighter.remove();
             arenaBattleActive = false;
-        }, 1800);
-    }, endAt + 1800);
+        }, 1200);
+    }, endAt + 1200);
 }
 
 function spawnIncomingRaider(msg) {
     if (msg.raidId && spawnedRaidIds.has(msg.raidId)) { return; }
     if (msg.raidId) { spawnedRaidIds.add(msg.raidId); }
-    const specie = (msg.raiderSpecie ?? 'pikachu').toLowerCase();
-    const spriteName = (msg.raiderSprite ?? specie).toString().toLowerCase().replaceAll(' ', '_');
-    const spriteSize = msg.raiderSpriteSize === 48 ? 48 : 32;
-    const visitor = new Pokemon(msg.raiderName ?? 'Raider', specie, 'generation 1', {
-        form: msg.raiderForm ?? specie,
-        spriteName,
-        spriteSize,
-        nature: 'Energetic',
-        isShiny: false,
-    });
-    // Remove from Game.pets so it stays a temporary visitor and isn't saved locally
-    const idx = Game.pets.indexOf(visitor);
-    if (idx >= 0) { Game.pets.splice(idx, 1); }
-    visitor.isWild = true;
-    visitor.raiderLabel = `⚔ De: ${msg.attackerName ?? 'Team'}`;
-    visitor.combatHpPct = 100;
-    visitor.raidExpiresAtMs = Date.now() + 126_000;
-    visitor.moveTo(new Vec2(4, 48));
-
+    const durationMs = Math.max(5000, Number(msg.durationMs) || 20_000);
     const defender = Game.pets.find(p => p && p.name === msg.defenderName) ?? Game.pets[0];
-    const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0
-        ? msg.rounds
-        : [{ actor: 'attacker', element: msg.attackerElement ?? 'normal', effectiveness: 1, damage: 15, attackerHpPct: 100, defenderHpPct: msg.defenderWon ? 65 : 0 }];
-
-    // Stretch combat animation across at least 2 minutes (120s) so players can enjoy the elemental duel
-    const totalFightMs = 120_000;
-    const stepMs = Math.max(4500, Math.floor(totalFightMs / rounds.length));
-
-    if (defender) {
-        defender.combatHpPct = 100;
-        visitor.ai.moveTowards(defender.pos);
-        rounds.forEach((r, i) => {
-            setTimeout(() => {
-                const isAtk = r.actor === 'attacker';
-                const actorPet = isAtk ? visitor : defender;
-                const targetPet = isAtk ? defender : visitor;
-                if (typeof actorPet.ai?.moveTowards === 'function') {
-                    const offsetX = (i % 2 === 0 ? 1 : -1) * 22;
-                    const offsetY = (i % 3 === 0 ? 1 : -1) * 14;
-                    actorPet.ai.moveTowards(new Vec2(
-                        Math.max(8, targetPet.pos.x + offsetX),
-                        Math.max(8, targetPet.pos.y + offsetY),
-                    ));
-                }
-                if (typeof ProjectileSystem !== 'undefined') {
-                    ProjectileSystem.launch(
-                        actorPet.pos.x + 12,
-                        actorPet.pos.y + 12,
-                        targetPet.pos.x + 12,
-                        targetPet.pos.y + 12,
-                        r.element || 'normal',
-                    );
-                }
-                if (typeof ParticleSystem !== 'undefined') {
-                    ParticleSystem.emit(r.element === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 12, targetPet.pos.y + 12, 8);
-                }
-                visitor.combatHpPct = r.attackerHpPct;
-                defender.combatHpPct = r.defenderHpPct;
-                if (typeof actorPet.say === 'function') {
-                    const effTag = r.effectiveness > 1.1 ? ` Super ${r.effectiveness}x!` : '';
-                    actorPet.say(`⚔ -${r.damage ?? 12} HP${effTag}`, 55);
-                }
-            }, 1200 + i * stepMs);
-        });
-
-        const endAt = Math.max(121_200, 1200 + rounds.length * stepMs + 400);
-        setTimeout(() => {
-            if (typeof ParticleSystem !== 'undefined') {
-                ParticleSystem.emit(msg.defenderWon ? 'sparkle' : 'smoke', defender.pos.x + 12, defender.pos.y + 12, 14);
-            }
-            if (typeof visitor.say === 'function') {
-                visitor.say(msg.defenderWon ? 'Good defense!' : 'Raided! ★', 90);
-            }
-            if (msg.defenderLevelUp && typeof defender.say === 'function') {
-                defender.say(`⬆ Lv.${msg.defenderNewLevel}!`, 95);
-            }
-            defender.combatHpPct = null;
-            visitor.combatHpPct = null;
-            Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
-        }, endAt);
-
-        setTimeout(() => {
-            visitor.ai.moveTowards(new Vec2(-16, 48));
-            setTimeout(() => {
-                if (typeof ParticleSystem !== 'undefined') {
-                    ParticleSystem.emit('smoke', visitor.pos.x + 12, visitor.pos.y + 12, 10);
-                }
-                visitor.combatHpPct = null;
-                visitor.active = false;
-                visitor.remove();
-            }, 1800);
-        }, endAt + 1800);
-    } else {
+    if (!defender) {
         Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
-        setTimeout(() => {
-            visitor.ai.moveTowards(new Vec2(-16, 48));
-            setTimeout(() => {
-                visitor.combatHpPct = null;
-                visitor.active = false;
-                visitor.remove();
-            }, 1800);
-        }, 120_000);
+        return;
     }
+    if (activeRaidFlag) {
+        activeRaidFlag.remove();
+        activeRaidFlag = null;
+    }
+    const flagX = defender.pos.x;
+    const flagY = defender.pos.y;
+    if (typeof RaidFlagObject !== 'undefined') {
+        activeRaidFlag = new RaidFlagObject(flagX, flagY, defender.name, `${msg.attackerName ?? 'Arena'}`);
+    }
+    defender.active = false;
+    defender.awayRaiding = true;
+
+    setTimeout(() => {
+        if (activeRaidFlag) {
+            activeRaidFlag.remove();
+            activeRaidFlag = null;
+        }
+        defender.active = true;
+        defender.awayRaiding = false;
+        defender.moveTo(new Vec2(flagX, flagY));
+        defender.ai?.moveTowards(new Vec2(Math.min(120, flagX + 24), flagY));
+        if (typeof defender.say === 'function') {
+            const lvTag = msg.defenderLevelUp ? ` Lv.${msg.defenderNewLevel}!` : '';
+            defender.say(msg.defenderWon ? `🏆 +500$!${lvTag}` : `↩ -500$${lvTag}`, 95);
+        }
+        Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} raid ended!`);
+    }, durationMs);
 }
 
 function openTeamSyncModal(data) {
