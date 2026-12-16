@@ -80,5 +80,11 @@ describe('DayNightCycle', () => {
             }
             expect(results.has('meowth')).toBe(true);
         });
+
+        it('respects custom nightStartHour and nightEndHour', () => {
+            expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T17:00:00'), 17, 7)).toBe('night');
+            expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T16:00:00'), 17, 7)).toBe('day');
+            expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T06:00:00'), 17, 7)).toBe('night');
+        });
     });
 });
