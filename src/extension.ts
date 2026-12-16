@@ -860,6 +860,32 @@ function handleRequestBadges(): void {
     postBadgesData();
 }
 
+function handleRequestTrainerCard(): void {
+    const s = saveManager.save;
+    const badgesUnlocked = Object.keys(s.progress?.unlocked ?? {}).length;
+    const rank = badgesUnlocked >= 12 ? 'Pokémon Champion'
+        : badgesUnlocked >= 7 ? 'Garden Master'
+        : badgesUnlocked >= 3 ? 'Ace Coder'
+        : 'Novice Trainer';
+    const counters = s.progress?.counters ?? {};
+    webview.postMessage({
+        type: 'trainer_card',
+        card: {
+            rank,
+            petsCount: s.pets.length,
+            storedCount: s.storedBalls.length,
+            housesCount: s.houses.length,
+            badgesUnlocked,
+            streakDays: s.streak?.currentStreak ?? 0,
+            saves: counters.saves ?? 0,
+            commits: counters.commits ?? 0,
+            pushes: counters.pushes ?? 0,
+            goldEarned: counters.goldEarnedTotal ?? s.telemetry?.goldEarned ?? 0,
+            sessions: s.telemetry?.sessionsCount ?? 0,
+        },
+    });
+}
+
 function handleClaimCalendarDay(message: any): void {
     ensureCalendarMonth();
     const today = new Date().getDate();
@@ -2054,6 +2080,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     save_layout: handleSaveLayout,
     load_layout: handleLoadLayout,
     request_badges: () => handleRequestBadges(),
+    request_trainer_card: () => handleRequestTrainerCard(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
 };
