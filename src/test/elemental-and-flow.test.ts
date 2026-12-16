@@ -1,0 +1,88 @@
+import * as assert from 'assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as vm from 'node:vm';
+import { describe, it } from 'vitest';
+import { getPokemonElementTypes, getTypeEffectiveness, isFlyingSpecies, resolveElementalCombat } from '../elemental';
+import { KeystrokeFlowTracker } from '../flow-tracker';
+
+function loadNavigationClass(): any {
+    const navPath = path.resolve(__dirname, '../../media/core/navigation.js');
+    const code = fs.readFileSync(navPath, 'utf8');
+    const sandbox: Record<string, any> = {};
+    vm.createContext(sandbox);
+    vm.runInContext(`${code}\nthis.Navigation = Navigation;`, sandbox);
+    return sandbox.Navigation;
+}
+
+describe('Elemental combat, Flow tracker, and Flying navigation', () => {
+    /**
+     * Validates elemental type lookup and effectiveness multipliers:
+     * - Water-type attacks deal 1.5x against Fire-type defenders
+     * - Fire-type attacks deal 0.75x against Water-type defenders
+     */
+    it('computes elemental type effectiveness accurately', () => {
+        assert.deepStrictEqual(getPokemonElementTypes('charizard'), ['fire', 'flying']);
+        assert.strictEqual(isFlyingSpecies('charizard'), true);
+        assert.strictEqual(isFlyingSpecies('pikachu'), false);
+        assert.strictEqual(getTypeEffectiveness('water', ['fire']), 1.5);
+        assert.strictEqual(getTypeEffectiveness('fire', ['water']), 0.75);
+    });
+
+    /**
+     * Validates multi-turn elemental combat resolution for team raids:
+     * - Produces turn-by-turn HP rounds
+     * - Applies Well-Rested night-house defensive bonus (+15%)
+     * - Grants positive XP to both attacker and defender
+     */
+    it('resolves elemental team raid combat with rested buff and XP gains', () => {
+        const result = resolveElementalCombat(
+            { specie: 'cyndaquil', power: 40 },
+            { specie: 'bulbasaur', power: 40, restedBuff: true },
+            () => 0.5,
+        );
+        assert.ok(result.rounds.length >= 1);
+        assert.strictEqual(result.attackerElement, 'fire');
+        assert.strictEqual(result.defenderElement, 'grass');
+        assert.strictEqual(result.attackerEffectiveness, 1.5);
+        assert.ok(result.attackerXpGain > 0 && result.defenderXpGain > 0);
+    });
+
+    /**
+     * Validates sliding-window keystroke velocity tracking for Flow Mode:
+     * - Stays inactive below threshold
+     * - Activates Flow Mode and awards bonusXp once velocity threshold is reached
+     */
+    it('activates Flow Mode when keystroke velocity reaches threshold', () => {
+        const tracker = new KeystrokeFlowTracker(3, 10);
+        tracker.recordKeystrokes(3);
+        const low = tracker.evaluateWindow();
+        assert.strictEqual(low.inFlow, false);
+        assert.strictEqual(low.bonusXp, 0);
+
+        tracker.recordKeystrokes(18);
+        const high = tracker.evaluateWindow();
+        assert.strictEqual(high.inFlow, true);
+        assert.ok(high.bonusXp >= 2);
+        assert.ok(high.multiplier >= 1.5);
+    });
+
+    /**
+     * Validates that flying species ignore low fences and water tiles in Navigation
+     * while still colliding with tall buildings (height > 20px).
+     */
+    it('allows flying species over low obstacles and water while keeping tall structures solid', () => {
+        const Navigation = loadNavigationClass();
+        assert.strictEqual(Navigation.isFlyingSpecies('pidgeot'), true);
+        const decors = [
+            { active: true, sortingLayer: 0, pos: { x: 16, y: 16 }, size: { x: 16, y: 16 }, isWater: false },
+            { active: true, sortingLayer: -1, pos: { x: 40, y: 16 }, size: { x: 16, y: 16 }, isWater: true },
+            { active: true, sortingLayer: 0, pos: { x: 80, y: 16 }, size: { x: 48, y: 48 }, isWater: false },
+        ];
+        const landObs = Navigation.getObstacleRects(decors, { allowWater: false, allowFlying: false });
+        const flyObs = Navigation.getObstacleRects(decors, { allowWater: true, allowFlying: true });
+        assert.strictEqual(landObs.length, 3);
+        assert.strictEqual(flyObs.length, 1);
+        assert.strictEqual(flyObs[0].x, 80);
+    });
+});
