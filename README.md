@@ -55,7 +55,7 @@ Use the server to:
 - **Pet Playdates & Daycare Pokémon Eggs** - Pokémon occasionally walk up to each other and play, reacting with matching emotes and earning friendship. High-friendship playdates can discover a Pokémon Egg (or buy a Mystery Egg in Actions), which hatches when warmed by clicking it.
 - **Pokémon gift codes** - Share a single Pokémon with a friend: export a gift code to the clipboard, and they import it with one command.
 - **Settings Sync backup** - Your save is backed up through VS Code Settings Sync, so your Pokémon follow you to new machines automatically.
-- **Import / Export saves** - Backup and restore your save via clipboard.
+- **Optional 8-bit Web Audio SFX** - Toggleable zero-asset retro chiptune sound effects (capture, petting, rewards, evolutions) synthesized via Web Audio API from Actions.
 - **Canvas Particle Effects** - Lightweight pixel-art particles for hearts (feeding/petting), sparkles (captures/evolutions), `Zzz` (sleeping), and water splashes (swimming).
 - **8-direction movement & A* Pathfinding** - Pokémon walk in all directions with matching sprites, respect solid walls/fences/houses, and automatically route around water ponds using A* pathfinding (while Water-type Pokémon can swim inside ponds with animated water ripples).
 - **Poké Ball Capture, Tiers, Floor Persistence & Storage** - Choose between Poké Ball, Great Ball, Ultra Ball, and Master Ball tiers (higher tiers grant bonus friendship and Shiny odds on wild catches). Capture any pet or wild Pokémon to leave its Poké Ball on the garden floor, then click it to summon or pick it up into Backpack storage.
