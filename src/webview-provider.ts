@@ -136,14 +136,15 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
             };
             webviewView.webview.html = await this.getHtmlContent(webviewView.webview, true);
             const d1 = webviewView.webview.onDidReceiveMessage(message => {
-                if (message && typeof message === 'object' && (message as { type?: string }).type === 'ready') {
+                const mType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
+                if (mType === 'ready' || mType === 'init') {
                     this.bottomReady = true;
                     webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
-                    webviewView.webview.postMessage({ type: 'init' });
                     if (this.pendingArenaMessage) {
                         webviewView.webview.postMessage(this.pendingArenaMessage);
                         this.pendingArenaMessage = undefined;
                     }
+                    return;
                 }
                 this.messageHandler?.(message);
             });
