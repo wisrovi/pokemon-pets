@@ -2,10 +2,15 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
-    "version": "1.5.2",
+    "version": "1.6.2",
     "publisher": "wpipe",
     "author": {
-        "name": "William Rodriguez"
+        "name": "Wisrovi Rodriguez",
+        "url": "https://github.com/wisrovi"
+    },
+    "homepage": "https://github.com/wisrovi/pokemon-pets#readme",
+    "bugs": {
+        "url": "https://github.com/wisrovi/pokemon-pets/issues"
     },
     "license": "MIT",
     "icon": "media/icons/wpokemon-icon.png",
@@ -53,6 +58,7 @@
     "activationEvents": [
         "onStartupFinished"
     ],
+    "l10n": "./l10n",
     "main": "./dist/extension.js",
     "capabilities": {
         "untrustedWorkspaces": {
@@ -230,6 +236,11 @@
                     "type": "string",
                     "default": "",
                     "description": "Display name shown on Raider labels (e.g. 'William')."
+                },
+                "pokemon-pets.showFlowXpBar": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show the compact clock, XP bar, and Flow Mode indicator in the garden HUD."
                 }
             }
         },
@@ -326,6 +337,10 @@
                 "command": "pokemon-pets.openGardenTab",
                 "title": "Pokemon Pets: Open Garden in Editor Tab",
                 "icon": "$(screen-full)"
+            },
+            {
+                "command": "pokemon-pets.configureKeybindings",
+                "title": "wPokemon: Configure Keybindings"
             }
         ],
         "menus": {
@@ -367,6 +382,15 @@
                 }
             ]
         },
+        "viewsContainers": {
+            "panel": [
+                {
+                    "id": "wpokemon-terminal-panel",
+                    "title": "wPokemon",
+                    "icon": "media/icons/icon.png"
+                }
+            ]
+        },
         "views": {
             "explorer": [
                 {
@@ -374,6 +398,14 @@
                     "name": "Pokemon Pets",
                     "icon": "media/icons/icon.png",
                     "contextualTitle": "Pokemon pets for VSCode",
+                    "type": "webview"
+                }
+            ],
+            "wpokemon-terminal-panel": [
+                {
+                    "id": "pokemon-pets-panel",
+                    "name": "wPokemon Garden",
+                    "icon": "media/icons/icon.png",
                     "type": "webview"
                 }
             ]
