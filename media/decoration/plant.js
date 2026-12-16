@@ -191,6 +191,19 @@ class Plant extends GameObject {
             }
         }
 
+        // If watering can selected, boost plant growth
+        if (Game.isAction(Action.WATER)) {
+            const plantIndex = Game.plants.indexOf(this);
+            if (plantIndex >= 0) {
+                if (typeof ParticleSystem !== 'undefined') {
+                    ParticleSystem.emit('splash', this.pos.x + this.size.x / 2, this.pos.y + 8, 5);
+                }
+                vscode.postMessage({ type: 'water_plant', index: plantIndex });
+            }
+            Game.setAction(Action.NONE);
+            return true;
+        }
+
         // If in normal mode (no action / no decor), attempt harvest
         if (!Game.isAction(Action.DECOR)) {
             if (this.#phase >= Plant.#RIPE_PHASE) {
