@@ -2260,7 +2260,7 @@ function handleDefaultMouseUp(pos) {
         //Outside Build Mode, plain decorations never react to clicks - skip
         //them before the expensive pixel-perfect test (a getImageData GPU
         //readback per object; dozens of ground tiles would make clicks crawl)
-        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate) { continue; }
+        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate && !obj.toyType) { continue; }
         if (obj.checkMouseUp(pos)) { consumed = true; break; }
     }
     if (!consumed) { Game.setAction(Action.NONE); }
