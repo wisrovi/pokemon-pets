@@ -182,6 +182,7 @@ class DecorationPreset {
         SHRINE_WATER: { name: 'Water Shrine', size: new Vec2(16, 24), spriteOffset: new Vec2(16, 32), price: 350, shrineType: 'water' },
         SHRINE_GRASS: { name: 'Grass Shrine', size: new Vec2(16, 24), spriteOffset: new Vec2(32, 32), price: 350, shrineType: 'grass' },
         SHRINE_ELECTRIC: { name: 'Electric Shrine', size: new Vec2(16, 24), spriteOffset: new Vec2(48, 32), price: 350, shrineType: 'electric' },
+        GREENHOUSE_POT: { name: 'Greenhouse Pot', size: new Vec2(16, 16), spriteOffset: new Vec2(0, 32), price: 250, isGreenhousePot: true },
         OBJECT_01: { name: 'Object 01', size: new Vec2(16), spriteOffset: new Vec2(0, 32), price: 100 },
         OBJECT_02: { name: 'Object 02', size: new Vec2(16), spriteOffset: new Vec2(16, 32), price: 100 },
         OBJECT_03: { name: 'Object 03', size: new Vec2(16), spriteOffset: new Vec2(32, 32), price: 100 },
