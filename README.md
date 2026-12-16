@@ -33,7 +33,8 @@ Use the server to:
 - **Ground Tiles** - Free 15-piece Pond, Sand Path, Dirt Path sets, plus horizontal/vertical Wooden Bridges for crossing water features. Each set includes matching plant details, and ground tiles render beneath Pokémon, plants, and ordinary decorations.
 - **HP & Stamina** - Pokémon have health and stamina that drain over time; fainted Pokémon leave.
 - **Auto Feed** - Automatically feeds low-health pets using your cheapest food and potions, and harvests ripe plants after a five-minute grace period.
-- **Pokédex, Evolution Hints, Shiny Variants & Pokémon Natures** - View all your Pokémon with level, next evolution requirements (`candy`, `stone`, `friendship`, `time of day`), personality nature (`Energetic`, `Lazy`, `Curious`, `Shy`, `Builder`), `✨ Shiny` sparkle variants (1/64 chance), HP bar, Stamina bar, and friendship tier.
+- **Pokédex, Search Filters, Evolution Hints, Shiny Variants & Pokémon Natures** - Search/filter your Pokédex by name, nature, or `shiny`, and view level, next evolution requirements (`candy`, `stone`, `friendship`, `time of day`), personality nature, `✨ Shiny` variants, HP/Stamina bars, and friendship tier.
+- **Multi-Box PC Storage & Backpack Search** - Search items and stored Poké Balls in your Backpack, organized into paginated PC Boxes (6 Pokémon per box).
 - **Rename Pokémon** - Give your Pokémon custom nicknames from the actions menu or command palette.
 - **Seeds, Plants, Watering Can & Garden Weeds** - Buy seeds, plant them with a ghost preview, water growing plants with the Watering Can from Actions to boost growth, clear occasional garden weeds for `+10$`, and harvest berries when they mature.
   - Use Build Mode's `+` button to finalize the current placement and reopen the last visited shop page.
