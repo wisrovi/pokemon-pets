@@ -91,6 +91,7 @@ export type Decoration = {
     y: number;
     category: string;
     name: string;
+    note?: string;
 };
 
 export type GardenLayoutSlot = {
