@@ -2453,6 +2453,9 @@ function handleSpawnMessage(message) {
         case 'team_sync_state':
             openTeamSyncModal(message);
             break;
+        case 'team_search_results':
+            renderTeamSearchResults(message.teams);
+            break;
         case 'incoming_raider':
             spawnIncomingRaider(message);
             break;
@@ -3589,7 +3592,74 @@ function openTeamSyncModal(data) {
     };
     content.appendChild(saveBtn);
 
+    if (data.configured) {
+        const grpTitle = document.createElement('div');
+        grpTitle.classList.add('ballModalInfo');
+        grpTitle.style.marginTop = '8px';
+        grpTitle.innerText = '👥 Team Groups (Create / Join / Search — Raiders only battle inside your group):';
+        content.appendChild(grpTitle);
+
+        const grpCodeInp = makeInput('teamGroupCodeInp', 'Group Code (e.g. ECAPTURE)', '');
+        const grpNameInp = makeInput('teamGroupNameInp', 'Group Name (for Create, e.g. eCapture AI)', '');
+
+        const createGrpBtn = document.createElement('button');
+        createGrpBtn.type = 'button';
+        createGrpBtn.classList.add('menuButton');
+        createGrpBtn.innerText = '➕ Create Group';
+        createGrpBtn.onclick = () => {
+            vscode.postMessage({ type: 'create_team', code: grpCodeInp.value, name: grpNameInp.value });
+        };
+        content.appendChild(createGrpBtn);
+
+        const joinGrpBtn = document.createElement('button');
+        joinGrpBtn.type = 'button';
+        joinGrpBtn.classList.add('menuButton');
+        joinGrpBtn.innerText = '🚪 Join Group by Code';
+        joinGrpBtn.onclick = () => {
+            vscode.postMessage({ type: 'join_team', code: grpCodeInp.value });
+        };
+        content.appendChild(joinGrpBtn);
+
+        const searchGrpBtn = document.createElement('button');
+        searchGrpBtn.type = 'button';
+        searchGrpBtn.classList.add('menuButton');
+        searchGrpBtn.innerText = '🔍 Search Public Groups';
+        searchGrpBtn.onclick = () => {
+            vscode.postMessage({ type: 'search_teams', query: grpCodeInp.value });
+        };
+        content.appendChild(searchGrpBtn);
+
+        const resultsBox = document.createElement('div');
+        resultsBox.id = 'teamSearchResultsBox';
+        resultsBox.style.marginTop = '4px';
+        content.appendChild(resultsBox);
+    }
+
     Menus.toggle('ballMenu', true);
+}
+
+function renderTeamSearchResults(teams) {
+    const box = document.getElementById('teamSearchResultsBox');
+    if (!box) { return; }
+    box.innerHTML = '';
+    if (!Array.isArray(teams) || teams.length === 0) {
+        const empty = document.createElement('div');
+        empty.classList.add('ballModalInfo');
+        empty.innerText = 'No groups found.';
+        box.appendChild(empty);
+        return;
+    }
+    for (const t of teams) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.classList.add('menuButton');
+        btn.innerText = `Join ${t.name} (${t.code}) · ${t.members ?? 0} members`;
+        btn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'join_team', code: t.code });
+        };
+        box.appendChild(btn);
+    }
 }
 wireStaticUiEvents();
 
