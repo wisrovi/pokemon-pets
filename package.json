@@ -287,6 +287,11 @@
             {
                 "command": "pokemon-pets.renamePet",
                 "title": "Pokemon Pets: Rename Pokémon"
+            },
+            {
+                "command": "pokemon-pets.openGardenTab",
+                "title": "Pokemon Pets: Open Garden in Editor Tab",
+                "icon": "$(screen-full)"
             }
         ],
         "menus": {
