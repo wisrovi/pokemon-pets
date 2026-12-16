@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "publisher": "wpipe",
     "author": {
         "name": "William Rodriguez"
