@@ -116,6 +116,14 @@
                         <img src="{media}sprites/ui/badge.png" alt="Garden Tournament">
                         <span>Garden Tournament</span>
                     </button>
+                    <button type="button" id="actionsGymBtn" class="menuButton">
+                        <img src="{media}sprites/ui/badge.png" alt="Build Pokémon Gym">
+                        <span>Build Pokémon Gym (500$)</span>
+                    </button>
+                    <button type="button" id="actionsTeamBtn" class="menuButton">
+                        <img src="{media}sprites/ui/badge.png" alt="Team Sync & Raids">
+                        <span>Team Sync &amp; Raids</span>
+                    </button>
                     <button type="button" id="actionsFullscreenBtn" class="menuButton">
                         <img src="{media}sprites/ui/menu.png" alt="Fullscreen Tab">
                         <span>Fullscreen Editor Tab</span>
@@ -131,6 +139,10 @@
                     <button type="button" id="actionsTimeBtn" class="menuButton">
                         <img src="{media}sprites/ui/moon.png" alt="Time">
                         <span id="actionsTime">Time: Auto</span>
+                    </button>
+                    <button type="button" id="actionsSpeedBtn" class="menuButton">
+                        <img src="{media}sprites/ui/sun.png" alt="Speed">
+                        <span id="actionsSpeed">Speed: 1x</span>
                     </button>
                     <button type="button" id="actionsEggBtn" class="menuButton">
                         <img src="{media}sprites/ui/candy.png" alt="Mystery Egg">
@@ -233,13 +245,19 @@
                 <input type="text" id="petHudRenameInput" maxlength="20" placeholder="New name..." />
                 <button type="button" id="petHudRenameSaveBtn" class="petHudActionBtn">Save</button>
             </div>
+            <div id="petHudTalkRow" class="petHudRenameRow" hidden>
+                <input type="text" id="petHudTalkInput" maxlength="48" placeholder="Say something..." />
+                <button type="button" id="petHudTalkSendBtn" class="petHudActionBtn">Send</button>
+            </div>
             <div id="petHudMeta" class="petHudMeta"></div>
             <div class="petHudActions">
                 <button type="button" id="petHudPetBtn" class="petHudActionBtn">♥ Pet</button>
+                <button type="button" id="petHudTalkBtn" class="petHudActionBtn">💬 Talk</button>
                 <button type="button" id="petHudSparBtn" class="petHudActionBtn">⚔ Spar</button>
                 <button type="button" id="petHudCaptureBtn" class="petHudActionBtn">Poké Ball</button>
                 <button type="button" id="petHudHouseBtn" class="petHudActionBtn">House</button>
                 <button type="button" id="petHudLeaderBtn" class="petHudActionBtn">★ Leader</button>
+                <button type="button" id="petHudRaiderBtn" class="petHudActionBtn">⚔ Raider</button>
                 <button type="button" id="petHudUnequipBtn" class="petHudActionBtn" hidden>Remove Stone</button>
             </div>
         </div>
