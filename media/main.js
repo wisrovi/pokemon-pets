@@ -447,12 +447,21 @@ function renderTrainerCard(card) {
     Menus.toggle('ballMenu', true);
 }
 
+const SPECIES_CRIES = {
+    pikachu: 'Pika-pi!', bulbasaur: 'Bulba!', charmander: 'Char-char!',
+    squirtle: 'Squirtle!', eevee: 'Vee-vee!', cyndaquil: 'Cynda!',
+    totodile: 'Toto!', chikorita: 'Chiko!', gengar: 'Gen-gar!',
+    lucario: 'Aura!', garchomp: 'Chomp!', rayquaza: 'Raaay!',
+};
+
 function generatePetChatReply(pet, prompt) {
     const msg = (prompt || '').toLowerCase();
+    const rawSp = (pet.specie || 'pokemon').toLowerCase();
+    const cry = SPECIES_CRIES[rawSp] || `${Util.titleCase(rawSp)}!`;
     const sp = Util.titleCase(pet.specie || 'Pokemon');
     const nature = pet.nature || 'Curious';
     if (/(hello|hi|hola|hey)/.test(msg)) {
-        return `${sp}: ${nature === 'Shy' ? '...hi!' : 'Pika! Hello!'}`;
+        return `${sp}: ${nature === 'Shy' ? '...hi!' : `${cry} Hello!`}`;
     }
     if (/(battle|fight|spar|gym|strong)/.test(msg)) {
         return nature === 'Lazy' ? `${sp}: Maybe after a nap...` : `${sp}: Ready to battle!`;
@@ -2464,7 +2473,22 @@ function handleSpawnMessage(message) {
             handleRaiderReturned(message);
             break;
         case 'incoming_raider':
-            spawnIncomingRaider(message);
+            if (!Game.isArenaMode) { spawnIncomingRaider(message); }
+            break;
+        case 'view_mode':
+            if (message.mode === 'terminal_arena') {
+                document.body.classList.add('terminal-arena');
+                if (typeof Game.setArenaMode === 'function') { Game.setArenaMode(true); }
+            } else {
+                document.body.classList.remove('terminal-arena');
+                if (typeof Game.setArenaMode === 'function') { Game.setArenaMode(false); }
+            }
+            break;
+        case 'arena_battle_start':
+            if (Game.isArenaMode) { startTerminalArenaBattle(message); }
+            break;
+        case 'flow_state':
+            applyFlowState(message);
             break;
         case 'eggs':
             syncEggs(message.value);
@@ -3016,6 +3040,30 @@ function pdLevel(pd) {
     return Math.min(100, Math.max(pd.level ?? 0, pd.candyFed ?? 0));
 }
 
+const pokeApiCache = new Map();
+
+async function fetchPokeApiInfo(specie) {
+    const key = String(specie ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (!key) { return null; }
+    if (pokeApiCache.has(key)) { return pokeApiCache.get(key); }
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(key)}`, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) { pokeApiCache.set(key, null); return null; }
+        const json = await res.json();
+        const types = Array.isArray(json.types) ? json.types.map(t => t?.type?.name).filter(Boolean) : [];
+        const artwork = json?.sprites?.other?.['official-artwork']?.front_default ?? null;
+        const info = { types, artwork };
+        pokeApiCache.set(key, info);
+        return info;
+    } catch {
+        pokeApiCache.set(key, null);
+        return null;
+    }
+}
+
 function openPetInspectHud(petIndex) {
     const pet = Game.pets[petIndex];
     if (!pet) { closePetInspectHud(); return; }
@@ -3056,6 +3104,13 @@ function openPetInspectHud(petIndex) {
 
     hud.hidden = false;
     vscode.postMessage({ type: 'request_pokedex_silent' });
+
+    void fetchPokeApiInfo(pet.specie).then(info => {
+        if (!info || inspectedPetIndex !== petIndex || hud.hidden) { return; }
+        if (info.types.length > 0 && !metaEl.innerText.includes('[')) {
+            metaEl.innerText += ` · [${info.types.map(t => t.toUpperCase()).join('/')}]`;
+        }
+    });
 }
 
 document.body.addEventListener('dragover', (e) => {
@@ -3478,9 +3533,22 @@ function toggleFocusTimer() {
 
 let raiderReturnFallbackTimer = null;
 
+let activeRaidFlag = null;
+let raiderDepartedAtMs = 0;
+
 function handleRaiderDeparted(msg) {
     const raider = Game.pets.find(p => p && (p.name === msg.petName || p.isRaider));
     if (!raider) { return; }
+    raiderDepartedAtMs = Date.now();
+    if (activeRaidFlag) {
+        activeRaidFlag.remove();
+        activeRaidFlag = null;
+    }
+    const flagX = raider.pos.x;
+    const flagY = raider.pos.y;
+    if (typeof RaidFlagObject !== 'undefined') {
+        activeRaidFlag = new RaidFlagObject(flagX, flagY, raider.name, msg.targetName ?? 'Team');
+    }
     if (typeof raider.say === 'function') {
         raider.say(`⚔ Off to ${msg.targetName ?? 'neighbor'}!`, 60);
     }
@@ -3492,15 +3560,66 @@ function handleRaiderDeparted(msg) {
     if (raiderReturnFallbackTimer) { clearTimeout(raiderReturnFallbackTimer); }
     raiderReturnFallbackTimer = setTimeout(() => {
         if (raider.awayRaiding) {
-            handleRaiderReturned({ won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
+            handleRaiderReturned({ fromFallback: true, won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
         }
-    }, 30000);
+    }, 160_000);
 }
 
+function applyFlowState(msg) {
+    const hud = document.getElementById('flowXpHud');
+    const xpText = document.getElementById('hudXpText');
+    const xpFill = document.getElementById('hudXpFill');
+    const flowBadge = document.getElementById('hudFlowBadge');
+    if (hud && typeof msg.showHud === 'boolean') {
+        hud.hidden = !msg.showHud;
+    }
+    if (xpText && typeof msg.xp === 'number') {
+        const label = msg.petName ? `${msg.petName} Lv.${msg.level ?? 1}` : 'XP';
+        xpText.innerText = `${label} (${msg.xp}/100)`;
+    }
+    if (xpFill && typeof msg.xp === 'number') {
+        xpFill.style.width = `${Math.max(0, Math.min(100, msg.xp))}%`;
+    }
+    if (flowBadge) {
+        flowBadge.hidden = !msg.active;
+    }
+    if (msg.active) {
+        const until = Date.now() + 14_000;
+        for (const p of Game.pets) {
+            if (p) { p.flowBuffUntilMs = until; }
+        }
+    }
+}
+
+function updateHudClock() {
+    const el = document.getElementById('hudClockText');
+    if (!el) { return; }
+    const now = new Date();
+    let hours = now.getHours();
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const hh = String(hours).padStart(2, '0');
+    const night = document.body.classList.contains('night') || document.getElementById('night-overlay')?.classList.contains('night');
+    el.innerText = `${hh}:${mm} ${ampm} ${night ? '🌙' : '☀'}`;
+}
+setInterval(updateHudClock, 5000);
+updateHudClock();
+
 function handleRaiderReturned(msg) {
+    const elapsed = Date.now() - raiderDepartedAtMs;
+    if (!msg.fromFallback && raiderDepartedAtMs > 0 && elapsed < 120_000) {
+        setTimeout(() => handleRaiderReturned({ ...msg, fromFallback: true }), 120_000 - elapsed);
+        return;
+    }
     if (raiderReturnFallbackTimer) {
         clearTimeout(raiderReturnFallbackTimer);
         raiderReturnFallbackTimer = null;
+    }
+    raiderDepartedAtMs = 0;
+    if (activeRaidFlag) {
+        activeRaidFlag.remove();
+        activeRaidFlag = null;
     }
     const raider = Game.pets.find(p => p && (p.awayRaiding || p.isRaider));
     if (!raider) { return; }
@@ -3509,42 +3628,229 @@ function handleRaiderReturned(msg) {
     raider.moveTo(new Vec2(4, 48));
     raider.ai.moveTowards(new Vec2(96, 64));
     if (typeof raider.say === 'function') {
-        raider.say(msg.won ? '⚔ Won ★!' : '⚔ Returned!', 80);
+        const lvTag = msg.leveledUp ? ` Lv.${msg.newLevel}!` : '';
+        raider.say(msg.won ? `⚔ Won ★!${lvTag}` : `⚔ Returned!${lvTag}`, 95);
     }
     if (msg.summary) { Game.showMessage(msg.summary); }
 }
 
+const spawnedRaidIds = new Set();
+
+function startTerminalArenaBattle(msg) {
+    if (msg.raidId && spawnedRaidIds.has(`arena_${msg.raidId}`)) { return; }
+    if (msg.raidId) { spawnedRaidIds.add(`arena_${msg.raidId}`); }
+
+    const w = Math.max(240, Math.floor((Game.canvas?.width ?? 480) / (Game.scale || 1)));
+    const h = Math.max(80, Math.floor((Game.canvas?.height ?? 140) / (Game.scale || 1)));
+    const floorY = Math.max(16, h - 38);
+
+    const makeFighter = (specieRaw, name, spriteRaw, sizeRaw, label, startX, endX) => {
+        const sp = (specieRaw ?? 'pikachu').toLowerCase();
+        const spr = (spriteRaw ?? sp).toString().toLowerCase().replaceAll(' ', '_');
+        const sz = sizeRaw === 48 ? 48 : 32;
+        const fighter = new Pokemon(name ?? 'Fighter', sp, 'generation 1', {
+            form: sp,
+            spriteName: spr,
+            spriteSize: sz,
+            nature: 'Energetic',
+            isShiny: false,
+        });
+        const idx = Game.pets.indexOf(fighter);
+        if (idx >= 0) { Game.pets.splice(idx, 1); }
+        fighter.isWild = true;
+        fighter.raiderLabel = label;
+        fighter.combatHpPct = 100;
+        fighter.raidExpiresAtMs = Date.now() + 128_000;
+        fighter.moveTo(new Vec2(startX, floorY));
+        fighter.ai?.moveTowards(new Vec2(endX, floorY));
+        return fighter;
+    };
+
+    const leftFighter = makeFighter(
+        msg.attackerSpecie,
+        msg.attackerPetName ?? 'Leader',
+        msg.attackerSprite,
+        msg.attackerSpriteSize,
+        `⚔ ${msg.attackerOwner ?? 'You'}`,
+        8,
+        Math.round(w * 0.3),
+    );
+    const rightFighter = makeFighter(
+        msg.defenderSpecie,
+        msg.defenderPetName ?? 'Rival',
+        msg.defenderSprite,
+        msg.defenderSpriteSize,
+        `🛡 ${msg.defenderOwner ?? 'Rival'}`,
+        Math.max(48, w - 40),
+        Math.round(w * 0.65),
+    );
+
+    const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0
+        ? msg.rounds
+        : [{ actor: 'attacker', element: msg.attackerElement ?? 'normal', effectiveness: 1, damage: 15, attackerHpPct: 100, defenderHpPct: msg.defenderWon ? 65 : 0 }];
+
+    const totalFightMs = 120_000;
+    const stepMs = Math.max(4500, Math.floor(totalFightMs / rounds.length));
+
+    rounds.forEach((r, i) => {
+        setTimeout(() => {
+            const isAtk = r.actor === 'attacker';
+            const actorPet = isAtk ? leftFighter : rightFighter;
+            const targetPet = isAtk ? rightFighter : leftFighter;
+            const clashX = isAtk ? Math.round(w * 0.44) : Math.round(w * 0.52);
+            actorPet.ai?.moveTowards(new Vec2(clashX, floorY));
+            if (typeof ProjectileSystem !== 'undefined') {
+                ProjectileSystem.launch(
+                    actorPet.pos.x + 14,
+                    actorPet.pos.y + 12,
+                    targetPet.pos.x + 14,
+                    targetPet.pos.y + 12,
+                    r.element || 'normal',
+                );
+            }
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit(r.element === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 14, targetPet.pos.y + 12, 9);
+            }
+            leftFighter.combatHpPct = r.attackerHpPct;
+            rightFighter.combatHpPct = r.defenderHpPct;
+            if (typeof actorPet.say === 'function') {
+                const effTag = r.effectiveness > 1.1 ? ` Super ${r.effectiveness}x!` : '';
+                actorPet.say(`⚔ -${r.damage ?? 12} HP${effTag}`, 55);
+            }
+        }, 1200 + i * stepMs);
+    });
+
+    const endAt = Math.max(121_200, 1200 + rounds.length * stepMs + 400);
+    setTimeout(() => {
+        const winner = msg.defenderWon ? rightFighter : leftFighter;
+        const loser = msg.defenderWon ? leftFighter : rightFighter;
+        if (typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('sparkle', winner.pos.x + 14, winner.pos.y + 12, 16);
+            ParticleSystem.emit('smoke', loser.pos.x + 14, loser.pos.y + 12, 12);
+        }
+        winner.say?.('🏆 Victory!', 90);
+        loser.say?.('↩ Returning...', 90);
+        leftFighter.combatHpPct = null;
+        rightFighter.combatHpPct = null;
+        Game.showMessage(msg.summary ?? '⚔ Terminal Arena duel finished!');
+    }, endAt);
+
+    setTimeout(() => {
+        leftFighter.ai?.moveTowards(new Vec2(-24, floorY));
+        rightFighter.ai?.moveTowards(new Vec2(w + 24, floorY));
+        setTimeout(() => {
+            leftFighter.active = false; leftFighter.remove();
+            rightFighter.active = false; rightFighter.remove();
+        }, 1800);
+    }, endAt + 1800);
+}
+
 function spawnIncomingRaider(msg) {
+    if (msg.raidId && spawnedRaidIds.has(msg.raidId)) { return; }
+    if (msg.raidId) { spawnedRaidIds.add(msg.raidId); }
     const specie = (msg.raiderSpecie ?? 'pikachu').toLowerCase();
-    const visitor = new Pokemon(msg.raiderName ?? 'Raider', specie, 'generation 1', specie, specie, 32, 'Energetic', false);
+    const spriteName = (msg.raiderSprite ?? specie).toString().toLowerCase().replaceAll(' ', '_');
+    const spriteSize = msg.raiderSpriteSize === 48 ? 48 : 32;
+    const visitor = new Pokemon(msg.raiderName ?? 'Raider', specie, 'generation 1', {
+        form: msg.raiderForm ?? specie,
+        spriteName,
+        spriteSize,
+        nature: 'Energetic',
+        isShiny: false,
+    });
     // Remove from Game.pets so it stays a temporary visitor and isn't saved locally
     const idx = Game.pets.indexOf(visitor);
     if (idx >= 0) { Game.pets.splice(idx, 1); }
     visitor.isWild = true;
     visitor.raiderLabel = `⚔ De: ${msg.attackerName ?? 'Team'}`;
+    visitor.combatHpPct = 100;
+    visitor.raidExpiresAtMs = Date.now() + 126_000;
     visitor.moveTo(new Vec2(4, 48));
 
     const defender = Game.pets.find(p => p && p.name === msg.defenderName) ?? Game.pets[0];
+    const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0
+        ? msg.rounds
+        : [{ actor: 'attacker', element: msg.attackerElement ?? 'normal', effectiveness: 1, damage: 15, attackerHpPct: 100, defenderHpPct: msg.defenderWon ? 65 : 0 }];
+
+    // Stretch combat animation across at least 2 minutes (120s) so players can enjoy the elemental duel
+    const totalFightMs = 120_000;
+    const stepMs = Math.max(4500, Math.floor(totalFightMs / rounds.length));
+
     if (defender) {
+        defender.combatHpPct = 100;
         visitor.ai.moveTowards(defender.pos);
+        rounds.forEach((r, i) => {
+            setTimeout(() => {
+                const isAtk = r.actor === 'attacker';
+                const actorPet = isAtk ? visitor : defender;
+                const targetPet = isAtk ? defender : visitor;
+                if (typeof actorPet.ai?.moveTowards === 'function') {
+                    const offsetX = (i % 2 === 0 ? 1 : -1) * 22;
+                    const offsetY = (i % 3 === 0 ? 1 : -1) * 14;
+                    actorPet.ai.moveTowards(new Vec2(
+                        Math.max(8, targetPet.pos.x + offsetX),
+                        Math.max(8, targetPet.pos.y + offsetY),
+                    ));
+                }
+                if (typeof ProjectileSystem !== 'undefined') {
+                    ProjectileSystem.launch(
+                        actorPet.pos.x + 12,
+                        actorPet.pos.y + 12,
+                        targetPet.pos.x + 12,
+                        targetPet.pos.y + 12,
+                        r.element || 'normal',
+                    );
+                }
+                if (typeof ParticleSystem !== 'undefined') {
+                    ParticleSystem.emit(r.element === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 12, targetPet.pos.y + 12, 8);
+                }
+                visitor.combatHpPct = r.attackerHpPct;
+                defender.combatHpPct = r.defenderHpPct;
+                if (typeof actorPet.say === 'function') {
+                    const effTag = r.effectiveness > 1.1 ? ` Super ${r.effectiveness}x!` : '';
+                    actorPet.say(`⚔ -${r.damage ?? 12} HP${effTag}`, 55);
+                }
+            }, 1200 + i * stepMs);
+        });
+
+        const endAt = Math.max(121_200, 1200 + rounds.length * stepMs + 400);
         setTimeout(() => {
-            if (typeof ProjectileSystem !== 'undefined') {
-                ProjectileSystem.launch(visitor.pos, defender.pos, 'fire');
-                ProjectileSystem.launch(defender.pos, visitor.pos, 'normal');
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit(msg.defenderWon ? 'sparkle' : 'smoke', defender.pos.x + 12, defender.pos.y + 12, 14);
             }
             if (typeof visitor.say === 'function') {
-                visitor.say(msg.defenderWon ? 'Good defense!' : 'Raided! ★', 80);
+                visitor.say(msg.defenderWon ? 'Good defense!' : 'Raided! ★', 90);
             }
+            if (msg.defenderLevelUp && typeof defender.say === 'function') {
+                defender.say(`⬆ Lv.${msg.defenderNewLevel}!`, 95);
+            }
+            defender.combatHpPct = null;
+            visitor.combatHpPct = null;
             Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
-        }, 1200);
+        }, endAt);
+
+        setTimeout(() => {
+            visitor.ai.moveTowards(new Vec2(-16, 48));
+            setTimeout(() => {
+                if (typeof ParticleSystem !== 'undefined') {
+                    ParticleSystem.emit('smoke', visitor.pos.x + 12, visitor.pos.y + 12, 10);
+                }
+                visitor.combatHpPct = null;
+                visitor.active = false;
+                visitor.remove();
+            }, 1800);
+        }, endAt + 1800);
     } else {
         Game.showMessage(msg.summary ?? `⚔ ${msg.attackerName}'s ${msg.raiderName} visited!`);
+        setTimeout(() => {
+            visitor.ai.moveTowards(new Vec2(-16, 48));
+            setTimeout(() => {
+                visitor.combatHpPct = null;
+                visitor.active = false;
+                visitor.remove();
+            }, 1800);
+        }, 120_000);
     }
-
-    setTimeout(() => {
-        visitor.ai.moveTowards(new Vec2(0, 48));
-        setTimeout(() => visitor.remove(), 1800);
-    }, 4500);
 }
 
 function openTeamSyncModal(data) {
@@ -3578,10 +3884,26 @@ function openTeamSyncModal(data) {
             const lbDiv = document.createElement('div');
             lbDiv.classList.add('ballModalInfo');
             lbDiv.style.marginTop = '4px';
-            lbDiv.innerText = '🏅 Leaderboard:\n' + s.leaderboard.map((r, i) =>
-                `${i + 1}. ${r.display_name} — ${r.code_score} pts · ${r.raid_stars}★ · ${r.defense_medals}🛡`
-            ).join('\n');
+            lbDiv.innerText = '🏅 Teammates & Leaderboard:';
             content.appendChild(lbDiv);
+            for (let i = 0; i < s.leaderboard.length; i++) {
+                const r = s.leaderboard[i];
+                const row = document.createElement('div');
+                row.classList.add('ballModalInfo');
+                row.innerText = `${i + 1}. ${r.display_name} (${r.id ?? ''}) — ${r.code_score} pts · ${r.raid_stars}★ · ${r.defense_medals}🛡`;
+                content.appendChild(row);
+                if (r.id && r.id !== data.trainerId) {
+                    const targetBtn = document.createElement('button');
+                    targetBtn.type = 'button';
+                    targetBtn.classList.add('menuButton');
+                    targetBtn.innerText = `⚔ Raid ${r.display_name} (${String(r.id).slice(-6)})`;
+                    targetBtn.onclick = () => {
+                        Menus.close();
+                        vscode.postMessage({ type: 'force_raid', targetId: r.id });
+                    };
+                    content.appendChild(targetBtn);
+                }
+            }
         }
         const uploadBtn = document.createElement('button');
         uploadBtn.type = 'button';
