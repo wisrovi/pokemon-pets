@@ -457,6 +457,10 @@ class CapturedPokeball extends GameObject {
     #ballId = '';
     #petData = null;
     #ballType = 'poke';
+    #dragging = false;
+    #dragOffset = new Vec2();
+    #dragStartPos = new Vec2();
+    #movedDuringDrag = false;
 
     get isCapturedBall() { return true; }
     get ballId() { return this.#ballId; }
@@ -493,9 +497,43 @@ class CapturedPokeball extends GameObject {
         ctx.fillRect(x + 3, y + 1, 4, 2);
     }
 
+    update() {
+        super.update();
+        if (!this.#dragging) { return; }
+        const target = Cursor.posScaled.sub(this.#dragOffset);
+        const nx = Util.clamp(Math.round(target.x), 0, Math.max(0, Game.windowSizeScaled.x - this.size.x));
+        const ny = Util.clamp(Math.round(target.y), 0, Math.max(0, Game.windowSizeScaled.y - this.size.y));
+        if (Math.hypot(nx - this.#dragStartPos.x, ny - this.#dragStartPos.y) > 3) {
+            this.#movedDuringDrag = true;
+        }
+        this.pos.x = nx;
+        this.pos.y = ny;
+    }
+
+    mouseDown(pos) {
+        if (!Game.isAction(Action.NONE) && !Game.isAction(Action.DECOR)) { return false; }
+        this.#dragging = true;
+        this.#dragOffset = pos.sub(this.pos);
+        this.#dragStartPos = new Vec2(this.pos.x, this.pos.y);
+        this.#movedDuringDrag = false;
+        return true;
+    }
+
     mouseUp(pos) {
-        if (!Game.isAction(Action.NONE)) { return false; }
-        if (typeof openCapturedBallMenu === 'function') {
+        const wasDragging = this.#dragging;
+        this.#dragging = false;
+        if (!Game.isAction(Action.NONE) && !Game.isAction(Action.DECOR)) { return false; }
+        if (wasDragging && this.#movedDuringDrag) {
+            vscode.postMessage({
+                type: 'move_captured_ball',
+                id: this.#ballId,
+                x: Math.round(this.pos.x),
+                y: Math.round(this.pos.y),
+            });
+            Game.showMessage('Poké Ball moved!');
+            return true;
+        }
+        if (Game.isAction(Action.NONE) && typeof openCapturedBallMenu === 'function') {
             openCapturedBallMenu(this);
         }
         return true;
@@ -670,6 +708,104 @@ class PokemonHouseObject extends GameObject {
             ctx.fillStyle = '#f1c40f';
             ctx.fillRect(x + 15, y + 6, 2, 2);
         }
+    }
+
+}
+
+//Pokemon Gym object (Pokémon GO style local training & defense arena)
+class PokemonGymObject extends GameObject {
+
+    #gymId = '';
+    #gymName = 'Garden Gym';
+    #level = 1;
+    #assignedPets = [];
+    #prestige = 0;
+    #wins = 0;
+    #medals = 0;
+
+    get isGym() { return true; }
+    get gymId() { return this.#gymId; }
+    get gymName() { return this.#gymName; }
+    get level() { return this.#level; }
+    get assignedPets() { return this.#assignedPets; }
+    get prestige() { return this.#prestige; }
+    get wins() { return this.#wins; }
+    get medals() { return this.#medals; }
+
+    constructor(gymData) {
+        super({
+            active: true,
+            name: gymData.name ?? 'Garden Gym',
+            pos: new Vec2(gymData.x ?? 120, gymData.y ?? 72),
+            size: new Vec2(40, 38),
+        });
+        this.#gymId = gymData.id;
+        this.#gymName = gymData.name ?? 'Garden Gym';
+        this.#level = Math.max(1, Math.min(3, gymData.level ?? 1));
+        this.#assignedPets = Array.isArray(gymData.assignedPets) ? gymData.assignedPets : [];
+        this.#prestige = gymData.prestige ?? 0;
+        this.#wins = gymData.wins ?? 0;
+        this.#medals = gymData.medals ?? 0;
+    }
+
+    isPosInSprite(pos, canvas, ctx) {
+        return this.isPosInBounds(pos);
+    }
+
+    mouseUp(pos) {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        if (typeof openGymMenu === 'function') {
+            openGymMenu(this);
+            return true;
+        }
+        Game.showMessage(`${this.#gymName} (Lv.${this.#level})`);
+        return true;
+    }
+
+    draw(ctx, options = {}) {
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+
+        // Arena shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(x + 2, y + 33, 36, 5);
+
+        // Stone base & pillars
+        ctx.fillStyle = '#d5dbe5';
+        ctx.fillRect(x + 4, y + 14, 32, 20);
+        ctx.fillStyle = '#aeb6c4';
+        ctx.fillRect(x + 4, y + 14, 4, 20);
+        ctx.fillRect(x + 32, y + 14, 4, 20);
+
+        // Arena entrance
+        ctx.fillStyle = '#2c3e50';
+        ctx.fillRect(x + 15, y + 23, 10, 11);
+
+        // Poké Ball dome roof
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(x + 6, y + 4, 28, 7);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 6, y + 11, 28, 5);
+        ctx.fillStyle = '#222222';
+        ctx.fillRect(x + 6, y + 10, 28, 2);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + 18, y + 9, 4, 4);
+
+        // Defender indicator dots (up to 3)
+        for (let i = 0; i < 3; i++) {
+            ctx.fillStyle = i < this.#assignedPets.length ? '#2ecc71' : '#555555';
+            ctx.fillRect(x + 13 + i * 5, y + 18, 3, 3);
+        }
+
+        // Level & medal badge
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(x + 10, y - 5, 20, 7);
+        ctx.fillStyle = '#f1c40f';
+        ctx.font = '6px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`GYM ${this.#level}`, x + 20, y);
+        ctx.textAlign = 'left';
     }
 
 }
@@ -1161,14 +1297,22 @@ class ProjectileSystem {
 class WeatherSystem {
     static TYPES = ['clear', 'rain', 'snow', 'blossom'];
     static #mode = 'clear';
+    static #locked = false;
     static #particles = [];
     static #autoTimer = 0;
 
     static get mode() { return this.#mode; }
+    static get isLocked() { return this.#locked; }
 
-    static setMode(mode) {
+    static unlockAuto() {
+        this.#locked = false;
+        this.#autoTimer = 0;
+    }
+
+    static setMode(mode, lock = false) {
         if (!this.TYPES.includes(mode)) { return; }
         this.#mode = mode;
+        this.#locked = Boolean(lock);
         this.#particles = [];
         this.#autoTimer = 0;
         if (mode !== 'clear') {
@@ -1194,13 +1338,15 @@ class WeatherSystem {
     }
 
     static update() {
-        this.#autoTimer++;
-        // Auto-rotate weather every ~3 minutes (3600 frames at 20 FPS)
-        if (this.#autoTimer >= 3600) {
-            this.#autoTimer = 0;
-            const pick = this.TYPES[Math.floor(Math.random() * this.TYPES.length)];
-            this.setMode(pick);
-            return;
+        if (!this.#locked) {
+            this.#autoTimer++;
+            // Auto-rotate weather every ~3 minutes (3600 frames at 20 FPS)
+            if (this.#autoTimer >= 3600) {
+                this.#autoTimer = 0;
+                const pick = this.TYPES[Math.floor(Math.random() * this.TYPES.length)];
+                this.setMode(pick);
+                return;
+            }
         }
         if (this.#mode === 'clear' || this.#particles.length === 0) { return; }
 
@@ -1300,6 +1446,7 @@ class Game {
     //Update
     static #fps = 20;    //Game framerate
     static #frames = 0;  //Frames since game start
+    static #timeScale = 1; //Simulation speed multiplier (1, 2, or 4)
 
     static #resizeDirty = true; //Flag set by resize event listener
     static #drawDirty = true;   //Forces a draw outside the fixed timestep (resize, first frame)
@@ -1310,9 +1457,32 @@ class Game {
     static lampMaskDirty = false;
     static onAfterDraw = null;
     static leaderPet = null;
+    static camera = new Vec2(0, 0);
+    static maxCamera = new Vec2(240, 240);
+    static chainBuildPreview = null;
+
+    static panBy(dx, dy) {
+        this.camera.x = Util.clamp(this.camera.x + dx, 0, this.maxCamera.x);
+        this.camera.y = Util.clamp(this.camera.y + dy, 0, this.maxCamera.y);
+        if (this.#background) {
+            this.#background.style.backgroundPosition = `${-Math.round(this.camera.x * this.scale)}px ${-Math.round(this.camera.y * this.scale)}px`;
+        }
+        this.#drawDirty = true;
+    }
+
+    static resetCamera() {
+        this.camera.setXY(0, 0);
+        if (this.#background) { this.#background.style.backgroundPosition = '0px 0px'; }
+        this.#drawDirty = true;
+    }
 
     static get fps() { return this.#fps; }
     static get frames() { return this.#frames; }
+    static get timeScale() { return this.#timeScale; }
+    static setTimeScale(scale) {
+        this.#timeScale = (scale === 2 || scale === 4) ? scale : 1;
+        return this.#timeScale;
+    }
 
     static update = () => {
         //Check if a resize was flagged
@@ -1371,6 +1541,10 @@ class Game {
         //Clear canvas
         this.contextBuffer.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
 
+        //Apply world camera offset
+        this.contextBuffer.save();
+        this.contextBuffer.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
+
         //Sort objects
         this.sortObjects();
 
@@ -1389,6 +1563,17 @@ class Game {
             obj.draw(this.contextBuffer);
         }
 
+        //Draw AoE-style chain placement preview in decor mode
+        if (inDecorMode && this.chainBuildPreview && Array.isArray(this.chainBuildPreview.points)) {
+            const { points, size, affordable } = this.chainBuildPreview;
+            this.contextBuffer.fillStyle = affordable ? 'rgba(46, 204, 113, 0.35)' : 'rgba(231, 76, 60, 0.35)';
+            this.contextBuffer.strokeStyle = affordable ? '#2ecc71' : '#e74c3c';
+            for (const pt of points) {
+                this.contextBuffer.fillRect(pt.x, pt.y, size.x, size.y);
+                this.contextBuffer.strokeRect(pt.x + 0.5, pt.y + 0.5, size.x - 1, size.y - 1);
+            }
+        }
+
         //Draw weather, seasonal & particle effects over scene (outside decor mode)
         if (!inDecorMode) {
             SeasonSystem.draw(this.contextBuffer);
@@ -1397,6 +1582,8 @@ class Game {
             ParticleSystem.draw(this.contextBuffer);
             WeatherSystem.draw(this.contextBuffer);
         }
+
+        this.contextBuffer.restore();
 
         //Draw double bufffer into real canvas
         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -1416,6 +1603,7 @@ class Game {
     static #capturedBalls = [];  //List of CapturedPokeball objects on the floor
     static #storedBalls = [];    //List of Pet objects stored in backpack/PC
     static #houses = [];         //List of PokemonHouse objects in the garden
+    static #gyms = [];           //List of PokemonGym objects in the garden
     static #eggs = [];           //List of PokemonEggObject instances in the garden
     static #weeds = [];          //List of GardenWeedObject instances in the garden
     static #weedTimer = 0;
@@ -1433,6 +1621,7 @@ class Game {
     static get storedBalls() { return this.#storedBalls; }
     static set storedBalls(value) { this.#storedBalls = Array.isArray(value) ? value : []; }
     static get houses() { return this.#houses; }
+    static get gyms() { return this.#gyms; }
     static get eggs() { return this.#eggs; }
     static get weeds() { return this.#weeds; }
     static get wildPokemonSpawner() { return this.#wildPokemonSpawner; }
@@ -1454,7 +1643,7 @@ class Game {
     static getObstacles(allowWater = false) {
         if (typeof Navigation === 'undefined') { return []; }
         if (this.#obstaclesCacheFrame !== this.#frames) {
-            const all = [...this.#decoration, ...this.#houses];
+            const all = [...this.#decoration, ...this.#houses, ...this.#gyms];
             this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false });
             this.#obstaclesCacheWater = Navigation.getObstacleRects(all, { allowWater: true });
             this.#obstaclesCacheFrame = this.#frames;
@@ -1571,10 +1760,10 @@ class Game {
         if (!this.#lastFrameTimestamp) { this.#lastFrameTimestamp = timestamp; }
 
         //Calculate delta accumulation (cap to prevent spiral on tab refocus)
-        this.#deltaAccumulation += timestamp - this.#lastFrameTimestamp;
+        this.#deltaAccumulation += (timestamp - this.#lastFrameTimestamp) * this.#timeScale;
         this.#lastFrameTimestamp = timestamp;
         const interval = (1000 / this.fps);
-        this.#deltaAccumulation = Math.min(this.#deltaAccumulation, interval * 5);
+        this.#deltaAccumulation = Math.min(this.#deltaAccumulation, interval * 5 * this.#timeScale);
 
         //Calculate the amount of updates needed to perform
         const updates = Math.floor(this.#deltaAccumulation / interval);
