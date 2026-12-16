@@ -1251,6 +1251,7 @@ class Game {
     static nightOverlayActive = false;
     static lampMaskDirty = false;
     static onAfterDraw = null;
+    static leaderPet = null;
 
     static get fps() { return this.#fps; }
     static get frames() { return this.#frames; }
