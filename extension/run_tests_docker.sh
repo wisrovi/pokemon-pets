@@ -6,9 +6,11 @@ set -euo pipefail
 IMAGE="${NODE_DOCKER_IMAGE:-node:22-slim}"
 WITH_COVERAGE="${1:-}"
 
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
 docker run --rm \
-  -v "$(pwd):/workspace" \
-  -w /workspace \
+  -v "$REPO_ROOT:/workspace" \
+  -w /workspace/extension \
   "$IMAGE" \
   bash -lc '
     set -euo pipefail
