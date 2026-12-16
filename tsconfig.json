@@ -17,6 +17,7 @@
 	},
 	"exclude": [
 		"src/test",
-		"vitest.config.ts"
+		"vitest.config.ts",
+		"worker"
 	]
 }
