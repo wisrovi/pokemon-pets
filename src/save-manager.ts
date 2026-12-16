@@ -476,6 +476,16 @@ export class SaveManager {
                 decor.name = DECOR_PLANTS_NAME_FIXES[decor.name];
                 updated = true;
             }
+            if (decor.note !== undefined) {
+                const cleanNote = typeof decor.note === 'string' ? decor.note.trim().slice(0, 48) : '';
+                if (!cleanNote) {
+                    delete decor.note;
+                    updated = true;
+                } else if (decor.note !== cleanNote) {
+                    decor.note = cleanNote;
+                    updated = true;
+                }
+            }
         }
         return updated;
     }
