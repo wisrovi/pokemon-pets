@@ -287,6 +287,7 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             commits?: number;
             testsPassed?: number;
             bugFixes?: number;
+            force?: boolean;
             raider?: { specie: string; name: string; power: number };
         };
         const commits = Math.max(0, Math.min(20, Math.floor(body.commits ?? 0)));
@@ -325,7 +326,7 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         }
 
         let dispatchedRaid: Record<string, unknown> | null = null;
-        const canRaid = body.raider && scoreGain > 0 && (nowMs - rl.last_raid_at >= cooldownMs);
+        const canRaid = body.raider && (Boolean(body.force) || (scoreGain > 0 && (nowMs - rl.last_raid_at >= cooldownMs)));
         if (canRaid && body.raider) {
             const activeTeam = await env.DB.prepare('SELECT code FROM teams WHERE code = ?').bind(teamCode).first();
             const teammates = activeTeam
