@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
-    "version": "1.5.1",
+    "version": "1.5.2",
     "publisher": "wpipe",
     "author": {
         "name": "William Rodriguez"
@@ -213,8 +213,8 @@
                 },
                 "pokemon-pets.cloudWorkerUrl": {
                     "type": "string",
-                    "default": "",
-                    "description": "Optional Cloudflare Worker URL for automatic team multiplayer & Cloud Save."
+                    "default": "https://wpokemon-team-worker.wisrovi-rodriguez.workers.dev",
+                    "description": "Cloudflare Worker URL for automatic team multiplayer & Cloud Save."
                 },
                 "pokemon-pets.teamCode": {
                     "type": "string",
