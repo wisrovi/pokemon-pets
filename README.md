@@ -48,7 +48,7 @@ Use the server to:
 - **Everstone** - Equip it in a Pokémon's held-item slot to prevent evolution until you manually remove it.
 - **Friendship** - Pokémon build friendship over time through feeding and catching; shown in the Pokédex.
 - **Branching evolutions** - Eevee evolves into 8 forms via evolution stones.
-- **Day/Night cycle & Dynamic Weather** - Time-based visual tinting, wild Pokémon variation, and toggleable/auto-rotating weather effects (Clear, Rain, Snow, Cherry Blossoms) with pets seeking shelter during rain.
+- **Day/Night cycle, Seasons & Dynamic Weather** - Time-based visual tinting, wild Pokémon variation, seasonal ambience (`Spring`, `Summer`, `Autumn`, `Winter`), and toggleable/auto-rotating weather effects (Clear, Rain, Snow, Cherry Blossoms).
 - **Coding Activity Rewards** - Earn gold and friendship by coding. File saves, Git commits, Git pushes, successful VS Code build/test tasks (`+25$`), and fixing all workspace errors (`+10$`) grant rewards. Per-file and task cooldowns prevent abuse. All multipliers are configurable in settings.
 - **Pomodoro Focus Companion** - Start a 25-minute Focus Timer from Actions; completing a session rewards `+50$`, `+1 Rare Candy`, and `+10` friendship to all your Pokémon.
 - **Achievements & Badges** - 54 gym badges to earn, each tied to an achievement, from "feed your first candy" to "own all 8 Eevee evolutions". Locked badges show live progress bars; unlocking grants gold. Open **Badges** from the Actions menu.
