@@ -27,4 +27,4 @@
 - [x] **Pokémon Raider automático (`⚔ Raider`) entre jardines del equipo**: etiqueta `⚔ Raider` en el HUD del Pokémon, envío automático tras actividad de código, aparición física con etiqueta `⚔ De: <autor>`, intercambio de proyectiles y medallas/estrellas.
 - [x] **Incursiones Cooperativas (Auto-Raid Boss), Misiones, Ranking y Torneos Automáticos**: jefe semanal, metas de commits, leaderboard y torneo automático en Worker + modal Team Sync.
 - [x] **Despliegue remoto en Cloudflare (`wpokemon-team-worker.wisrovi-rodriguez.workers.dev`)**: D1 `wpokemon_team_db` creada (`bacdf962-9926-4d76-bcd6-9a673ff58133`), `schema.sql` aplicado y Worker desplegado y verificado en `/health`.
-- [ ] **Publicación pública en Marketplace (`wPokemon`) y `git push`**: pendiente de PAT de VS Code Marketplace (`vsce login`) / Open VSX y permisos SSH en `wisrovi/pokemon-pets.git`.
+- [x] **Publicación pública en Marketplace (`wPokemon` / `wpipe.wpokemon`) y `git push`**: subida y publicada (`Public`, `1.5.0`) en Visual Studio Marketplace bajo el publisher `wpipe` (`https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon`) y pusheado a `wisrovi/pokemon-pets` (`main`).
