@@ -375,6 +375,7 @@ function loadDecor(decor: Decoration): void {
         y: decor.y,
         category: decor.category,
         name: decor.name,
+        note: decor.note,
     });
 }
 
@@ -1793,6 +1794,20 @@ function handleShrineBlessing(message: any): void {
 
 let lastTournamentMs = 0;
 
+function handleUpdateDecorNote(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.decoration.length) { return; }
+    const rawNote = typeof message.note === 'string' ? message.note.trim().slice(0, 48) : '';
+    const decor = saveManager.save.decoration[message.index];
+    if (!decor) { return; }
+    if (rawNote) {
+        decor.note = rawNote;
+    } else {
+        delete decor.note;
+    }
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'show_message', text: rawNote ? `📌 Signpost: "${rawNote}"` : 'Signpost note cleared.' });
+}
+
 function handleRunTournament(message: any): void {
     const petIndex = message.petIndex;
     if (!isValidIndex(petIndex) || petIndex >= saveManager.save.pets.length) { return; }
@@ -2004,6 +2019,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     house_neighbor_visit: handleHouseNeighborVisit,
     shrine_blessing: handleShrineBlessing,
     run_tournament: handleRunTournament,
+    update_decor_note: handleUpdateDecorNote,
     request_daily_deals: () => {
         webview.postMessage({ type: 'daily_deals', deals: getDailyMerchantDeals() });
     },
