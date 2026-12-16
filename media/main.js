@@ -305,6 +305,48 @@ function openLayoutsMenu(slots) {
     Menus.toggle('ballMenu', true);
 }
 
+function openSignpostMenu(signObj) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content || !signObj) { return; }
+
+    if (title) { title.innerText = 'Garden Signpost'; }
+    content.innerHTML = '';
+
+    const info = document.createElement('div');
+    info.classList.add('ballModalInfo');
+    info.style.marginBottom = '6px';
+    info.innerText = signObj.note ? `Current note: "${signObj.note}"` : 'Leave a custom note in your garden!';
+    content.appendChild(info);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 48;
+    input.placeholder = 'Enter signpost note...';
+    input.value = signObj.note || '';
+    input.classList.add('menuSearchInput');
+    input.style.marginBottom = '6px';
+    content.appendChild(input);
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.classList.add('menuButton');
+    saveBtn.innerText = 'Save Note';
+    saveBtn.onclick = () => {
+        const note = input.value.trim().slice(0, 48);
+        signObj.note = note;
+        const decorIdx = typeof signObj.getDecorIndex === 'function' ? signObj.getDecorIndex() : -1;
+        if (decorIdx >= 0) {
+            vscode.postMessage({ type: 'update_decor_note', index: decorIdx, note });
+        }
+        Menus.close();
+        if (note) { Game.showMessage(`📌 ${note}`); }
+    };
+    content.appendChild(saveBtn);
+
+    Menus.toggle('ballMenu', true);
+}
+
 function openTournamentMenu() {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
@@ -2157,7 +2199,7 @@ function handleSpawnMessage(message) {
                     const category = item.category.toUpperCase().replaceAll(' ', '_');
                     const name = item.name.toUpperCase().replaceAll(' ', '_');
                     if (DecorationPreset[category]?.[name]) {
-                        new Decoration(DecorationPreset[category][name], { pos }); // NOSONAR - constructor registers in Game.decoration
+                        new Decoration(DecorationPreset[category][name], { pos, note: item.note }); // NOSONAR - constructor registers in Game.decoration
                     }
                 }
             }
@@ -2173,7 +2215,7 @@ function handleSpawnMessage(message) {
             const category = message.category.toUpperCase().replaceAll(' ', '_');
             const name = message.name.toUpperCase().replaceAll(' ', '_');
             if (DecorationPreset[category]?.[name]) {
-                new Decoration(DecorationPreset[category][name], { pos: pos }); // NOSONAR - constructor registers in Game.decoration
+                new Decoration(DecorationPreset[category][name], { pos: pos, note: message.note }); // NOSONAR - constructor registers in Game.decoration
             }
             break;
         }
