@@ -9,7 +9,7 @@ import { TelemetryService } from './telemetry';
 import { EvolutionService } from './evolution';
 import { DayNightCycle } from './day-night';
 import { StreakService } from './streak';
-import { CodingRewardsTracker, type CodingRewardsConfig, type RewardEvent } from './coding-rewards';
+import { CodingRewardsTracker, isConventionalCommitMessage, type CodingRewardsConfig, type RewardEvent } from './coding-rewards';
 import { isReadyForAutoHarvest } from './auto-harvest';
 import { computePlantPhase } from './plant-growth';
 import {
@@ -239,15 +239,28 @@ function applyReward(reward: RewardEvent): void {
     evaluateAchievements();
 }
 
-/** Grants the git-commit reward and shows a toast. */
-function handleGitCommitDetected(): void {
+/** Grants the git-commit reward (with Conventional Commit bonus) and shows a toast. */
+function handleGitCommitDetected(commitMessage?: string): void {
     if (!canEditGame()) { return; }
     const cfg = getRewardsConfig();
-    const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg);
+    const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg, commitMessage);
     if (!reward) { return; }
     applyReward(reward);
     bumpProgress('commits');
-    vscode.window.showInformationMessage(`🎉 Git commit! +${cfg.commitGold} gold.`);
+    const isConv = isConventionalCommitMessage(commitMessage);
+    vscode.window.showInformationMessage(
+        isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
+    );
+}
+
+/** Grants a small reward when switching Git branches. */
+function handleGitBranchSwitchDetected(branchName: string): void {
+    if (!canEditGame()) { return; }
+    const cfg = getRewardsConfig();
+    const reward = rewardsTracker.onGitBranchSwitch(saveManager.save.pets.length, cfg);
+    if (!reward) { return; }
+    applyReward(reward);
+    vscode.window.showInformationMessage(`🌿 Switched to branch '${branchName}'! +${reward.gold} gold.`);
 }
 
 /** Grants the git-push reward and shows a toast naming the candy recipient. */
@@ -292,13 +305,24 @@ async function watchGitActivity(context: vscode.ExtensionContext): Promise<void>
             const ahead: number = head?.ahead ?? 0;
             const branch: string | undefined = head?.name;
             const sameBranch = branch !== undefined && branch === lastBranch;
+            const branchSwitched = lastBranch !== undefined && branch !== undefined && branch !== lastBranch;
             const pushed = sameBranch && ahead < lastAhead;
             const committed = sameBranch && ahead > lastAhead;
             lastAhead = ahead;
             lastBranch = branch;
 
-            if (pushed) { handleGitPushDetected(); }
-            else if (committed) { handleGitCommitDetected(); }
+            if (branchSwitched && branch) { handleGitBranchSwitchDetected(branch); }
+            else if (pushed) { handleGitPushDetected(); }
+            else if (committed) {
+                const commitHash: string | undefined = head?.commit;
+                if (commitHash && typeof repo.getCommit === 'function') {
+                    Promise.resolve(repo.getCommit(commitHash))
+                        .then((c: any) => handleGitCommitDetected(c?.message))
+                        .catch(() => handleGitCommitDetected());
+                } else {
+                    handleGitCommitDetected();
+                }
+            }
         });
         if (disposable) { context.subscriptions.push(disposable); }
     };
