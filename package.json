@@ -1,8 +1,8 @@
 {
     "name": "wpokemon",
     "displayName": "wPokemon",
-    "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
-    "version": "1.7.0",
+    "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
+    "version": "1.7.1",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -232,6 +232,13 @@
                     "type": "string",
                     "default": "",
                     "description": "Team code shared with teammates for automatic Raider battles, Boss Raids, and Missions."
+                },
+                "pokemon-pets.arenaBattleDurationSeconds": {
+                    "type": "number",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 180,
+                    "description": "Duration in seconds of each Terminal Arena Pokémon duel (0 = random 30s to 120s)."
                 },
                 "pokemon-pets.trainerId": {
                     "type": "string",
