@@ -421,23 +421,60 @@ function selectConsumable(id) {
     }
 }
 
+let pcBoxPage = 0;
+const PC_BOX_SIZE = 6;
+
 function openBackpack() {
     //Get content container
     const content = document.getElementById('backpackContent');
     content.innerHTML = '';
+    const query = (document.getElementById('backpackSearch')?.value ?? '').trim().toLowerCase();
 
     //Get owned items
     const inv = Game.inventory;
-    const ownedIds = Object.keys(inv).filter(id => inv[id] > 0);
-    const storedBalls = Game.storedBalls ?? [];
+    const ownedIds = Object.keys(inv).filter(id => inv[id] > 0).filter(id => {
+        if (!query) { return true; }
+        const info = ConsumableCatalogMap.get(id);
+        const name = (info ? info.name : id).toLowerCase();
+        return name.includes(query) || id.includes(query);
+    });
+    const allStoredBalls = Game.storedBalls ?? [];
+    const filteredBalls = allStoredBalls
+        .map((pet, idx) => ({ pet, idx }))
+        .filter(({ pet }) => !query || pet.name.toLowerCase().includes(query) || pet.specie.toLowerCase().includes(query));
 
-    if (storedBalls.length > 0) {
+    if (filteredBalls.length > 0) {
+        const totalBoxes = Math.max(1, Math.ceil(filteredBalls.length / PC_BOX_SIZE));
+        if (pcBoxPage >= totalBoxes) { pcBoxPage = totalBoxes - 1; }
+        const start = pcBoxPage * PC_BOX_SIZE;
+        const pageBalls = filteredBalls.slice(start, start + PC_BOX_SIZE);
+
         const header = document.createElement('div');
         header.classList.add('backpackSectionHeader');
-        header.innerText = `Stored Poké Balls (${storedBalls.length})`;
+        header.innerText = `PC Box ${pcBoxPage + 1}/${totalBoxes} (${filteredBalls.length} stored)`;
         content.appendChild(header);
 
-        storedBalls.forEach((pet, idx) => {
+        if (totalBoxes > 1) {
+            const pager = document.createElement('div');
+            pager.classList.add('pcBoxPager');
+            const prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.classList.add('menuButton', 'sellButton');
+            prevBtn.innerText = '< Prev';
+            prevBtn.disabled = pcBoxPage === 0;
+            prevBtn.onclick = () => { pcBoxPage = Math.max(0, pcBoxPage - 1); openBackpack(); };
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.classList.add('menuButton', 'sellButton');
+            nextBtn.innerText = 'Next >';
+            nextBtn.disabled = pcBoxPage >= totalBoxes - 1;
+            nextBtn.onclick = () => { pcBoxPage = Math.min(totalBoxes - 1, pcBoxPage + 1); openBackpack(); };
+            pager.appendChild(prevBtn);
+            pager.appendChild(nextBtn);
+            content.appendChild(pager);
+        }
+
+        pageBalls.forEach(({ pet, idx }) => {
             const row = document.createElement('div');
             row.classList.add('backpackRow');
 
@@ -466,7 +503,7 @@ function openBackpack() {
         });
     }
 
-    if (ownedIds.length === 0 && storedBalls.length === 0) {
+    if (ownedIds.length === 0 && filteredBalls.length === 0) {
         //Empty backpack
         const empty = document.createElement('span');
         empty.classList.add('menuButton');
@@ -682,14 +719,23 @@ function renderPokedex(preserveScroll) {
         content.appendChild(tray);
     }
 
-    if (pokedexData.length === 0) {
+    const query = (document.getElementById('pokedexSearch')?.value ?? '').trim().toLowerCase();
+    const visiblePets = pokedexData.filter(pet => {
+        if (!query) { return true; }
+        if (query === 'shiny') { return Boolean(pet.isShiny); }
+        return pet.name.toLowerCase().includes(query)
+            || pet.specie.toLowerCase().includes(query)
+            || (pet.nature && pet.nature.toLowerCase().includes(query));
+    });
+
+    if (visiblePets.length === 0) {
         const empty = document.createElement('span');
         empty.classList.add('pokedexEntry');
-        empty.innerText = 'No Pokémon yet';
+        empty.innerText = pokedexData.length === 0 ? 'No Pokémon yet' : 'No matching Pokémon';
         empty.style.textAlign = 'center';
         content.appendChild(empty);
     } else {
-        for (const pet of pokedexData) {
+        for (const pet of visiblePets) {
             const entry = document.createElement('div');
             entry.classList.add('pokedexEntry');
 
@@ -2590,6 +2636,17 @@ function toggleFocusTimer() {
     on('backpackCloseBtn', () => Menus.close());
     on('pokedexBackBtn', () => Menus.toggle('actions', true));
     on('pokedexCloseBtn', () => Menus.close());
+
+    const pokedexSearch = document.getElementById('pokedexSearch');
+    if (pokedexSearch) {
+        pokedexSearch.addEventListener('input', () => renderPokedex(false));
+        pokedexSearch.addEventListener('keydown', e => e.stopPropagation());
+    }
+    const backpackSearch = document.getElementById('backpackSearch');
+    if (backpackSearch) {
+        backpackSearch.addEventListener('input', () => { pcBoxPage = 0; openBackpack(); });
+        backpackSearch.addEventListener('keydown', e => e.stopPropagation());
+    }
 
     //Top bar
     on('pokedexBtn', () => openPokedex());
