@@ -2456,6 +2456,10 @@ function wireStaticUiEvents() {
         Menus.close();
         vscode.postMessage({ type: 'buy_mystery_egg' });
     });
+    on('actionsWaterBtn', () => {
+        Menus.close();
+        Game.setAction(Game.isAction(Action.WATER) ? Action.NONE : Action.WATER);
+    });
 
     //Badges menu
     on('badgesBackBtn', () => Menus.toggle('actions', true));
