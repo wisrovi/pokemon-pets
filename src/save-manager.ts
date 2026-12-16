@@ -155,7 +155,7 @@ export class SaveManager {
         // Evaluate every validator, even when an earlier one changed a field.
         return [
             this.validateMoney(), this.validatePets(), this.validateCapturedBalls(),
-            this.validateStoredBalls(), this.validateHouses(), this.validateEggs(),
+            this.validateStoredBalls(), this.validateHouses(), this.validateGyms(), this.validateEggs(),
             this.validateLayoutSlots(), this.validateDecoration(),
             this.validatePlants(), this.validateInventory(), this.validateMeta(), this.validateProgress(),
         ].some(Boolean);
@@ -327,6 +327,51 @@ export class SaveManager {
             if (house.progress !== progress) { house.progress = progress; updated = true; }
             const level = Math.max(1, Math.min(3, toNonNegativeInt(house.level) || 1));
             if (house.level !== level) { house.level = level; updated = true; }
+        }
+        return updated;
+    }
+
+    private validateGyms(): boolean {
+        let updated = false;
+        if (this.save.gyms === undefined) {
+            this.save.gyms = [];
+            return false;
+        }
+        if (!Array.isArray(this.save.gyms)) {
+            this.save.gyms = [];
+            return true;
+        }
+        const valid = this.save.gyms.filter(
+            (g): g is import('./models').PokemonGym => isPlainObject(g)
+                && typeof g.id === 'string' && g.id.length > 0
+                && typeof g.x === 'number' && Number.isFinite(g.x)
+                && typeof g.y === 'number' && Number.isFinite(g.y)
+                && typeof g.name === 'string',
+        );
+        if (valid.length !== this.save.gyms.length) {
+            this.save.gyms = valid;
+            updated = true;
+        }
+        for (const gym of this.save.gyms) {
+            const level = Math.max(1, Math.min(3, toNonNegativeInt(gym.level) || 1));
+            if (gym.level !== level) { gym.level = level; updated = true; }
+            const prestige = toNonNegativeInt(gym.prestige);
+            if (gym.prestige !== prestige) { gym.prestige = prestige; updated = true; }
+            const wins = toNonNegativeInt(gym.wins);
+            if (gym.wins !== wins) { gym.wins = wins; updated = true; }
+            const medals = toNonNegativeInt(gym.medals);
+            if (gym.medals !== medals) { gym.medals = medals; updated = true; }
+            const rawAssigned = Array.isArray(gym.assignedPets) ? gym.assignedPets : [];
+            const deduped: string[] = [];
+            for (const pName of rawAssigned) {
+                if (typeof pName === 'string' && pName.length > 0 && !deduped.includes(pName) && deduped.length < 3) {
+                    deduped.push(pName);
+                }
+            }
+            if (deduped.length !== rawAssigned.length || !Array.isArray(gym.assignedPets)) {
+                gym.assignedPets = deduped;
+                updated = true;
+            }
         }
         return updated;
     }
