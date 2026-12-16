@@ -9,6 +9,7 @@ class Decoration extends GameObject {
     #isGate = false;
     #gateOpen = false;
     #toyType = null;
+    #shrineType = null;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -21,6 +22,7 @@ class Decoration extends GameObject {
     get isGate() { return this.#isGate; }
     get isOpen() { return this.#gateOpen; }
     get toyType() { return this.#toyType; }
+    get shrineType() { return this.#shrineType; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -48,6 +50,7 @@ class Decoration extends GameObject {
         if (preset.isBridge === true) this.#isBridge = true;
         if (preset.isGate === true) this.#isGate = true;
         if (typeof preset.toyType === 'string') this.#toyType = preset.toyType;
+        if (typeof preset.shrineType === 'string') this.#shrineType = preset.shrineType;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
             this.#isWater = true;
         }
@@ -130,6 +133,15 @@ class Decoration extends GameObject {
     }
 
     mouseDown(pos) {
+        // Interactive shrine blessing outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#shrineType) {
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('sparkle', this.pos.x + 8, this.pos.y + 6, 8);
+            }
+            vscode.postMessage({ type: 'shrine_blessing', shrineType: this.#shrineType });
+            return true;
+        }
+
         // Interactive furniture / toy outside build mode
         if (!Game.isAction(Action.DECOR) && this.#toyType) {
             if (Game.pets.length > 0) {
@@ -168,6 +180,15 @@ class Decoration extends GameObject {
             this.#gateOpen = !this.#gateOpen;
             if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
             Game.showMessage(this.#gateOpen ? 'Gate opened' : 'Gate closed');
+            return true;
+        }
+
+        // Interactive shrine blessing outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#shrineType) {
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('sparkle', this.pos.x + 8, this.pos.y + 6, 8);
+            }
+            vscode.postMessage({ type: 'shrine_blessing', shrineType: this.#shrineType });
             return true;
         }
 
@@ -250,11 +271,38 @@ class Decoration extends GameObject {
     }
 
     isPosInSprite(pos, canvas, ctx) {
-        if (this.#isBridge || this.#isGate || this.#toyType) { return this.isPosInBounds(pos); }
+        if (this.#isBridge || this.#isGate || this.#toyType || this.#shrineType) { return this.isPosInBounds(pos); }
         return super.isPosInSprite(pos, canvas, ctx);
     }
 
     draw(ctx, options = {}) {
+        if (this.#shrineType) {
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            const x = Math.round(pos.x);
+            const y = Math.round(pos.y);
+            const pulse = Math.sin((Game.frames || 0) * 0.14) > 0 ? 1 : 0;
+            const palettes = {
+                fire: { base: '#4a3531', trim: '#7f524a', core: '#e74c3c', glow: '#f39c12' },
+                water: { base: '#34495e', trim: '#5d6d7e', core: '#2980b9', glow: '#85c1e9' },
+                grass: { base: '#3b4d36', trim: '#5f7a56', core: '#27ae60', glow: '#a9dfbf' },
+                electric: { base: '#4a4328', trim: '#7d7244', core: '#f1c40f', glow: '#fcf3cf' },
+            };
+            const pal = palettes[this.#shrineType] || palettes.fire;
+            // Stone pedestal
+            ctx.fillStyle = pal.base;
+            ctx.fillRect(x + 2, y + 14, 12, 9);
+            ctx.fillStyle = pal.trim;
+            ctx.fillRect(x + 1, y + 13, 14, 3);
+            ctx.fillRect(x + 1, y + 21, 14, 2);
+            // Floating elemental crystal
+            const cy = y + 4 - pulse;
+            ctx.fillStyle = pal.core;
+            ctx.fillRect(x + 5, cy + 2, 6, 7);
+            ctx.fillRect(x + 6, cy, 4, 10);
+            ctx.fillStyle = pal.glow;
+            ctx.fillRect(x + 7, cy + 2, 2, 5);
+            return;
+        }
         if (this.#toyType) {
             const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
             const x = Math.round(pos.x);
