@@ -153,4 +153,27 @@ describe('CodingRewardsTracker', () => {
             expect(reward?.gold).toBe(500);
         });
     });
+
+    describe('onTaskSuccess & onErrorsCleared', () => {
+        /**
+         * Verifies that successful build/test tasks grant 25 gold with a 60s cooldown.
+         */
+        it('rewards successful tasks with a 60s cooldown', () => {
+            const cfg = defaultConfig();
+            expect(tracker.onTaskSuccess(1, cfg, 100_000)?.gold).toBe(25);
+            expect(tracker.onTaskSuccess(1, cfg, 110_000)).toBeUndefined();
+            expect(tracker.onTaskSuccess(1, cfg, 170_000)?.gold).toBe(25);
+        });
+
+        /**
+         * Verifies that clearing workspace errors (>0 -> 0) grants 10 gold with a 60s cooldown.
+         */
+        it('rewards clearing workspace errors from >0 to 0', () => {
+            const cfg = defaultConfig();
+            expect(tracker.onErrorsCleared(0, 0, 1, cfg, 100_000)).toBeUndefined();
+            expect(tracker.onErrorsCleared(2, 1, 1, cfg, 100_000)).toBeUndefined();
+            expect(tracker.onErrorsCleared(2, 0, 1, cfg, 100_000)?.gold).toBe(10);
+            expect(tracker.onErrorsCleared(1, 0, 1, cfg, 120_000)).toBeUndefined();
+        });
+    });
 });
