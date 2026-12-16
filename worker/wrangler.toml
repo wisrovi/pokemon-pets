@@ -5,7 +5,7 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "wpokemon_team_db"
-database_id = "<YOUR_D1_DATABASE_ID>"
+database_id = "bacdf962-9926-4d76-bcd6-9a673ff58133"
 
 [vars]
 RAIDER_COOLDOWN_SECONDS = "900"
