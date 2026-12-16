@@ -2020,6 +2020,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     shrine_blessing: handleShrineBlessing,
     run_tournament: handleRunTournament,
     update_decor_note: handleUpdateDecorNote,
+    open_fullscreen_tab: () => { void webview.openFullscreenTab(); },
     request_daily_deals: () => {
         webview.postMessage({ type: 'daily_deals', deals: getDailyMerchantDeals() });
     },
@@ -2670,6 +2671,9 @@ export function activate(context: vscode.ExtensionContext): void {
         registerGameCommand('pokemon-pets.toggleAutoFeedOff', toggleAutoFeedCommand),
         vscode.commands.registerCommand('pokemon-pets.actions', () => {
             webview.postMessage({ type: 'actions' });
+        }),
+        vscode.commands.registerCommand('pokemon-pets.openGardenTab', () => {
+            void webview.openFullscreenTab();
         }),
         vscode.commands.registerCommand('pokemon-pets.toggleTopBar', () => {
             webview.postMessage({ type: 'toggle_topbar' });
