@@ -100,6 +100,7 @@ class GameObject {
     #name = 'GameObject';
 
     get active() { return this.#active; }
+    set active(value) { this.#active = Boolean(value); }
     get name() { return this.#name; }
     set name(value) { if (typeof value === 'string') this.#name = value; }
 
@@ -873,6 +874,56 @@ class PokemonEggObject extends GameObject {
 }
 
 //Cleanable garden weed that grants small gold rewards when cleared
+class RaidFlagObject extends GameObject {
+    constructor(x, y, petName = 'Raider', targetName = 'Team') {
+        super({
+            active: true,
+            name: 'RaidFlag',
+            pos: new Vec2(x, y),
+            size: new Vec2(18, 26),
+            sortingLayer: 1,
+        });
+        this.petName = petName;
+        this.targetName = targetName;
+    }
+
+    draw(ctx) {
+        const px = Math.round(this.pos.x + 6);
+        const py = Math.round(this.pos.y);
+        const wave = Math.round(Math.sin(Game.frames / 6) * 2);
+
+        ctx.save();
+        // Pole & base
+        ctx.fillStyle = '#6e4b26';
+        ctx.fillRect(px, py + 4, 2, 20);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(px - 1, py + 2, 4, 3);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(px - 3, py + 23, 8, 2);
+
+        // Waving crimson/gold banner
+        ctx.fillStyle = '#c0392b';
+        ctx.fillRect(px + 2, py + 4, 11, 7);
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(px + 3, py + 5 + (wave > 0 ? 1 : 0), 10, 5);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(px + 5, py + 6, 3, 3);
+
+        // Label
+        const label = `⚔ ${this.petName} → ${this.targetName}`;
+        ctx.font = '7px monospace';
+        const pad = 3;
+        const tw = Math.min(115, Math.ceil(ctx.measureText(label).width) + pad * 2);
+        const lx = Math.max(1, Math.round(px - tw / 2));
+        const ly = Math.max(1, py - 11);
+        ctx.fillStyle = 'rgba(180, 35, 35, 0.9)';
+        ctx.fillRect(lx, ly, tw, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, lx + pad, ly + 8, tw - pad * 2);
+        ctx.restore();
+    }
+}
+
 class GardenWeedObject extends GameObject {
 
     get isWeed() { return true; }
@@ -1256,6 +1307,18 @@ class ProjectileSystem {
             grass: ['#2ecc71', '#a9dfbf'],
             electric: ['#f1c40f', '#fff9c4'],
             ghost: ['#9b59b6', '#d7bde2'],
+            ice: ['#74b9ff', '#dff9fb'],
+            dragon: ['#6c5ce7', '#a29bfe'],
+            psychic: ['#fd79a8', '#fab1a0'],
+            fairy: ['#ff9ff3', '#feca57'],
+            fighting: ['#e17055', '#fab1a0'],
+            dark: ['#2d3436', '#636e72'],
+            rock: ['#b2bec3', '#dfe6e9'],
+            steel: ['#95a5a6', '#ecf0f1'],
+            bug: ['#a3cb38', '#c4e538'],
+            poison: ['#8e44ad', '#d2b4de'],
+            ground: ['#d35400', '#f39c12'],
+            flying: ['#81ecec', '#dfe6e9'],
             normal: ['#ecf0f1', '#bdc3c7'],
         };
         const [outer, inner] = colors[element] || colors.normal;
@@ -1537,9 +1600,22 @@ class Game {
     static get contextBuffer() { return this.#contextBuffer; }
     static get contextAlphaTest() { return this.#contextAlphaTest; }
 
+    static isArenaMode = false;
+    static setArenaMode(val) { this.isArenaMode = Boolean(val); }
+
     static draw = () => {
         //Clear canvas
         this.contextBuffer.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
+
+        if (this.isArenaMode) {
+            const w = this.canvasBuffer.width;
+            const h = this.canvasBuffer.height;
+            const floorH = Math.min(18, Math.max(10, Math.round(h * 0.22)));
+            this.contextBuffer.fillStyle = 'rgba(46, 125, 50, 0.55)';
+            this.contextBuffer.fillRect(0, h - floorH, w, floorH);
+            this.contextBuffer.fillStyle = 'rgba(129, 199, 132, 0.45)';
+            this.contextBuffer.fillRect(0, h - floorH, w, 2);
+        }
 
         //Apply world camera offset
         this.contextBuffer.save();
@@ -1558,6 +1634,7 @@ class Game {
 
             //Check if in decor mode and object is not decor
             if (inDecorMode && !obj.isDecoration) { continue; }
+            if (this.isArenaMode && (obj.isDecoration || obj.isPlant || obj.name === 'PokemonHouse' || obj.name === 'PokemonGym' || obj.name === 'PokemonEgg' || obj.name === 'CapturedPokeball' || obj.name === 'GardenWeed')) { continue; }
 
             //Draw object
             obj.draw(this.contextBuffer);
@@ -1637,17 +1714,20 @@ class Game {
     static #obstaclesCacheFrame = -1;
     static #obstaclesCacheLand = [];
     static #obstaclesCacheWater = [];
+    static #obstaclesCacheFlying = [];
 
     static markSortDirty() { this.#sortDirty = true; }
     static invalidateObstacles() { this.#obstaclesCacheFrame = -1; }
-    static getObstacles(allowWater = false) {
+    static getObstacles(allowWater = false, allowFlying = false) {
         if (typeof Navigation === 'undefined') { return []; }
         if (this.#obstaclesCacheFrame !== this.#frames) {
             const all = [...this.#decoration, ...this.#houses, ...this.#gyms];
-            this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false });
-            this.#obstaclesCacheWater = Navigation.getObstacleRects(all, { allowWater: true });
+            this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false, allowFlying: false });
+            this.#obstaclesCacheWater = Navigation.getObstacleRects(all, { allowWater: true, allowFlying: false });
+            this.#obstaclesCacheFlying = Navigation.getObstacleRects(all, { allowWater: true, allowFlying: true });
             this.#obstaclesCacheFrame = this.#frames;
         }
+        if (allowFlying) { return this.#obstaclesCacheFlying; }
         return allowWater ? this.#obstaclesCacheWater : this.#obstaclesCacheLand;
     }
 
