@@ -1439,3 +1439,24 @@ body[cursor="none"] {
     color: #f1c40f;
     cursor: pointer;
 }
+
+.menuSearchInput {
+    width: calc(100% - 12px);
+    margin: 4px 6px;
+    padding: 3px 6px;
+    font-size: 11px;
+    border: 1px solid #88744e;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--vscode-foreground, #eee);
+    box-sizing: border-box;
+}
+
+.pcBoxPager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 4px;
+    font-size: 10px;
+}
