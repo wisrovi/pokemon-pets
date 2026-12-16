@@ -1,14 +1,21 @@
-# Pokemon Pets
+# wPokemon
 
 <div align="center">
 
-A browser-based Pokémon pet game - feed, collect, evolve, and decorate!
+An interactive Pokémon pet garden for VS Code — collect, evolve, decorate, train in Gyms, and team up via Cloudflare Workers + D1!
 
-![Pokemon Pets](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
+![wPokemon](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
 <br>
-![Pokemon Pets](https://i.ibb.co/fY5VDhDX/pokegif2.gif)
+![wPokemon](https://i.ibb.co/fY5VDhDX/pokegif2.gif)
 
 </div>
+
+## Key Technologies and Libraries
+- **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
+- **HTML5 Canvas 2D Game Engine** (custom sprite animation, A* / obstacle-aware navigation, camera panning, particle & projectile systems, procedural Web Audio SFX/BGM)
+- **Cloudflare Workers & Cloudflare D1** (optional serverless team sync, ETag `304` caching, SHA-256 token auth, Raider battles, Weekly Auto-Raid Boss, Cloud Save, and daily tournaments)
+- **Webpack** (production bundle for the extension host)
+- **Vitest & Docker** (`./run_tests_docker.sh` isolated unit test runner)
 
 ## Community & Feedback
 
