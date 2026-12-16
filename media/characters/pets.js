@@ -254,6 +254,18 @@ class AI {
         //Reset timer
         this.timer.reset();
 
+        // Pack walking: follow the designated ★ leader if active
+        if (this.character && Game.leaderPet && Game.leaderPet !== this.character && Game.leaderPet.active && Util.randomExclusive(100) < 42) {
+            const idx = Game.pets.indexOf(this.character);
+            const angle = (idx >= 0 ? idx : 1) * 1.4;
+            const followSpot = new Vec2(
+                Util.clamp(Math.round(Game.leaderPet.pos.x + Math.cos(angle) * 20), 0, this.character.maxPosX),
+                Util.clamp(Math.round(Game.leaderPet.pos.y + Math.sin(angle) * 16), 0, this.character.maxPosY)
+            );
+            this.moveTowards(followSpot);
+            return;
+        }
+
         //Check if this pet owns a house under construction or completed
         if (this.character && Array.isArray(Game.houses) && Game.houses.length > 0) {
             const myHouse = Game.houses.find(h => h.ownerName === this.character.name);
@@ -798,9 +810,23 @@ class PokemonCharacter extends Character {
     }
 
     remove() {
+        if (Game.leaderPet === this) { Game.leaderPet = null; }
         super.remove();
         // Remove from pets list
         Game.pets.removeItem(this);
+    }
+
+    draw(ctx, options = {}) {
+        super.draw(ctx, options);
+        if (Game.leaderPet === this) {
+            const cx = Math.round(this.pos.x + this.size.x / 2);
+            const cy = Math.max(2, Math.round(this.pos.y - 4));
+            ctx.fillStyle = '#ffd43b';
+            ctx.fillRect(cx - 2, cy, 5, 1);
+            ctx.fillRect(cx, cy - 2, 1, 5);
+            ctx.fillStyle = '#fff3bf';
+            ctx.fillRect(cx, cy, 1, 1);
+        }
     }
 
     // Clicks
