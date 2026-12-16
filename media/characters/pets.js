@@ -16,6 +16,8 @@ class AI {
     #repathCount = 0;
     #gatheringForHouse = false;
     #neighborVisitCooldown = 0;
+    #waterCooldown = 0;
+    #groupPlayCooldown = 0;
     
     get character() { return this.#character; }
     get state() { return this.#state; }
@@ -376,19 +378,71 @@ class AI {
             }
         }
 
-        //Water-type Pokemon occasionally swim towards a pond tile
-        if (this.character?.isWaterType && Util.randomExclusive(100) < 35) {
+        //Water-type Pokemon swim in ponds; land Pokemon occasionally drink/splash at the shore
+        if (this.character && Array.isArray(Game.decoration)) {
             const waterTiles = Game.decoration.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
             if (waterTiles.length > 0) {
-                const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
-                const swimSpot = new Vec2(
-                    Util.clamp(tile.pos.x - Math.floor((this.character.size.x - tile.size.x) / 2), 0, this.character.maxPosX),
-                    Util.clamp(tile.pos.y - (this.character.size.y - tile.size.y), 0, this.character.maxPosY)
-                );
-                this.moveTowards(swimSpot);
-                return;
+                if (this.character.isWaterType && Util.randomExclusive(100) < 35) {
+                    const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
+                    const swimSpot = new Vec2(
+                        Util.clamp(tile.pos.x - Math.floor((this.character.size.x - tile.size.x) / 2), 0, this.character.maxPosX),
+                        Util.clamp(tile.pos.y - (this.character.size.y - tile.size.y), 0, this.character.maxPosY)
+                    );
+                    this.moveTowards(swimSpot);
+                    return;
+                }
+                if (!this.character.isWaterType && this.#waterCooldown <= 0 && Util.randomExclusive(100) < 18) {
+                    const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
+                    const offsets = [[0, 16], [0, -16], [16, 0], [-16, 0]];
+                    const off = offsets[Util.randomExclusive(offsets.length)];
+                    const shoreSpot = new Vec2(
+                        Util.clamp(tile.pos.x + off[0], 0, this.character.maxPosX),
+                        Util.clamp(tile.pos.y + off[1], 0, this.character.maxPosY)
+                    );
+                    const dist = Math.hypot(this.character.pos.x - shoreSpot.x, this.character.pos.y - shoreSpot.y);
+                    if (dist <= 18) {
+                        this.#waterCooldown = 45 * Game.fps;
+                        if (typeof ParticleSystem !== 'undefined') {
+                            ParticleSystem.emit('splash', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + this.character.size.y - 4, 6);
+                        }
+                        if (typeof this.showMood === 'function') { this.showMood(); }
+                        this.setState(AI.SPECIAL);
+                        return;
+                    }
+                    this.moveTowards(shoreSpot);
+                    return;
+                }
             }
         }
+        if (this.#waterCooldown > 0) { this.#waterCooldown--; }
+
+        // Autonomous group ball-pass mini-game between nearby Pokemon
+        if (this.character && Game.pets.length >= 2 && this.#groupPlayCooldown <= 0 && Util.randomExclusive(100) < 14) {
+            const partners = Game.pets.filter(p => p && p.active && p !== this.character);
+            if (partners.length > 0) {
+                const partner = partners[Util.randomExclusive(partners.length)];
+                const dist = Math.hypot(this.character.pos.x - partner.pos.x, this.character.pos.y - partner.pos.y);
+                if (dist <= 75) {
+                    this.#groupPlayCooldown = 40 * Game.fps;
+                    const ax = this.character.pos.x + this.character.size.x / 2;
+                    const ay = this.character.pos.y + this.character.size.y / 2;
+                    const bx = partner.pos.x + partner.size.x / 2;
+                    const by = partner.pos.y + partner.size.y / 2;
+                    if (typeof ProjectileSystem !== 'undefined') {
+                        ProjectileSystem.launch(ax, ay, bx, by, 'normal');
+                        setTimeout(() => {
+                            if (this.character?.active && partner?.active) {
+                                ProjectileSystem.launch(bx, by, ax, ay, 'normal');
+                            }
+                        }, 450);
+                    }
+                    if (typeof this.showMood === 'function') { this.showMood(); }
+                    this.setState(AI.SPECIAL);
+                    return;
+                }
+            }
+        }
+        if (this.#groupPlayCooldown > 0) { this.#groupPlayCooldown--; }
 
         let sleepChance = this.character?.nature === 'Lazy' ? 55
             : this.character?.nature === 'Energetic' ? 15
@@ -770,10 +824,26 @@ class PokemonCharacter extends Character {
     #color = 'Color';
     _isWaterType = false;
     carryingWood = false;
+    #chatBubbleText = '';
+    #chatBubbleTimer = 0;
+    raiderLabel = '';
 
     get specie() { return this.#specie; }
     get color() { return this.#color; }
     get isWaterType() { return this._isWaterType; }
+
+    say(text, durationFrames = 85) {
+        this.#chatBubbleText = typeof text === 'string' ? text.slice(0, 42) : '';
+        this.#chatBubbleTimer = Math.max(20, durationFrames);
+    }
+
+    update() {
+        super.update();
+        if (this.#chatBubbleTimer > 0) {
+            this.#chatBubbleTimer--;
+            if (this.#chatBubbleTimer === 0) { this.#chatBubbleText = ''; }
+        }
+    }
     get isNocturnal() {
         return PokemonCharacter.NOCTURNAL_SPECIES.has((this.#specie || '').toLowerCase());
     }
@@ -816,19 +886,6 @@ class PokemonCharacter extends Character {
         Game.pets.removeItem(this);
     }
 
-    draw(ctx, options = {}) {
-        super.draw(ctx, options);
-        if (Game.leaderPet === this) {
-            const cx = Math.round(this.pos.x + this.size.x / 2);
-            const cy = Math.max(2, Math.round(this.pos.y - 4));
-            ctx.fillStyle = '#ffd43b';
-            ctx.fillRect(cx - 2, cy, 5, 1);
-            ctx.fillRect(cx, cy - 2, 1, 5);
-            ctx.fillStyle = '#fff3bf';
-            ctx.fillRect(cx, cy, 1, 1);
-        }
-    }
-
     // Clicks
     mouseUp(pos) {
         // Notify AI pet was clicked
@@ -839,6 +896,16 @@ class PokemonCharacter extends Character {
 
     draw(ctx, options = {}) {
         super.draw(ctx, options);
+
+        if (Game.leaderPet === this) {
+            const lx = Math.round(this.pos.x + this.size.x / 2);
+            const ly = Math.max(2, Math.round(this.pos.y - 4));
+            ctx.fillStyle = '#ffd43b';
+            ctx.fillRect(lx - 2, ly, 5, 1);
+            ctx.fillRect(lx, ly - 2, 1, 5);
+            ctx.fillStyle = '#fff3bf';
+            ctx.fillRect(lx, ly, 1, 1);
+        }
 
         if (this.isWaterType && typeof Game.isInWater === 'function' &&
             Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y)) {
@@ -877,6 +944,27 @@ class PokemonCharacter extends Character {
 
         if (this.ai && typeof this.ai.drawMood === 'function') {
             this.ai.drawMood(ctx);
+        }
+
+        const overlayText = this.#chatBubbleTimer > 0 && this.#chatBubbleText
+            ? this.#chatBubbleText
+            : this.raiderLabel;
+        if (overlayText) {
+            ctx.save();
+            ctx.font = '7px monospace';
+            const padX = 3;
+            const tw = Math.min(110, Math.ceil(ctx.measureText(overlayText).width) + padX * 2);
+            const bx = Math.max(1, Math.round(this.pos.x + this.size.x / 2 - tw / 2));
+            const by = Math.max(1, Math.round(this.pos.y - 13));
+            ctx.fillStyle = this.raiderLabel && !(this.#chatBubbleTimer > 0 && this.#chatBubbleText)
+                ? 'rgba(180, 35, 35, 0.88)'
+                : 'rgba(255, 255, 255, 0.92)';
+            ctx.fillRect(bx, by, tw, 11);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 10);
+            ctx.fillStyle = this.raiderLabel && !(this.#chatBubbleTimer > 0 && this.#chatBubbleText) ? '#ffffff' : '#1e272e';
+            ctx.fillText(overlayText, bx + padX, by + 8, tw - padX * 2);
+            ctx.restore();
         }
     }
 
