@@ -779,6 +779,51 @@ class GardenWeedObject extends GameObject {
     }
 }
 
+class SoundFX {
+    static #enabled = false;
+    static #ctx = null;
+
+    static get enabled() { return this.#enabled; }
+
+    static toggle() {
+        this.#enabled = !this.#enabled;
+        if (this.#enabled) { this.play('click'); }
+        return this.#enabled;
+    }
+
+    static play(kind) {
+        if (!this.#enabled) { return; }
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) { return; }
+            if (!this.#ctx) { this.#ctx = new AudioCtx(); }
+            if (this.#ctx.state === 'suspended') { this.#ctx.resume(); }
+
+            const seq = kind === 'evolve' ? [523, 659, 784, 1046]
+                : kind === 'capture' ? [440, 554, 659]
+                : kind === 'coin' ? [988, 1319]
+                : kind === 'heart' ? [660, 880]
+                : [520];
+
+            const now = this.#ctx.currentTime;
+            seq.forEach((freq, i) => {
+                const osc = this.#ctx.createOscillator();
+                const gain = this.#ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                gain.gain.setValueAtTime(0.04, now + i * 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.07);
+                osc.connect(gain);
+                gain.connect(this.#ctx.destination);
+                osc.start(now + i * 0.06);
+                osc.stop(now + i * 0.06 + 0.075);
+            });
+        } catch {
+            // Audio playback is optional; ignore browser restriction errors
+        }
+    }
+}
+
 class ParticleSystem {
     static #particles = [];
     static MAX_PARTICLES = 60;
