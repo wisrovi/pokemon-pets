@@ -2860,13 +2860,26 @@ function toggleFocusTimer() {
         const midY = Math.round((petA.pos.y + petB.pos.y) / 2);
         petA.ai.moveTowards(new Vec2(Math.max(0, midX - 10), midY));
         petB.ai.moveTowards(new Vec2(Math.min(petB.maxPosX, midX + 10), midY));
+        const moveA = typeof ProjectileSystem !== 'undefined' ? ProjectileSystem.getMoveForSpecies(petA.specie) : { element: 'normal', name: 'Quick Attack' };
+        const moveB = typeof ProjectileSystem !== 'undefined' ? ProjectileSystem.getMoveForSpecies(petB.specie) : { element: 'normal', name: 'Quick Attack' };
+        setTimeout(() => {
+            if (petA.active && petB.active && typeof ProjectileSystem !== 'undefined') {
+                ProjectileSystem.launch(petA.pos.x + petA.size.x / 2, petA.pos.y + petA.size.y / 2, petB.pos.x + petB.size.x / 2, petB.pos.y + petB.size.y / 2, moveA.element);
+            }
+        }, 550);
+        setTimeout(() => {
+            if (petA.active && petB.active && typeof ProjectileSystem !== 'undefined') {
+                ProjectileSystem.launch(petB.pos.x + petB.size.x / 2, petB.pos.y + petB.size.y / 2, petA.pos.x + petA.size.x / 2, petA.pos.y + petA.size.y / 2, moveB.element);
+            }
+        }, 900);
         setTimeout(() => {
             if (petA.active && petB.active) {
                 petA.ai.playWithFriend(PetMoods.MAD);
                 petB.ai.playWithFriend(PetMoods.MAD);
+                Game.showMessage(`${petA.name} used ${moveA.name}! ${petB.name} used ${moveB.name}!`);
                 vscode.postMessage({ type: 'sparring_complete', indexA: inspectedPetIndex, indexB: idxB });
             }
-        }, 1200);
+        }, 1250);
         closePetInspectHud();
     });
     on('petHudCaptureBtn', () => {
