@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
-import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, grantPetXp } from './models';
+import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, grantPetXp, resolveEggHatchNature } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -1198,6 +1198,8 @@ function handleWarmEgg(message: any): void {
     const babySpecie = egg.specie || 'Eevee';
     const speciesObj = Object.values(Pokemons).flat().find(s => s.name.toLowerCase() === babySpecie.toLowerCase());
     const baseForm = speciesObj?.forms[0];
+    const { nature: babyNature, inherited } = resolveEggHatchNature(saveManager.save.pets);
+    const hasSootheBell = saveManager.save.pets.some(p => p.heldItem === 'soothe_bell');
     const baby: Pet = {
         name: babySpecie,
         specie: babySpecie,
@@ -1206,10 +1208,11 @@ function handleWarmEgg(message: any): void {
         sprite: baseForm?.sprite ?? babySpecie.toLowerCase().replaceAll(' ', '_'),
         spriteSize: baseForm?.spriteSize ?? 32,
         candyFed: 0,
+        xp: 50,
         hp: 50,
         stamina: 50,
-        friendship: 100,
-        nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
+        friendship: hasSootheBell ? 140 : 120,
+        nature: babyNature,
         isShiny: egg.isShiny,
     };
 
@@ -1231,7 +1234,8 @@ function handleWarmEgg(message: any): void {
             x: egg.x,
             y: egg.y,
         });
-        webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.isShiny ? '✨ Shiny ' : ''}${baby.name}!` });
+        const inheritNote = inherited ? ` (Inherited ${babyNature} via Everstone)` : '';
+        webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.isShiny ? '✨ Shiny ' : ''}${baby.name}!${inheritNote} +50 XP` });
         refreshPokedex();
     } else {
         saveManager.save.storedBalls.push(baby);
