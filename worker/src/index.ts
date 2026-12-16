@@ -288,6 +288,7 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             testsPassed?: number;
             bugFixes?: number;
             force?: boolean;
+            targetId?: string;
             raider?: { specie: string; name: string; power: number };
         };
         const commits = Math.max(0, Math.min(20, Math.floor(body.commits ?? 0)));
@@ -334,7 +335,8 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
                     .bind(teamCode, trainerId).all<{ id: string; display_name: string }>()
                 : { results: [] as Array<{ id: string; display_name: string }> };
             if (teammates.results.length > 0) {
-                const target = teammates.results[Math.floor(Math.random() * teammates.results.length)];
+                const requestedTarget = body.targetId ? teammates.results.find(t => t.id === body.targetId) : undefined;
+                const target = requestedTarget ?? teammates.results[Math.floor(Math.random() * teammates.results.length)];
                 const raidId = `raid_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
                 const specie = String(body.raider.specie ?? 'pikachu').slice(0, 32);
                 const raiderName = String(body.raider.name ?? specie).slice(0, 24);
