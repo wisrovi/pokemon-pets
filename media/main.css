@@ -1424,3 +1424,18 @@ body[cursor="none"] {
 .petHudActionBtn:hover {
     background: rgba(136, 116, 78, 0.5);
 }
+
+#focusTimerBadge:not([hidden]) {
+    position: fixed;
+    top: 6px;
+    right: 6px;
+    z-index: 850;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: bold;
+    border: 1px solid #f1c40f;
+    border-radius: 10px;
+    background: rgba(24, 24, 30, 0.85);
+    color: #f1c40f;
+    cursor: pointer;
+}
