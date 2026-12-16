@@ -1,5 +1,33 @@
 # Change Log
 
+## [v1.7.0] - Office LAN P2P Raids (Zero Cloud Quota)
+
+- **LAN P2P Multiplayer (`LanP2PService`)** - Zero-server UDP multicast discovery (`239.255.77.77:47821`) and direct HTTP raid transport across ephemeral local ports, allowing multiple VS Code windows (even on the same machine/IP) to discover and raid each other in real time with `0` Cloudflare quota usage.
+- **Sync Backend Selector (`pokemon-pets.syncBackend`)** - Defaults to `'lan'` (Cloudflare disabled by default); supports `'lan'`, `'cloudflare'`, or `'off'`.
+- **Direct Teammate Raid Buttons** - Office LAN Raids modal displays active LAN peers (`ip:port`) with one-click `⚔ Raid <Name> (:<port>)` actions.
+
+## [v1.6.2] - Terminal Battle Arena
+
+- **Terminal Battle Arena (`pokemon-pets-panel`)** - Clean bottom-panel view styled after `vscode-pokemon` (editor background, idle leader stroll, and automatic 2-minute elemental duels with queued `pendingArenaMessage` delivery).
+
+## [v1.6.1] - 2-Minute Elemental Raids, Raid Flags & Targeted Attacks
+
+- **Raid Departure Flags (`RaidFlagObject`)** - Leaving for a raid plants an animated crimson/gold flag at the Pokémon's spot until it returns with rewards.
+- **2-Minute Elemental Combat & Visitor Cleanup** - Stretches raid duels across 120s with live HP bars, elemental projectiles, `spriteSize` fix, and guaranteed `raidExpiresAtMs` visitor cleanup.
+- **Silent Cloud Sync & Target Selection** - Prevents background polling from reopening the Team Sync modal and adds explicit `targetId` raid dispatch.
+
+## [v1.6.0] - Elemental Combat, Flow Mode, Night Rest, Flying & l10n
+
+- **Elemental Combat & PokéAPI** - Multi-turn elemental type chart (`src/elemental.ts`), XP leveling on raids, and cached PokéAPI type badges in `#petInspectHud`.
+- **Keystroke Flow Mode & Glowing Clock HUD** - Sliding-window `KeystrokeFlowTracker` (`⚡ FLOW` aura + bonus XP) and glowing digital clock + XP bar HUD.
+- **Night House Rest Buff & Flying Navigation** - Houses grant `+4` stamina and `+15%` Well-Rested defensive power at night; flying species pass over low fences and water.
+- **ES/EN Localization & Keybindings** - Added `@vscode/l10n` bundles (`en` / `es`), species chat cries, and `wPokemon: Configure Keybindings`.
+
+## [v1.5.1 - v1.5.3] - Zero-Config Identity, Skills & Author Metadata
+
+- **Zero-Config Team Identity** - Auto-derives `workerUrl`, `trainerId` (`<user>@<host6>`), `trainerName`, and `token` so Team Sync only asks for the group name.
+- **Agent Knowledge Base & Author Update** - Added `AGENTS.md` and 13 skills under `.agents/skills/`, and updated `README.md` / `package.json` with Wisrovi Rodriguez (`@wisrovi`) metadata.
+
 ## [v1.5.0] - Stability & Performance
 
 ### New Features
