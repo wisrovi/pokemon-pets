@@ -29,6 +29,15 @@ export function checkLegacyLock(file: string): void {
  * reclaimers only unlink the dead owner's exact marker, and rmdir refuses
  * to remove a directory containing a replacement owner's marker.
  */
+const GLOBAL_MARKERS_KEY = '__wpokemonActiveLockMarkers';
+function getActiveMarkers(): Set<string> {
+    const g = globalThis as Record<string, unknown>;
+    if (!(g[GLOBAL_MARKERS_KEY] instanceof Set)) {
+        g[GLOBAL_MARKERS_KEY] = new Set<string>();
+    }
+    return g[GLOBAL_MARKERS_KEY] as Set<string>;
+}
+
 export class SaveLock {
     private readonly marker = `owner-${process.pid}-${randomUUID()}`;
     private held = false;
@@ -57,6 +66,7 @@ export class SaveLock {
                     return false;
                 }
                 this.held = true;
+                getActiveMarkers().add(this.marker);
                 return true;
             } catch (err) {
                 // Ownership was never established. Do not strand our live-PID
@@ -90,7 +100,10 @@ export class SaveLock {
         }
         for (const entry of entries) {
             const match = /^owner-(\d+)-[a-f0-9-]+$/.exec(entry);
-            if (!match || !processHasExited(Number(match[1]))) { return false; }
+            if (!match) { return false; }
+            const ownerPid = Number(match[1]);
+            const isOrphanedSamePid = ownerPid === process.pid && !getActiveMarkers().has(entry);
+            if (!isOrphanedSamePid && !processHasExited(ownerPid)) { return false; }
             try { fs.unlinkSync(path.join(this.directory, entry)); }
             catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') { throw err; } }
         }
@@ -105,6 +118,7 @@ export class SaveLock {
 
     public release(): void {
         if (!this.held) { return; }
+        getActiveMarkers().delete(this.marker);
         try { fs.unlinkSync(path.join(this.directory, this.marker)); }
         catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') { throw err; } }
         this.held = false;
