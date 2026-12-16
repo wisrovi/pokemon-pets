@@ -1527,6 +1527,30 @@ function handleHarvestPlant(message: any): void {
     }
 }
 
+let lastPomodoroMs = 0;
+
+function handlePomodoroComplete(): void {
+    const now = Date.now();
+    if (now - lastPomodoroMs < 60_000) { return; }
+    lastPomodoroMs = now;
+
+    const goldReward = 50;
+    saveManager.updateMoney(saveManager.save.money + goldReward);
+    telemetry.trackGoldEarned(goldReward);
+    addProgress('goldEarnedTotal', goldReward);
+
+    const candyCount = saveManager.getConsumableCount('candy');
+    saveManager.updateInventory('candy', candyCount + 1);
+    for (let i = 0; i < saveManager.save.pets.length; i++) {
+        addFriendship(i, 10);
+        checkAndHandleHeldItemEvolution(i);
+    }
+    webview.postMessage({ type: 'money', value: saveManager.save.money, reward: goldReward });
+    webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
+    webview.postMessage({ type: 'show_message', text: '⏱ Focus complete! +50$, +1 Candy & +10 ♥!' });
+    refreshPokedex();
+}
+
 function handleWaterPlant(message: any): void {
     if (!isValidIndex(message.index) || message.index >= saveManager.save.plants.length) { return; }
     const plant = saveManager.save.plants[message.index];
@@ -1807,6 +1831,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     harvest_plant: handleHarvestPlant,
     water_plant: handleWaterPlant,
     weed_cleared: handleWeedCleared,
+    pomodoro_complete: handlePomodoroComplete,
     apply_mulch: handleApplyMulch,
     request_rename_pet: () => renamePetCommand(),
     request_rename_specific_pet: handleRenameSpecificPet,
