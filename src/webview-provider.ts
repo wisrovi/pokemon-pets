@@ -5,6 +5,8 @@ export type MessageHandler = (message: unknown) => void;
 export type VisibilityHandler = () => void;
 
 const ARENA_ALLOWED_MESSAGES = new Set([
+    'init',
+    'scale',
     'view_mode',
     'arena_battle_start',
     'arena_idle_leader',
@@ -18,6 +20,8 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
     private view?: vscode.WebviewView;
     private bottomView?: vscode.WebviewView;
+    private bottomReady = false;
+    private pendingArenaMessage: unknown = undefined;
     private panel?: vscode.WebviewPanel;
     private messageHandler?: MessageHandler;
     private visibilityHandler?: VisibilityHandler;
@@ -55,7 +59,13 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
     /** Sends a message specifically to the bottom Terminal Arena webview. */
     public postToArena(message: unknown): void {
-        this.bottomView?.webview.postMessage(message);
+        const msgType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
+        if (msgType === 'arena_battle_start') {
+            this.pendingArenaMessage = message;
+        }
+        if (this.bottomView && this.bottomReady) {
+            this.bottomView.webview.postMessage(message);
+        }
     }
 
     /** Focuses the bottom Terminal Arena panel so battles appear above the terminal bar. */
@@ -119,6 +129,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     ): Promise<void> {
         if (webviewView.viewType === WebViewProvider.panelViewType) {
             this.bottomView = webviewView;
+            this.bottomReady = false;
             webviewView.webview.options = {
                 enableScripts: true,
                 localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
@@ -126,7 +137,13 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
             webviewView.webview.html = await this.getHtmlContent(webviewView.webview, true);
             const d1 = webviewView.webview.onDidReceiveMessage(message => {
                 if (message && typeof message === 'object' && (message as { type?: string }).type === 'ready') {
+                    this.bottomReady = true;
                     webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
+                    webviewView.webview.postMessage({ type: 'init' });
+                    if (this.pendingArenaMessage) {
+                        webviewView.webview.postMessage(this.pendingArenaMessage);
+                        this.pendingArenaMessage = undefined;
+                    }
                 }
                 this.messageHandler?.(message);
             });
@@ -134,7 +151,10 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
                 if (webviewView.visible) { this.visibilityHandler?.(); }
             });
             const d3 = webviewView.onDidDispose(() => {
-                if (this.bottomView === webviewView) { this.bottomView = undefined; }
+                if (this.bottomView === webviewView) {
+                    this.bottomView = undefined;
+                    this.bottomReady = false;
+                }
                 d1.dispose();
                 d2.dispose();
                 d3.dispose();
