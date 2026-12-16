@@ -1527,6 +1527,33 @@ function handleHarvestPlant(message: any): void {
     }
 }
 
+function handleWaterPlant(message: any): void {
+    if (!isValidIndex(message.index) || message.index >= saveManager.save.plants.length) { return; }
+    const plant = saveManager.save.plants[message.index];
+    if (plant.phase >= 4) {
+        webview.postMessage({ type: 'show_message', text: 'Already ripe! Click to harvest.' });
+        return;
+    }
+    plant.phase += 1;
+    plant.phaseStartTime = new Date().toISOString();
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'update_plant_phase', index: message.index, phase: plant.phase });
+    webview.postMessage({ type: 'show_message', text: '💧 Watered plant! Growth boosted!' });
+}
+
+let lastWeedRewardMs = 0;
+function handleWeedCleared(): void {
+    const now = Date.now();
+    if (now - lastWeedRewardMs < 5_000) { return; }
+    lastWeedRewardMs = now;
+    const reward = 10;
+    saveManager.updateMoney(saveManager.save.money + reward);
+    telemetry.trackGoldEarned(reward);
+    addProgress('goldEarnedTotal', reward);
+    webview.postMessage({ type: 'money', value: saveManager.save.money, reward });
+    webview.postMessage({ type: 'show_message', text: `🌿 Cleared weed! +${reward}$` });
+}
+
 function handleApplyMulch(message: any): void {
     const mulchId = message.mulchId;
     if (typeof mulchId !== 'string') { return; }
@@ -1778,6 +1805,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     move_plant: handleMovePlant,
     remove_plant: handleRemovePlant,
     harvest_plant: handleHarvestPlant,
+    water_plant: handleWaterPlant,
+    weed_cleared: handleWeedCleared,
     apply_mulch: handleApplyMulch,
     request_rename_pet: () => renamePetCommand(),
     request_rename_specific_pet: handleRenameSpecificPet,
