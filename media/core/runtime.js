@@ -962,6 +962,64 @@ class SoundFX {
     }
 }
 
+class AmbientMusic {
+    static #enabled = false;
+    static #ctx = null;
+    static #timer = null;
+    static #step = 0;
+    static #notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66, 349.23, 440.0, 523.25, 440.0, 349.23];
+
+    static get enabled() { return this.#enabled; }
+
+    static toggle() {
+        this.#enabled = !this.#enabled;
+        if (this.#enabled) {
+            this.#start();
+        } else {
+            this.#stop();
+        }
+        return this.#enabled;
+    }
+
+    static #start() {
+        this.#stop();
+        this.#playStep();
+        this.#timer = setInterval(() => this.#playStep(), 480);
+    }
+
+    static #stop() {
+        if (this.#timer) {
+            clearInterval(this.#timer);
+            this.#timer = null;
+        }
+    }
+
+    static #playStep() {
+        if (!this.#enabled) { return; }
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) { return; }
+            if (!this.#ctx) { this.#ctx = new AudioCtx(); }
+            if (this.#ctx.state === 'suspended') { this.#ctx.resume(); }
+            const freq = this.#notes[this.#step % this.#notes.length];
+            this.#step++;
+            const now = this.#ctx.currentTime;
+            const osc = this.#ctx.createOscillator();
+            const gain = this.#ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.022, now);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+            osc.connect(gain);
+            gain.connect(this.#ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.44);
+        } catch {
+            // Audio playback is optional; ignore browser restriction errors
+        }
+    }
+}
+
 class ParticleSystem {
     static #particles = [];
     static MAX_PARTICLES = 60;
