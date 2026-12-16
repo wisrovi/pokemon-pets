@@ -1524,21 +1524,12 @@ body.terminal-arena #background {
 }
 
 body.terminal-arena #night-overlay,
-body.terminal-arena #lamp-glow {
+body.terminal-arena #lamp-glow,
+body.terminal-arena #flowXpHud,
+body.terminal-arena #decor,
+body.terminal-arena #petInspectHud,
+body.terminal-arena #menus,
+body.terminal-arena #topBar,
+body.terminal-arena #sessionNotice {
     display: none !important;
-}
-
-body.terminal-arena::after {
-    content: '⚔ Terminal Battle Arena';
-    position: fixed;
-    top: 4px;
-    right: 8px;
-    z-index: 950;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: rgba(180, 35, 35, 0.85);
-    color: #fff;
-    font-size: 10px;
-    font-weight: bold;
-    pointer-events: none;
 }
