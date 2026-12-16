@@ -1460,3 +1460,85 @@ body[cursor="none"] {
     margin-bottom: 4px;
     font-size: 10px;
 }
+
+.flowXpHud {
+    position: fixed;
+    bottom: 6px;
+    left: 8px;
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(12, 16, 24, 0.84);
+    border: 1px solid rgba(126, 249, 255, 0.45);
+    box-shadow: 0 0 10px rgba(126, 249, 255, 0.22);
+    color: #ecf0f1;
+    font-size: 11px;
+    pointer-events: none;
+}
+
+.hudClockText {
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    color: #7ef9ff;
+    text-shadow: 0 0 8px rgba(126, 249, 255, 0.7);
+}
+
+.hudXpText {
+    color: #d5dbdb;
+}
+
+.hudXpBar {
+    width: 44px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+    display: inline-block;
+}
+
+.hudXpFill {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #2ecc71, #f1c40f);
+    transition: width 0.3s ease;
+}
+
+.hudFlowBadge {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: #f1c40f;
+    color: #1e272e;
+    font-weight: bold;
+    font-size: 9px;
+}
+
+body.terminal-arena #background {
+    background-image: none !important;
+    background-color: var(--vscode-editor-background, #1e1e1e) !important;
+}
+
+body.terminal-arena #night-overlay,
+body.terminal-arena #lamp-glow {
+    display: none !important;
+}
+
+body.terminal-arena::after {
+    content: '⚔ Terminal Battle Arena';
+    position: fixed;
+    top: 4px;
+    right: 8px;
+    z-index: 950;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(180, 35, 35, 0.85);
+    color: #fff;
+    font-size: 10px;
+    font-weight: bold;
+    pointer-events: none;
+}
