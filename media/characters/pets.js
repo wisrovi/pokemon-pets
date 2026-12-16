@@ -309,6 +309,32 @@ class AI {
             }
         }
 
+        //Visit interactive toys / furniture (Food Bowl, Cushion, Trampoline)
+        if (this.character && Array.isArray(Game.decoration)) {
+            const toys = Game.decoration.filter(d => d && d.active && d.toyType && !d.moving && !d.isPendingPurchase);
+            if (toys.length > 0 && Util.randomExclusive(100) < 22) {
+                const toy = toys[Util.randomExclusive(toys.length)];
+                const target = new Vec2(
+                    Util.clamp(toy.pos.x - Math.floor((this.character.size.x - toy.size.x) / 2), 0, this.character.maxPosX),
+                    Util.clamp(toy.pos.y - (this.character.size.y - toy.size.y), 0, this.character.maxPosY)
+                );
+                const dist = Math.hypot(this.character.pos.x - target.x, this.character.pos.y - target.y);
+                if (dist <= 16) {
+                    const petIndex = Game.pets.indexOf(this.character);
+                    if (petIndex >= 0) {
+                        vscode.postMessage({ type: 'toy_interacted', index: petIndex, toyType: toy.toyType });
+                    }
+                    if (typeof ParticleSystem !== 'undefined') {
+                        ParticleSystem.emit(toy.toyType === 'trampoline' ? 'sparkle' : 'heart', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 4);
+                    }
+                    this.setState(AI.SPECIAL);
+                    return;
+                }
+                this.moveTowards(target);
+                return;
+            }
+        }
+
         //Water-type Pokemon occasionally swim towards a pond tile
         if (this.character?.isWaterType && Util.randomExclusive(100) < 35) {
             const waterTiles = Game.decoration.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
