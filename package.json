@@ -1,9 +1,9 @@
 {
-    "name": "pokemon-pets",
+    "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
     "version": "1.5.0",
-    "publisher": "Anasfiguigui",
+    "publisher": "wpipe",
     "author": {
         "name": "Anasfiguigui"
     },
