@@ -4,6 +4,13 @@ import { log } from './log';
 export type MessageHandler = (message: unknown) => void;
 export type VisibilityHandler = () => void;
 
+const ARENA_ALLOWED_MESSAGES = new Set([
+    'view_mode',
+    'arena_battle_start',
+    'arena_idle_leader',
+    'show_message',
+]);
+
 export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
 
     public static readonly viewType = 'pokemon-pets';
@@ -39,8 +46,11 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     /** Sends a message to the active webview(s). */
     public postMessage(message: unknown): void {
         this.view?.webview.postMessage(message);
-        this.bottomView?.webview.postMessage(message);
         this.panel?.webview.postMessage(message);
+        const msgType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
+        if (this.bottomView && msgType && ARENA_ALLOWED_MESSAGES.has(msgType)) {
+            this.bottomView.webview.postMessage(message);
+        }
     }
 
     /** Sends a message specifically to the bottom Terminal Arena webview. */
@@ -113,7 +123,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
                 enableScripts: true,
                 localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
             };
-            webviewView.webview.html = await this.getHtmlContent(webviewView.webview);
+            webviewView.webview.html = await this.getHtmlContent(webviewView.webview, true);
             const d1 = webviewView.webview.onDidReceiveMessage(message => {
                 if (message && typeof message === 'object' && (message as { type?: string }).type === 'ready') {
                     webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
@@ -161,11 +171,14 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         );
     }
 
-    private async getHtmlContent(webview: vscode.Webview): Promise<string> {
+    private async getHtmlContent(webview: vscode.Webview, isArena = false): Promise<string> {
         try {
             const htmlPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'main.html');
             const fileData = await vscode.workspace.fs.readFile(htmlPath);
-            const htmlContent = new TextDecoder().decode(fileData);
+            let htmlContent = new TextDecoder().decode(fileData);
+            if (isArena) {
+                htmlContent = htmlContent.replace('<body media=', '<body data-mode="terminal_arena" class="terminal-arena" media=');
+            }
 
             return htmlContent
                 .replaceAll('{media}', `${webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media'))}/`)
