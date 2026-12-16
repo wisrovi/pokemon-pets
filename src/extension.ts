@@ -1757,6 +1757,74 @@ function handleShrineBlessing(message: any): void {
     webview.postMessage({ type: 'show_message', text: `${label} Shrine blessed your Pokémon! (+10 HP / +15 STA / +1 Friendship)` });
 }
 
+let lastTournamentMs = 0;
+
+function handleRunTournament(message: any): void {
+    const petIndex = message.petIndex;
+    if (!isValidIndex(petIndex) || petIndex >= saveManager.save.pets.length) { return; }
+    const pet = saveManager.save.pets[petIndex];
+    if (!pet) { return; }
+
+    const now = Date.now();
+    if (now - lastTournamentMs < 25_000) {
+        const waitSec = Math.ceil((25_000 - (now - lastTournamentMs)) / 1000);
+        webview.postMessage({ type: 'show_message', text: `Next tournament in ${waitSec}s!` });
+        return;
+    }
+    lastTournamentMs = now;
+
+    const stats = getCombatStats(pet);
+    const power = stats.atk + stats.def + stats.spd + stats.level * 2;
+    const rounds = [
+        { trainer: 'Bug Catcher Joey', pokemon: 'Caterpie', difficulty: 32 },
+        { trainer: 'Lass May', pokemon: 'Skitty', difficulty: 55 },
+        { trainer: 'Ace Trainer Red', pokemon: 'Pikachu', difficulty: 82 },
+    ];
+
+    let wonRounds = 0;
+    const log: string[] = [];
+    for (let i = 0; i < rounds.length; i++) {
+        const r = rounds[i];
+        const roll = Math.floor(Math.random() * 18);
+        const score = power + roll;
+        if (score >= r.difficulty) {
+            wonRounds++;
+            log.push(`Round ${i + 1}: Beat ${r.trainer}'s ${r.pokemon}! (${score} vs ${r.difficulty})`);
+        } else {
+            log.push(`Round ${i + 1}: Lost to ${r.trainer}'s ${r.pokemon} (${score} vs ${r.difficulty}).`);
+            break;
+        }
+    }
+
+    const champion = wonRounds === rounds.length;
+    const rewardGold = wonRounds === 3 ? 80 : wonRounds === 2 ? 45 : wonRounds === 1 ? 20 : 5;
+    const xpGain = wonRounds === 3 ? 50 : wonRounds === 2 ? 35 : wonRounds === 1 ? 20 : 10;
+    const lvRes = grantPetXp(pet, xpGain);
+    if (wonRounds > 0) {
+        addFriendship(petIndex, wonRounds * 2);
+    }
+
+    saveManager.updateMoney(saveManager.save.money + rewardGold);
+    telemetry.trackGoldEarned(rewardGold);
+    addProgress('goldEarnedTotal', rewardGold);
+    saveManager.scheduleSave();
+
+    webview.postMessage({ type: 'money', value: saveManager.save.money, reward: rewardGold });
+    handleRequestPokedexSilent();
+    webview.postMessage({
+        type: 'tournament_result',
+        petName: pet.name,
+        wonRounds,
+        totalRounds: rounds.length,
+        champion,
+        rewardGold,
+        xpGained: xpGain,
+        leveledUp: lvRes.leveledUp,
+        newLevel: lvRes.newLevel,
+        log,
+    });
+}
+
 function handleHouseNeighborVisit(message: any): void {
     const visitorIndex = message.visitorIndex;
     const ownerName = typeof message.ownerName === 'string' ? message.ownerName : '';
@@ -1897,6 +1965,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     pet_rest_in_house: handlePetRestInHouse,
     house_neighbor_visit: handleHouseNeighborVisit,
     shrine_blessing: handleShrineBlessing,
+    run_tournament: handleRunTournament,
     buy_mystery_egg: handleBuyMysteryEgg,
     warm_egg: handleWarmEgg,
     request_layouts: () => sendLayoutsSnapshot(),
