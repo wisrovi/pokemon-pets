@@ -207,6 +207,7 @@ class Action {
     static get CANDY() { return 'candy'; }
     static get BALL() { return 'ball'; }
     static get CAPTURE_BALL() { return 'capture_ball'; }
+    static get WATER() { return 'water'; }
     static get DECOR() { return 'decor'; }
 
 }
@@ -233,7 +234,7 @@ class Cursor {
     }
 
     //Icon
-    static #icons = [Action.BALL, Action.CAPTURE_BALL, Action.CANDY];
+    static #icons = [Action.BALL, Action.CAPTURE_BALL, Action.WATER, Action.CANDY];
 
     static setIcon(icon) {
         //Valid icons
