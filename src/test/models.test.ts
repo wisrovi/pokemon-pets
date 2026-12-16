@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Save, PetItem, normalizePet, getMaxHp, getMaxStamina } from '../models';
+import { Save, PetItem, normalizePet, getMaxHp, getMaxStamina, getPetLevel, getCombatStats, grantPetXp } from '../models';
 import type { Pet } from '../models';
 
 describe('Save', () => {
@@ -128,5 +128,26 @@ describe('getMaxStamina', () => {
     it('caps at level 100', () => {
         const pet: Pet = { name: 'A', specie: 'B', color: 'C', candyFed: 150 };
         expect(getMaxStamina(pet)).toBe(250); // 50 + 100*2
+    });
+});
+
+describe('XP, Levels & Combat Stats', () => {
+    it('computes effective level from max of level and candyFed', () => {
+        expect(getPetLevel({ name: 'A', specie: 'B', color: 'C', candyFed: 4, level: 2 })).toBe(4);
+        expect(getPetLevel({ name: 'A', specie: 'B', color: 'C', candyFed: 2, level: 7 })).toBe(7);
+    });
+
+    it('grants XP and levels up every 100 XP', () => {
+        const pet: Pet = { name: 'A', specie: 'B', color: 'C', level: 1, xp: 80 };
+        const res = grantPetXp(pet, 45);
+        expect(res.leveledUp).toBe(true);
+        expect(res.newLevel).toBe(2);
+        expect(pet.level).toBe(2);
+        expect(pet.xp).toBe(25);
+    });
+
+    it('derives ATK, DEF, SPD from level, nature, and shiny status', () => {
+        const stats = getCombatStats({ name: 'A', specie: 'B', color: 'C', level: 5, xp: 30, nature: 'Energetic', isShiny: true });
+        expect(stats).toEqual({ level: 5, xp: 30, xpToNext: 100, atk: 25, def: 22, spd: 25 });
     });
 });
