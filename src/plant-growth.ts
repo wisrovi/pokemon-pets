@@ -3,6 +3,8 @@ import type { PlantType } from './game-data';
 
 /** Growth-time multiplier while growth mulch is active. */
 export const GROWTH_MULCH_MULTIPLIER = 0.75;
+/** Growth-time multiplier when a plant is near a Greenhouse Pot. */
+export const GREENHOUSE_MULTIPLIER = 0.65;
 
 /**
  * Calculates a plant's current phase and the timestamp at which that phase
@@ -17,11 +19,13 @@ export function computePlantPhase(
     plant: PlantInstance,
     plantType: PlantType,
     now: number = Date.now(),
+    inGreenhouse: boolean = false,
 ): { phase: number; phaseStartTime: string } {
     const startMs = new Date(plant.phaseStartTime).getTime();
     const elapsedHours = (now - startMs) / 3_600_000;
     const maxPhase = plantType.growthHours.length - 1;
-    const growthMultiplier = plant.mulch === 'growth_mulch' ? GROWTH_MULCH_MULTIPLIER : 1;
+    const mulchMult = plant.mulch === 'growth_mulch' ? GROWTH_MULCH_MULTIPLIER : 1;
+    const growthMultiplier = mulchMult * (inGreenhouse ? GREENHOUSE_MULTIPLIER : 1);
     let phase = Math.min(plant.phase, maxPhase);
     let hoursConsumed = 0;
     while (phase < maxPhase) {
