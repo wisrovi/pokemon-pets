@@ -61,6 +61,10 @@ const ConsumableCatalog = [
     { id: 'shiny_stone', name: 'Shiny Stone', price: 1200, category: 'stone', spriteOffset: { x: 384, y: 0 }, cursorOffset: { x: 384, y: 32 } },
     { id: 'ice_stone', name: 'Ice Stone', price: 1000, category: 'stone', spriteOffset: { x: 416, y: 0 }, cursorOffset: { x: 416, y: 32 } },
     { id: 'everstone', name: 'Everstone', price: 500, category: 'stone', stat: 'Prevents evolution', spriteOffset: { x: 64, y: 288 }, cursorOffset: { x: 64, y: 320 } },
+    { id: 'soothe_bell', name: 'Soothe Bell', price: 400, category: 'held', stat: '+50% Friendship', spriteOffset: { x: 48, y: 288 }, cursorOffset: { x: 48, y: 320 } },
+    { id: 'leftovers', name: 'Leftovers', price: 500, category: 'held', stat: '+10 HP after battle', spriteOffset: { x: 16, y: 32 }, cursorOffset: { x: 16, y: 64 } },
+    { id: 'lucky_egg', name: 'Lucky Egg', price: 600, category: 'held', stat: '+50% XP gain', spriteOffset: { x: 0, y: 288 }, cursorOffset: { x: 0, y: 320 } },
+    { id: 'amulet_coin', name: 'Amulet Coin', price: 650, category: 'held', stat: '2x Battle Gold', spriteOffset: { x: 32, y: 288 }, cursorOffset: { x: 32, y: 320 } },
 ];
 
 //Plant catalog. Sprite data lives here; prices, names, growth data, and
@@ -648,7 +652,7 @@ function openBackpack() {
             element.appendChild(text);
 
             element.onclick = () => selectConsumable(id);
-            if (info && (info.category === 'stone' || info.category === 'candy')) {
+            if (info && (info.category === 'stone' || info.category === 'held' || info.category === 'candy')) {
                 element.draggable = true;
                 element.title = 'Click to use, or drag onto a Pokémon in the garden';
                 element.addEventListener('dragstart', (e) => {
@@ -771,7 +775,7 @@ function renderPokedex(preserveScroll) {
     content.innerHTML = '';
 
     // Draggable evolution stones & Everstone tray
-    const stoneItems = ConsumableCatalog.filter(c => c.category === 'stone' && Game.getItemCount(c.id) > 0);
+    const stoneItems = ConsumableCatalog.filter(c => (c.category === 'stone' || c.category === 'held') && Game.getItemCount(c.id) > 0);
     if (stoneItems.length > 0 && pokedexData.length > 0) {
         const tray = document.createElement('div');
         tray.classList.add('pokedexStoneTray');
