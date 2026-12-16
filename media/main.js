@@ -3101,5 +3101,31 @@ Menus.onClose = (name) => {
     }
 };
 
+// Keyboard shortcuts for quick in-webview controls
+document.addEventListener('keydown', (e) => {
+    const tag = e.target?.tagName;
+    if (e.key === 'Escape') {
+        if (Menus.current) { Menus.close(); }
+        if (!Game.isAction(Action.NONE)) { Game.setAction(Action.NONE); }
+        closePetInspectHud();
+        return;
+    }
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) { return; }
+    const key = e.key.toLowerCase();
+    if (key === 'b') { toggleActionDecor(); }
+    else if (key === 'p') { openPokedex(); }
+    else if (key === 'i') { openBackpack(); }
+    else if (key === 's') { openStoreMenu(); }
+    else if (key === 't') { openTournamentMenu(); }
+    else if (key === 'm') { Menus.toggle('actions'); }
+    else if (key === '1') { Menus.close(); Game.setAction(Game.isAction(Action.BALL) ? Action.NONE : Action.BALL); }
+    else if (key === '2') { Menus.close(); Game.setAction(Game.isAction(Action.CAPTURE_BALL) ? Action.NONE : Action.CAPTURE_BALL); }
+    else if (key === '3') { Menus.close(); Game.setAction(Game.isAction(Action.WATER) ? Action.NONE : Action.WATER); }
+    else if (key === '4') { selectConsumable('candy'); }
+    else if (key === '?' || key === 'h') {
+        Game.showMessage('Shortcuts: B Build · P Pokédex · I Backpack · S Shop · T Tournament · M Menu · 1-4 Tools · Esc Close');
+    }
+});
+
 //Tell VSCode the game was loaded
 vscode.postMessage({ type: 'init' });
