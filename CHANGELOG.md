@@ -1,5 +1,14 @@
 # Change Log
 
+## [v1.7.1] - Terminal Battle Arena Stage, 500-Coin Wagers & Multi-Instance Polish
+
+- **500-Coin Battle Wagers** - Winning a Terminal Arena duel (attacking or defending) awards **`+500$` Gold** while the defeated trainer loses **`-500$`** (clamped at `0`), with live `🏆 +500$!` / `💸 -500$` callouts.
+- **Battle Arena Stage & Floor Alignment** - Added a pixel-art Battle Arena pitch (gradient sky, grass turf, center circle, and divider) in `terminal-arena` mode and aligned fighter coordinates directly to `Game.canvasBuffer` so Pokémon stand squarely on the arena floor.
+- **Continuous Elemental Combat Choreography** - Arena duels now execute lively combat exchanges every ~`1.2–2.2s` (dashes, elemental projectiles, impact particles, and smooth HP bar drops) with configurable `pokemon-pets.arenaBattleDurationSeconds` (default `20s`).
+- **Clean Departure Flags & Zero-Duplicate Return** - Both attacking and defending gardens display only the `RaidFlagObject` while their Pokémon is away fighting in the Arena, and return cleanly without duplicating pets (`bottomView` `init` no longer triggers duplicate `initGame()` spawns).
+- **Exact Form Sprite Resolution (`findPokemonForm`)** - Arena battles and idle leaders resolve exact evolved form sprites (e.g., `Pikachu` always renders as `Pikachu` rather than base-form `Pichu`).
+- **Host-First LAN Hub & Orphaned Lock Recovery** - `LanP2PService` probes Docker/host gateways first for cross-container discovery, `SaveLock` reclaims orphaned same-PID locks after container/tab reloads, and `#sessionNotice` is now a compact non-blocking status pill.
+
 ## [v1.7.0] - Office LAN P2P Raids (Zero Cloud Quota)
 
 - **LAN P2P Multiplayer (`LanP2PService`)** - Zero-server UDP multicast discovery (`239.255.77.77:47821`) and direct HTTP raid transport across ephemeral local ports, allowing multiple VS Code windows (even on the same machine/IP) to discover and raid each other in real time with `0` Cloudflare quota usage.
