@@ -20,9 +20,11 @@ export function computePlantPhase(
     plantType: PlantType,
     now: number = Date.now(),
     inGreenhouse: boolean = false,
+    timeScale: number = 1,
 ): { phase: number; phaseStartTime: string } {
     const startMs = new Date(plant.phaseStartTime).getTime();
-    const elapsedHours = (now - startMs) / 3_600_000;
+    const safeScale = Math.max(1, Math.min(4, timeScale));
+    const elapsedHours = ((now - startMs) * safeScale) / 3_600_000;
     const maxPhase = plantType.growthHours.length - 1;
     const mulchMult = plant.mulch === 'growth_mulch' ? GROWTH_MULCH_MULTIPLIER : 1;
     const growthMultiplier = mulchMult * (inGreenhouse ? GREENHOUSE_MULTIPLIER : 1);
