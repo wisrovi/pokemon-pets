@@ -1260,6 +1260,32 @@ function handleSparringComplete(message: any): void {
     refreshPokedex();
 }
 
+let lastToyRewardMs = 0;
+
+function handleToyInteracted(message: any): void {
+    const idx = message.index;
+    if (!isValidIndex(idx) || idx >= saveManager.save.pets.length) { return; }
+    const now = Date.now();
+    if (now - lastToyRewardMs < 20_000) { return; }
+    lastToyRewardMs = now;
+
+    const pet = saveManager.save.pets[idx];
+    const toyType = typeof message.toyType === 'string' ? message.toyType : 'bowl';
+    const maxHp = getMaxHp(pet);
+    const maxSta = getMaxStamina(pet);
+    if (toyType === 'bowl') {
+        pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 5);
+        pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 8);
+    } else if (toyType === 'cushion') {
+        pet.stamina = Math.min(maxSta, (pet.stamina ?? maxSta) + 12);
+    } else {
+        addFriendship(idx, 2);
+        checkAndHandleHeldItemEvolution(idx);
+    }
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'pet_stats', value: buildPetStats() });
+}
+
 function handleUseCandy(petIndex: unknown, currentCount: number): void {
     // Candy is always consumed
     saveManager.updateInventory('candy', currentCount - 1);
@@ -1741,6 +1767,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     ball_caught: handleBallCaught,
     pets_played: handlePetsPlayed,
     sparring_complete: handleSparringComplete,
+    toy_interacted: handleToyInteracted,
     use_consumable: handleUseConsumable,
     buy_consumable: handleBuyConsumable,
     sell_consumable: handleSellConsumable,
