@@ -74,7 +74,7 @@ export type TeamSyncPayload = {
 };
 
 export const RAIDER_COOLDOWN_MS = 15 * 60 * 1000;
-export const POLL_MIN_INTERVAL_MS = 60 * 1000;
+export const POLL_MIN_INTERVAL_MS = 15 * 1000;
 
 type FetchResponseLike = {
     ok: boolean;
@@ -176,8 +176,13 @@ export class CloudSyncService {
         this.lastEtag = '';
     }
 
-    public async pollTeamSync(isWindowFocused: boolean, force = false, nowMs = Date.now()): Promise<TeamSyncPayload | null> {
-        if (!isWindowFocused && !force) { return null; }
+    public async pollTeamSync(
+        isWindowFocused: boolean,
+        force = false,
+        nowMs = Date.now(),
+        isWebviewVisible = false,
+    ): Promise<TeamSyncPayload | null> {
+        if (!isWindowFocused && !isWebviewVisible && !force) { return null; }
         if (!force && nowMs - this.lastPollAt < POLL_MIN_INTERVAL_MS) { return null; }
         const cfg = this.getConfig();
         if (!cfg || !this.isConfigured()) { return null; }
@@ -229,6 +234,7 @@ export class CloudSyncService {
     public async forceRaid(
         raiderPet: { specie: string; name: string; power: number },
         nowMs = Date.now(),
+        targetId?: string,
     ): Promise<{ dispatchedRaid?: { id?: string; targetName: string; raiderName: string } | null; error?: string } | null> {
         const cfg = this.getConfig();
         if (!cfg || !this.isConfigured()) { return { error: 'Not configured' }; }
@@ -236,7 +242,7 @@ export class CloudSyncService {
         const res = await this.fetchFn(`${this.baseUrl(cfg)}/api/events/batch`, {
             method: 'POST',
             headers: this.buildHeaders(cfg),
-            body: JSON.stringify({ commits: 0, testsPassed: 0, bugFixes: 0, force: true, raider: raiderPet }),
+            body: JSON.stringify({ commits: 0, testsPassed: 0, bugFixes: 0, force: true, targetId: targetId || undefined, raider: raiderPet }),
         });
         const data = await res.json().catch(() => ({})) as { etag?: string; error?: string; dispatchedRaid?: { id?: string; targetName: string; raiderName: string } | null };
         if (data.etag) { this.lastEtag = data.etag; }
