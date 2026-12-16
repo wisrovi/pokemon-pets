@@ -2636,11 +2636,13 @@ function openPetInspectHud(petIndex) {
     const nameEl = document.getElementById('petHudName');
     const metaEl = document.getElementById('petHudMeta');
     const unequipBtn = document.getElementById('petHudUnequipBtn');
+    const leaderBtn = document.getElementById('petHudLeaderBtn');
     const renameRow = document.getElementById('petHudRenameRow');
     if (!hud || !nameEl || !metaEl) { return; }
 
     nameEl.innerText = pet.isShiny ? `✨ ${pet.name}` : pet.name;
     if (renameRow) { renameRow.hidden = true; }
+    if (leaderBtn) { leaderBtn.innerText = Game.leaderPet === pet ? '★ Unset' : '★ Leader'; }
 
     const pd = pokedexData[petIndex];
     if (pd) {
@@ -3017,6 +3019,19 @@ function toggleFocusTimer() {
         if (typeof buildOrVisitHouseForPet === 'function') {
             buildOrVisitHouseForPet(pet);
         }
+    });
+    on('petHudLeaderBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const pet = Game.pets[inspectedPetIndex];
+        if (!pet) { return; }
+        if (Game.leaderPet === pet) {
+            Game.leaderPet = null;
+            Game.showMessage('Pack leader cleared.');
+        } else {
+            Game.leaderPet = pet;
+            Game.showMessage(`★ ${pet.name} is now leading the pack!`);
+        }
+        openPetInspectHud(inspectedPetIndex);
     });
 }
 wireStaticUiEvents();
