@@ -77,6 +77,39 @@ export const Consumables: Consumable[] = [
     { id: 'gooey_mulch', name: 'Gooey Mulch', price: 300, description: 'Grants 1 extra regrow. Single-harvest only, one use.', category: 'mulch' },
 ];
 
+export type DailyMerchantDeal = {
+    id: string;
+    originalPrice: number;
+    discountPrice: number;
+};
+
+/** Deterministically picks 3 daily merchant deals with a 30% discount for the given date. */
+export function getDailyMerchantDeals(date: Date = new Date()): DailyMerchantDeal[] {
+    const dateKey = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+    let hash = 2166136261;
+    for (let i = 0; i < dateKey.length; i++) {
+        hash ^= dateKey.charCodeAt(i);
+        hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    const pool = Consumables.filter(c => c.price >= 50);
+    const chosen: DailyMerchantDeal[] = [];
+    const used = new Set<string>();
+    let step = 0;
+    while (chosen.length < 3 && step < pool.length * 3) {
+        const idx = (hash + step * 7) % pool.length;
+        const item = pool[idx];
+        step++;
+        if (used.has(item.id)) { continue; }
+        used.add(item.id);
+        chosen.push({
+            id: item.id,
+            originalPrice: item.price,
+            discountPrice: Math.max(1, Math.floor(item.price * 0.7)),
+        });
+    }
+    return chosen;
+}
+
 export const PlantTypes: PlantType[] = [
     {
         id: 'oran_berry_plant', name: 'Oran Berry Seed', price: 350, description: 'Grows Oran Berries. Regrows after each harvest!', producesId: 'oran_berry', harvestType: 'repeatable', growthHours: [0.1, 0.2, 0.2, 0.3, 0.2], minFruits: 1, maxFruits: 3, size: [16, 32], spriteOffset: [0, 0], phaseStep: [16, 0],
