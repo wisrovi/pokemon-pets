@@ -31,8 +31,11 @@ let streakService: StreakService;
 let rewardsTracker: CodingRewardsTracker;
 let cloudSync: CloudSyncService | undefined;
 let extensionSecrets: vscode.SecretStorage | undefined;
+let extensionGlobalState: vscode.Memento | undefined;
 let cachedCloudToken = '';
 const processedIncomingRaidIds = new Set<string>();
+const notifiedResolvedRaidIds = new Set<string>();
+let nextAutoRaidAtMs = Date.now() + (10 + Math.floor(Math.random() * 11)) * 60_000;
 let unifiedTickInterval: ReturnType<typeof setInterval> | undefined;
 let unifiedTickCounter = 0;
 let streakToastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2099,9 +2102,27 @@ async function syncCloudTick(force = false): Promise<void> {
         const flushRes = await cloudSync.flushActivity(getActiveRaiderPayload());
         if (flushRes?.dispatchedRaid) {
             webview.postMessage({
+                type: 'raider_departed',
+                petName: flushRes.dispatchedRaid.raiderName,
+                targetName: flushRes.dispatchedRaid.targetName,
+            });
+            webview.postMessage({
                 type: 'show_message',
                 text: `⚔ Raider ${flushRes.dispatchedRaid.raiderName} departed to ${flushRes.dispatchedRaid.targetName}'s garden!`,
             });
+        } else if (Date.now() >= nextAutoRaidAtMs && focused) {
+            nextAutoRaidAtMs = Date.now() + (15 + Math.floor(Math.random() * 10)) * 60_000;
+            const raider = getActiveRaiderPayload();
+            if (raider) {
+                const autoRes = await cloudSync.forceRaid(raider);
+                if (autoRes?.dispatchedRaid) {
+                    webview.postMessage({
+                        type: 'raider_departed',
+                        petName: autoRes.dispatchedRaid.raiderName,
+                        targetName: autoRes.dispatchedRaid.targetName,
+                    });
+                }
+            }
         }
         const sync = await cloudSync.pollTeamSync(focused, force);
         if (!sync || sync.notModified) { return; }
@@ -2111,6 +2132,25 @@ async function syncCloudTick(force = false): Promise<void> {
         }
 
         const cfg = readCloudConfig();
+        for (const resRaid of sync.recentResolved ?? []) {
+            if (cfg && resRaid.attacker_id === cfg.trainerId && !notifiedResolvedRaidIds.has(resRaid.id)) {
+                notifiedResolvedRaidIds.add(resRaid.id);
+                const won = resRaid.winner_id === cfg.trainerId;
+                if (won) {
+                    saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
+                    saveManager.updateMoney(saveManager.save.money + 40);
+                    saveManager.scheduleSave();
+                    webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 40 });
+                }
+                webview.postMessage({
+                    type: 'raider_returned',
+                    raidId: resRaid.id,
+                    won,
+                    summary: resRaid.summary,
+                });
+            }
+        }
+
         webview.postMessage({
             type: 'team_sync_state',
             configured: true,
@@ -2122,6 +2162,52 @@ async function syncCloudTick(force = false): Promise<void> {
         });
     } catch (err) {
         log('Cloud team sync skipped:', err);
+    }
+}
+
+async function handleForceRaid(): Promise<void> {
+    if (!cloudSync?.isConfigured()) {
+        const msg = 'Configure Team Sync (Worker URL, Group, Trainer ID & Secret Token) first!';
+        webview.postMessage({ type: 'show_message', text: msg });
+        void vscode.window.showInformationMessage(msg);
+        await handleRequestTeamSync();
+        return;
+    }
+    let raider = getActiveRaiderPayload();
+    if (!raider) {
+        if (saveManager.save.pets.length === 0) {
+            const msg = 'Add at least 1 Pokémon first!';
+            webview.postMessage({ type: 'show_message', text: msg });
+            void vscode.window.showInformationMessage(msg);
+            return;
+        }
+        saveManager.save.pets[0].isRaider = true;
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'raider_updated', petIndex: 0, isRaider: true, petName: saveManager.save.pets[0].name });
+        raider = getActiveRaiderPayload();
+    }
+    if (!raider) { return; }
+
+    try {
+        const res = await cloudSync.forceRaid(raider);
+        if (res?.dispatchedRaid) {
+            const txt = `⚔ ${res.dispatchedRaid.raiderName} left your farm to raid ${res.dispatchedRaid.targetName}!`;
+            webview.postMessage({
+                type: 'raider_departed',
+                petName: res.dispatchedRaid.raiderName,
+                targetName: res.dispatchedRaid.targetName,
+            });
+            webview.postMessage({ type: 'show_message', text: txt });
+            void vscode.window.showInformationMessage(txt);
+        } else {
+            const errTxt = res?.error ? `❌ ${res.error}` : 'No teammates found in your group yet!';
+            webview.postMessage({ type: 'show_message', text: errTxt });
+            void vscode.window.showWarningMessage(errTxt);
+        }
+    } catch (err) {
+        const errTxt = `❌ Force Raid failed: ${String(err)}`;
+        webview.postMessage({ type: 'show_message', text: errTxt });
+        void vscode.window.showErrorMessage(errTxt);
     }
 }
 
@@ -2162,6 +2248,7 @@ async function handleSaveCloudSetup(message: any): Promise<void> {
     if (token.length >= 6) {
         cachedCloudToken = token;
         await extensionSecrets?.store('wpokemon.cloudToken', token);
+        await extensionGlobalState?.update('wpokemon.cloudTokenFallback', token);
     }
     cloudSync?.resetRegistration();
     await syncCloudTick(true);
@@ -2534,6 +2621,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     upgrade_gym: handleUpgradeGym,
     remove_gym: handleRemoveGym,
     toggle_raider: handleToggleRaider,
+    force_raid: handleForceRaid,
     save_cloud_setup: handleSaveCloudSetup,
     request_team_sync: handleRequestTeamSync,
     cloud_save_upload: handleCloudSaveUpload,
@@ -2564,8 +2652,18 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
 async function handleWebviewMessage(message: any): Promise<void> {
     if (shuttingDown) { return; }
     if (typeof message?.type !== 'string') { return; }
-    if (!canEditGame() && message.type.toLowerCase() !== 'init') { return; }
-    const handler = messageHandlers[message.type.toLowerCase()];
+    const msgType = message.type.toLowerCase();
+    const userActionTypes = new Set(['force_raid', 'request_team_sync', 'save_cloud_setup', 'create_team', 'join_team', 'search_teams', 'toggle_raider']);
+    if (!canEditGame() && userActionTypes.has(msgType) && !saveManager.readOnly) {
+        gameSession?.setFocused(true);
+    }
+    if (!canEditGame() && msgType !== 'init') {
+        if (userActionTypes.has(msgType)) {
+            void vscode.window.showInformationMessage('wPokemon is switching to this window — click again in a moment.');
+        }
+        return;
+    }
+    const handler = messageHandlers[msgType];
     if (!handler) { return; }
     try {
         await handler(message);
@@ -3134,7 +3232,10 @@ export function activate(context: vscode.ExtensionContext): void {
     streakService = new StreakService(saveManager);
     rewardsTracker = new CodingRewardsTracker();
     extensionSecrets = context.secrets;
+    extensionGlobalState = context.globalState;
     cloudSync = new CloudSyncService(() => readCloudConfig());
+    const fallbackTok = context.globalState?.get<string>('wpokemon.cloudTokenFallback');
+    if (fallbackTok) { cachedCloudToken = fallbackTok; }
     void context.secrets?.get('wpokemon.cloudToken')?.then(tok => {
         if (tok) { cachedCloudToken = tok; }
     });
