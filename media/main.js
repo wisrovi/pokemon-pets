@@ -332,6 +332,26 @@ function openHouseMenu(houseObj) {
     };
     content.appendChild(restBtn);
 
+    const neighbors = Game.pets.filter(p => p && p.name !== houseObj.ownerName);
+    if (neighbors.length > 0) {
+        const inviteBtn = document.createElement('button');
+        inviteBtn.type = 'button';
+        inviteBtn.classList.add('menuButton');
+        inviteBtn.innerText = 'Invite Neighbor to Visit';
+        inviteBtn.onclick = () => {
+            Menus.close();
+            const visitor = neighbors[Util.randomExclusive(neighbors.length)];
+            const doorPos = new Vec2(houseObj.pos.x, Math.min(visitor.maxPosY, houseObj.pos.y + 18));
+            visitor.ai.moveTowards(doorPos);
+            visitor.ai.showMood();
+            const visitorIndex = Game.pets.indexOf(visitor);
+            if (visitorIndex >= 0) {
+                vscode.postMessage({ type: 'house_neighbor_visit', visitorIndex, ownerName: houseObj.ownerName });
+            }
+        };
+        content.appendChild(inviteBtn);
+    }
+
     if (level < 3) {
         const cost = level === 1 ? 200 : 400;
         const upgBtn = document.createElement('button');
