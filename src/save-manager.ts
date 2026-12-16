@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { CapturedBall, Decoration, Pet, PET_NATURES, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
+import { CapturedBall, Decoration, GardenLayoutSlot, Pet, PET_NATURES, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, MAX_CANDY_FED, VALID_MULCH_IDS, defaultCalendar, defaultProgress, getMaxHp, getMaxStamina } from './models';
 import { PlantTypes, Pokemons } from './game-data';
 import { Achievements } from './achievements';
 import { log } from './log';
@@ -155,7 +155,8 @@ export class SaveManager {
         // Evaluate every validator, even when an earlier one changed a field.
         return [
             this.validateMoney(), this.validatePets(), this.validateCapturedBalls(),
-            this.validateStoredBalls(), this.validateHouses(), this.validateEggs(), this.validateDecoration(),
+            this.validateStoredBalls(), this.validateHouses(), this.validateEggs(),
+            this.validateLayoutSlots(), this.validateDecoration(),
             this.validatePlants(), this.validateInventory(), this.validateMeta(), this.validateProgress(),
         ].some(Boolean);
     }
@@ -357,6 +358,38 @@ export class SaveManager {
             const steps = Math.min(req, toNonNegativeInt(egg.steps));
             if (egg.steps !== steps) { egg.steps = steps; updated = true; }
         }
+        return updated;
+    }
+
+    private validateLayoutSlots(): boolean {
+        if (this.save.layoutSlots === undefined) {
+            this.save.layoutSlots = [null, null, null];
+            return false;
+        }
+        if (!Array.isArray(this.save.layoutSlots)) {
+            this.save.layoutSlots = [null, null, null];
+            return true;
+        }
+        let updated = false;
+        const clean: (GardenLayoutSlot | null)[] = [null, null, null];
+        for (let i = 0; i < 3; i++) {
+            const slot = this.save.layoutSlots[i];
+            if (!slot) { continue; }
+            if (isPlainObject(slot) && typeof slot.name === 'string' && Array.isArray(slot.decoration)) {
+                const validDecor = slot.decoration.filter(
+                    (d): d is Decoration => isPlainObject(d)
+                        && typeof d.category === 'string' && typeof d.name === 'string'
+                        && typeof d.x === 'number' && Number.isFinite(d.x)
+                        && typeof d.y === 'number' && Number.isFinite(d.y),
+                );
+                if (validDecor.length !== slot.decoration.length) { updated = true; }
+                clean[i] = { name: slot.name.slice(0, 24), decoration: validDecor };
+            } else {
+                updated = true;
+            }
+        }
+        if (this.save.layoutSlots.length !== 3) { updated = true; }
+        this.save.layoutSlots = clean;
         return updated;
     }
 
