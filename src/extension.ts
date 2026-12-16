@@ -400,9 +400,16 @@ function loadPlant(plant: PlantInstance, index: number): void {
     });
 }
 
+/** Returns true if a plant is within 40px of any placed Greenhouse Pot. */
+function isPlantNearGreenhouse(plant: PlantInstance): boolean {
+    return saveManager.save.decoration.some(d =>
+        d.name === 'Greenhouse Pot' && Math.hypot(d.x - plant.x, d.y - plant.y) <= 40,
+    );
+}
+
 /** Calculates a plant's current visual phase (0–maxPhase) based on elapsed time. */
 function getPlantPhase(plant: PlantInstance, plantType: PlantType): number {
-    return computePlantPhase(plant, plantType).phase;
+    return computePlantPhase(plant, plantType, Date.now(), isPlantNearGreenhouse(plant)).phase;
 }
 
 /** Advances all plants to their correct phase and notifies the webview. */
@@ -414,7 +421,7 @@ function tickPlants(): void {
         const plant = plants[i];
         const plantType = PlantTypesMap.get(plant.plantId);
         if (!plantType) { continue; }
-        const { phase, phaseStartTime } = computePlantPhase(plant, plantType);
+        const { phase, phaseStartTime } = computePlantPhase(plant, plantType, Date.now(), isPlantNearGreenhouse(plant));
         if (phase !== plant.phase) {
             saveManager.updatePlantPhase(i, phase, phaseStartTime);
             webview.postMessage({ type: 'update_plant', index: i, phase });
