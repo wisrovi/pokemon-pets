@@ -173,6 +173,9 @@ class DecorationPreset {
     };
 
     static SMALL_MISC = {
+        TOY_BOWL: { name: 'Food Bowl', size: new Vec2(16), spriteOffset: new Vec2(0, 32), price: 150, toyType: 'bowl' },
+        TOY_CUSHION: { name: 'Pet Cushion', size: new Vec2(16), spriteOffset: new Vec2(16, 32), price: 200, toyType: 'cushion' },
+        TOY_TRAMPOLINE: { name: 'Trampoline', size: new Vec2(16), spriteOffset: new Vec2(32, 32), price: 300, toyType: 'trampoline' },
         OBJECT_01: { name: 'Object 01', size: new Vec2(16), spriteOffset: new Vec2(0, 32), price: 100 },
         OBJECT_02: { name: 'Object 02', size: new Vec2(16), spriteOffset: new Vec2(16, 32), price: 100 },
         OBJECT_03: { name: 'Object 03', size: new Vec2(16), spriteOffset: new Vec2(32, 32), price: 100 },
