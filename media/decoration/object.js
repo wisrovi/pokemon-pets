@@ -47,6 +47,7 @@ class Decoration extends GameObject {
 
     get moving() { return this.#moving; }
     get isPendingPurchase() { return this.#pendingPurchase !== null; }
+    get pendingPurchase() { return this.#pendingPurchase; }
 
     setPendingPurchase(category, name) {
         this.#pendingPurchase = { category, name };
