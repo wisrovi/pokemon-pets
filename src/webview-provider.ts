@@ -7,8 +7,10 @@ export type VisibilityHandler = () => void;
 export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
 
     public static readonly viewType = 'pokemon-pets';
+    public static readonly panelViewType = 'pokemon-pets-panel';
 
     private view?: vscode.WebviewView;
+    private bottomView?: vscode.WebviewView;
     private panel?: vscode.WebviewPanel;
     private messageHandler?: MessageHandler;
     private visibilityHandler?: VisibilityHandler;
@@ -29,10 +31,30 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         this.visibilityHandler = handler;
     }
 
+    /** Returns true when either the sidebar view or fullscreen editor tab is visible. */
+    public isWebviewVisible(): boolean {
+        return Boolean(this.view?.visible || this.bottomView?.visible || this.panel?.visible);
+    }
+
     /** Sends a message to the active webview(s). */
     public postMessage(message: unknown): void {
         this.view?.webview.postMessage(message);
+        this.bottomView?.webview.postMessage(message);
         this.panel?.webview.postMessage(message);
+    }
+
+    /** Sends a message specifically to the bottom Terminal Arena webview. */
+    public postToArena(message: unknown): void {
+        this.bottomView?.webview.postMessage(message);
+    }
+
+    /** Focuses the bottom Terminal Arena panel so battles appear above the terminal bar. */
+    public async revealArenaPanel(): Promise<void> {
+        try {
+            await vscode.commands.executeCommand('pokemon-pets-panel.focus');
+        } catch {
+            // Safe no-op if the panel view is not yet registered in tests
+        }
     }
 
     /** Opens or reveals a fullscreen editor-tab webview panel for the garden. */
@@ -85,6 +107,30 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         _context: vscode.WebviewViewResolveContext,
         _token: vscode.CancellationToken,
     ): Promise<void> {
+        if (webviewView.viewType === WebViewProvider.panelViewType) {
+            this.bottomView = webviewView;
+            webviewView.webview.options = {
+                enableScripts: true,
+                localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+            };
+            webviewView.webview.html = await this.getHtmlContent(webviewView.webview);
+            const d1 = webviewView.webview.onDidReceiveMessage(message => {
+                if (message && typeof message === 'object' && (message as { type?: string }).type === 'ready') {
+                    webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
+                }
+                this.messageHandler?.(message);
+            });
+            const d2 = webviewView.onDidChangeVisibility(() => {
+                if (webviewView.visible) { this.visibilityHandler?.(); }
+            });
+            const d3 = webviewView.onDidDispose(() => {
+                if (this.bottomView === webviewView) { this.bottomView = undefined; }
+                d1.dispose();
+                d2.dispose();
+                d3.dispose();
+            });
+            return;
+        }
         // The view can be re-created (collapse/expand, moving between
         // containers) - drop listeners bound to the previous instance first.
         this.disposeViewListeners();
