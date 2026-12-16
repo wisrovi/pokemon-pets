@@ -729,6 +729,15 @@ body[cursor="none"] {
     opacity: 1;
 }
 
+#cursor[icon="water"] {
+    background-image: none;
+    background-color: #4dabf7;
+    border: 2px solid #1864ab;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    opacity: 0.9;
+}
+
 /* Night overlay */
 #night-overlay {
     /* Size */
