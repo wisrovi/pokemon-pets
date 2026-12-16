@@ -2815,6 +2815,10 @@ function toggleFocusTimer() {
         vscode.postMessage({ type: 'request_layouts' });
     });
     on('actionsTournamentBtn', () => openTournamentMenu());
+    on('actionsFullscreenBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'open_fullscreen_tab' });
+    });
     on('actionsWeatherBtn', () => {
         if (typeof WeatherSystem === 'undefined') { return; }
         const mode = WeatherSystem.cycleMode();
