@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Save, PetItem, normalizePet, getMaxHp, getMaxStamina, getPetLevel, getCombatStats, grantPetXp } from '../models';
+import { Save, PetItem, normalizePet, getMaxHp, getMaxStamina, getPetLevel, getCombatStats, grantPetXp, resolveEggHatchNature } from '../models';
 import type { Pet } from '../models';
 
 describe('Save', () => {
@@ -149,5 +149,16 @@ describe('XP, Levels & Combat Stats', () => {
     it('derives ATK, DEF, SPD from level, nature, and shiny status', () => {
         const stats = getCombatStats({ name: 'A', specie: 'B', color: 'C', level: 5, xp: 30, nature: 'Energetic', isShiny: true });
         expect(stats).toEqual({ level: 5, xp: 30, xpToNext: 100, atk: 25, def: 22, spd: 25 });
+    });
+
+    it('inherits nature from an Everstone holder when hatching an egg', () => {
+        const res = resolveEggHatchNature([
+            { name: 'Eevee', specie: 'eevee', color: 'gen1', heldItem: 'everstone', nature: 'Builder' },
+        ], 'Lazy');
+        expect(res).toEqual({ nature: 'Builder', inherited: true });
+        const fallbackRes = resolveEggHatchNature([
+            { name: 'Eevee', specie: 'eevee', color: 'gen1', nature: 'Builder' },
+        ], 'Lazy');
+        expect(fallbackRes).toEqual({ nature: 'Lazy', inherited: false });
     });
 });
