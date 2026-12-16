@@ -1,7 +1,7 @@
 {
     "name": "pokemon-pets",
-    "displayName": "Pokemon Pets",
-    "description": "A virtual pet extension featuring Pokemons.",
+    "displayName": "wPokemon",
+    "description": "wPokemon — Interactive Pokémon garden, local Gyms, evolution, and optional Cloudflare Workers + D1 team raids right inside VS Code.",
     "version": "1.5.0",
     "publisher": "Anasfiguigui",
     "author": {
@@ -196,6 +196,40 @@
                     "minimum": 0,
                     "maximum": 255,
                     "description": "Friendship added to all pets per Git push."
+                },
+                "pokemon-pets.nightStartHour": {
+                    "type": "integer",
+                    "default": 20,
+                    "minimum": 0,
+                    "maximum": 23,
+                    "description": "Hour of day (0-23) when nightfall begins."
+                },
+                "pokemon-pets.nightEndHour": {
+                    "type": "integer",
+                    "default": 6,
+                    "minimum": 0,
+                    "maximum": 23,
+                    "description": "Hour of day (0-23) when daytime begins."
+                },
+                "pokemon-pets.cloudWorkerUrl": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Optional Cloudflare Worker URL for automatic team multiplayer & Cloud Save."
+                },
+                "pokemon-pets.teamCode": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Team code shared with teammates for automatic Raider battles, Boss Raids, and Missions."
+                },
+                "pokemon-pets.trainerId": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Unique Trainer ID for Cloudflare Worker team sync."
+                },
+                "pokemon-pets.trainerName": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Display name shown on Raider labels (e.g. 'William')."
                 }
             }
         },
