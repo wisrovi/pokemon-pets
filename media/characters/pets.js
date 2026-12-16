@@ -904,6 +904,7 @@ class PokemonCharacter extends Character {
 
     // Clicks
     mouseUp(pos) {
+        if (Game.isArenaMode) { return true; }
         // Notify AI pet was clicked
         this.ai.click();
         // Consume event
@@ -985,24 +986,37 @@ class PokemonCharacter extends Character {
             this.ai.drawMood(ctx);
         }
 
-        const overlayText = this.#chatBubbleTimer > 0 && this.#chatBubbleText
-            ? this.#chatBubbleText
-            : this.raiderLabel;
-        if (overlayText) {
+        const hasHpBar = typeof this.combatHpPct === 'number';
+        const hasChat = this.#chatBubbleTimer > 0 && Boolean(this.#chatBubbleText);
+        if (this.raiderLabel) {
             ctx.save();
             ctx.font = '7px monospace';
             const padX = 3;
-            const tw = Math.min(110, Math.ceil(ctx.measureText(overlayText).width) + padX * 2);
+            const tw = Math.min(110, Math.ceil(ctx.measureText(this.raiderLabel).width) + padX * 2);
             const bx = Math.max(1, Math.round(this.pos.x + this.size.x / 2 - tw / 2));
-            const by = Math.max(1, Math.round(this.pos.y - 13));
-            ctx.fillStyle = this.raiderLabel && !(this.#chatBubbleTimer > 0 && this.#chatBubbleText)
-                ? 'rgba(180, 35, 35, 0.88)'
-                : 'rgba(255, 255, 255, 0.92)';
+            const by = Math.max(1, Math.round(this.pos.y - (hasHpBar ? 19 : 13)));
+            ctx.fillStyle = 'rgba(180, 35, 35, 0.88)';
             ctx.fillRect(bx, by, tw, 11);
             ctx.strokeStyle = '#2c3e50';
             ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 10);
-            ctx.fillStyle = this.raiderLabel && !(this.#chatBubbleTimer > 0 && this.#chatBubbleText) ? '#ffffff' : '#1e272e';
-            ctx.fillText(overlayText, bx + padX, by + 8, tw - padX * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(this.raiderLabel, bx + padX, by + 8, tw - padX * 2);
+            ctx.restore();
+        }
+        if (hasChat) {
+            ctx.save();
+            ctx.font = '7px monospace';
+            const padX = 3;
+            const tw = Math.min(110, Math.ceil(ctx.measureText(this.#chatBubbleText).width) + padX * 2);
+            const bx = Math.max(1, Math.round(this.pos.x + this.size.x / 2 - tw / 2));
+            const offset = (this.raiderLabel ? 12 : 0) + (hasHpBar ? 19 : 13);
+            const by = Math.max(1, Math.round(this.pos.y - offset));
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.fillRect(bx, by, tw, 11);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 10);
+            ctx.fillStyle = '#1e272e';
+            ctx.fillText(this.#chatBubbleText, bx + padX, by + 8, tw - padX * 2);
             ctx.restore();
         }
     }
