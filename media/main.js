@@ -852,10 +852,11 @@ function renderPokedex(preserveScroll) {
             const levelRow = document.createElement('div');
             levelRow.classList.add('pokedexLevelRow');
 
-            const level = Math.min(pet.candyFed ?? 0, 100);
+            const level = pdLevel(pet);
             const levelEl = document.createElement('span');
             levelEl.classList.add('pokedexLevel');
-            levelEl.innerText = pet.nature ? `Lv. ${level} · ${pet.nature}` : `Lv. ${level}`;
+            const statsLabel = (typeof pet.atk === 'number') ? ` · ATK ${pet.atk} DEF ${pet.def} SPD ${pet.spd}` : '';
+            levelEl.innerText = pet.nature ? `Lv. ${level} (${pet.xp ?? 0}/100 XP) · ${pet.nature}${statsLabel}` : `Lv. ${level}${statsLabel}`;
             levelRow.appendChild(levelEl);
 
             // Friendship message
@@ -1864,9 +1865,10 @@ function handleGameMessage(message) {
                 const metaEl = document.getElementById('petHudMeta');
                 const unequipBtn = document.getElementById('petHudUnequipBtn');
                 if (pd && metaEl) {
-                    const lv = Math.min(pd.candyFed ?? 0, 100);
+                    const lv = pdLevel(pd);
                     const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-                    metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+                    const combatText = (typeof pd.atk === 'number') ? ` · ATK ${pd.atk}/DEF ${pd.def}/SPD ${pd.spd}` : '';
+                    metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
                     if (unequipBtn) {
                         unequipBtn.hidden = !pd.heldItem;
                         if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -2433,6 +2435,10 @@ function closePetInspectHud() {
     if (renameRow) { renameRow.hidden = true; }
 }
 
+function pdLevel(pd) {
+    return Math.min(100, Math.max(pd.level ?? 0, pd.candyFed ?? 0));
+}
+
 function openPetInspectHud(petIndex) {
     const pet = Game.pets[petIndex];
     if (!pet) { closePetInspectHud(); return; }
@@ -2450,9 +2456,10 @@ function openPetInspectHud(petIndex) {
 
     const pd = pokedexData[petIndex];
     if (pd) {
-        const lv = Math.min(pd.candyFed ?? 0, 100);
+        const lv = pdLevel(pd);
         const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-        metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+        const combatText = (typeof pd.atk === 'number') ? ` · ATK ${pd.atk}/DEF ${pd.def}/SPD ${pd.spd}` : '';
+        metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
         if (unequipBtn) {
             unequipBtn.hidden = !pd.heldItem;
             if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
