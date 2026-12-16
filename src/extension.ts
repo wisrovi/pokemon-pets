@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, type Consumable, type PlantType } from './game-data';
+import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, grantPetXp } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
@@ -1427,7 +1427,12 @@ function handleBuyConsumable(message: any): void {
     const rawQty = message.quantity ?? 1;
     if (!isFiniteNumber(rawQty)) { return; }
     const qty = Math.max(1, Math.min(100, Math.floor(rawQty)));
-    const totalCost = consumable.price * qty;
+    let unitPrice = consumable.price;
+    if (message.dailyDeal === true) {
+        const deal = getDailyMerchantDeals().find(d => d.id === itemId);
+        if (deal) { unitPrice = deal.discountPrice; }
+    }
+    const totalCost = unitPrice * qty;
     if (saveManager.save.money < totalCost) { return; }
     saveManager.updateMoney(saveManager.save.money - totalCost);
     const prev = saveManager.getConsumableCount(itemId);
@@ -1988,6 +1993,9 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     house_neighbor_visit: handleHouseNeighborVisit,
     shrine_blessing: handleShrineBlessing,
     run_tournament: handleRunTournament,
+    request_daily_deals: () => {
+        webview.postMessage({ type: 'daily_deals', deals: getDailyMerchantDeals() });
+    },
     buy_mystery_egg: handleBuyMysteryEgg,
     warm_egg: handleWarmEgg,
     request_layouts: () => sendLayoutsSnapshot(),
