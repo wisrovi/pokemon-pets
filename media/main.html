@@ -18,6 +18,12 @@
     <!-- Content (all event handlers are wired in main.js - no inline script) -->
     <body media="{media}" hide style="display:none">
         <div id="sessionNotice" hidden role="status">Game active in another window. Focus this window to continue.</div>
+        <div id="flowXpHud" class="flowXpHud" aria-label="Clock and XP progress">
+            <span id="hudClockText" class="hudClockText">--:-- ☀</span>
+            <span id="hudXpText" class="hudXpText">XP 0/100</span>
+            <span class="hudXpBar"><span id="hudXpFill" class="hudXpFill"></span></span>
+            <span id="hudFlowBadge" class="hudFlowBadge" hidden>⚡ FLOW</span>
+        </div>
         <!-- Game -->
         <div id="background">
             <!-- Game canvas -->
