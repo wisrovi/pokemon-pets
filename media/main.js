@@ -2602,6 +2602,18 @@ function toggleFocusTimer() {
         Menus.close();
         Game.showMessage(`Weather: ${Util.titleCase(mode)}`);
     });
+    if (typeof SeasonSystem !== 'undefined') {
+        const sLabel = document.getElementById('actionsSeason');
+        if (sLabel) { sLabel.innerText = `Season: ${Util.titleCase(SeasonSystem.season)}`; }
+    }
+    on('actionsSeasonBtn', () => {
+        if (typeof SeasonSystem === 'undefined') { return; }
+        const next = SeasonSystem.cycleSeason();
+        const label = document.getElementById('actionsSeason');
+        if (label) { label.innerText = `Season: ${Util.titleCase(next)}`; }
+        Menus.close();
+        Game.showMessage(`Season: ${Util.titleCase(next)}`);
+    });
     on('actionsEggBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'buy_mystery_egg' });
