@@ -1729,6 +1729,23 @@ function handlePetRestInHouse(message: any): void {
     webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home (Lv.${level})! (+HP/+STA)` });
 }
 
+function handleHouseNeighborVisit(message: any): void {
+    const visitorIndex = message.visitorIndex;
+    const ownerName = typeof message.ownerName === 'string' ? message.ownerName : '';
+    if (!isValidIndex(visitorIndex) || visitorIndex >= saveManager.save.pets.length) { return; }
+    const visitor = saveManager.save.pets[visitorIndex];
+    if (!visitor || visitor.name === ownerName) { return; }
+
+    visitor.friendship = Math.min(255, (visitor.friendship ?? 0) + 2);
+    const owner = saveManager.save.pets.find(p => p.name === ownerName);
+    if (owner) {
+        owner.friendship = Math.min(255, (owner.friendship ?? 0) + 2);
+    }
+    saveManager.scheduleSave();
+    handleRequestPokedexSilent();
+    webview.postMessage({ type: 'show_message', text: `${visitor.name} visited ${ownerName}'s house! (+2 Friendship)` });
+}
+
 function sendLayoutsSnapshot(): void {
     const slots = (saveManager.save.layoutSlots ?? [null, null, null]).map(s =>
         s ? { name: s.name, count: s.decoration.length } : null,
@@ -1849,6 +1866,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     upgrade_house: handleUpgradeHouse,
     remove_house: handleRemoveHouse,
     pet_rest_in_house: handlePetRestInHouse,
+    house_neighbor_visit: handleHouseNeighborVisit,
     buy_mystery_egg: handleBuyMysteryEgg,
     warm_egg: handleWarmEgg,
     request_layouts: () => sendLayoutsSnapshot(),
