@@ -23,6 +23,8 @@ function createGroundTileSet(keyPrefix, displayName, originX, originY) {
                 price: 0,
                 sortingLayer: DecorationLayer.GROUND,
                 isWater: keyPrefix === 'POND',
+                autoTileGroup: keyPrefix,
+                autoTileOrigin: new Vec2(originX, originY),
             },
         ];
     });
