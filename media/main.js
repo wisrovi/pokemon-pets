@@ -301,6 +301,82 @@ function openLayoutsMenu(slots) {
     Menus.toggle('ballMenu', true);
 }
 
+function openTournamentMenu() {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content) { return; }
+
+    if (title) { title.innerText = 'Garden Cup Tournament'; }
+    content.innerHTML = '';
+
+    const info = document.createElement('div');
+    info.classList.add('ballModalInfo');
+    info.style.marginBottom = '6px';
+    info.innerText = 'Pick a Pokémon to challenge 3 NPC trainers for Gold & XP!';
+    content.appendChild(info);
+
+    if (Game.pets.length === 0) {
+        const empty = document.createElement('div');
+        empty.classList.add('ballModalInfo');
+        empty.innerText = 'No Pokémon in your garden yet.';
+        content.appendChild(empty);
+    } else {
+        Game.pets.forEach((pet, idx) => {
+            const pd = pokedexData[idx];
+            const lv = pd ? pdLevel(pd) : 0;
+            const stats = pd && typeof pd.atk === 'number' ? ` · ATK ${pd.atk}/DEF ${pd.def}/SPD ${pd.spd}` : '';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.classList.add('menuButton');
+            btn.innerText = `${pet.name} (Lv.${lv}${stats})`;
+            btn.onclick = () => {
+                vscode.postMessage({ type: 'run_tournament', petIndex: idx });
+            };
+            content.appendChild(btn);
+        });
+    }
+
+    Menus.toggle('ballMenu', true);
+    vscode.postMessage({ type: 'request_pokedex_silent' });
+}
+
+function renderTournamentResult(res) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (res.champion) {
+        if (typeof SoundFX !== 'undefined') { SoundFX.play('evolve'); }
+        if (typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('sparkle', Game.windowSizeScaled.x / 2, Game.windowSizeScaled.y / 2, 16);
+        }
+    }
+    if (!content) { return; }
+    if (title) { title.innerText = res.champion ? `🏆 ${res.petName} Won the Cup!` : `${res.petName} — ${res.wonRounds}/${res.totalRounds} Wins`; }
+    content.innerHTML = '';
+
+    for (const line of (res.log || [])) {
+        const row = document.createElement('div');
+        row.classList.add('ballModalInfo');
+        row.style.marginBottom = '4px';
+        row.innerText = line;
+        content.appendChild(row);
+    }
+
+    const summary = document.createElement('div');
+    summary.classList.add('ballModalInfo');
+    summary.style.marginTop = '6px';
+    summary.innerText = `Rewards: +${res.rewardGold}$ · +${res.xpGained} XP${res.leveledUp ? ` · Level Up -> Lv.${res.newLevel}!` : ''}`;
+    content.appendChild(summary);
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.classList.add('menuButton');
+    backBtn.innerText = 'Back to Roster';
+    backBtn.onclick = () => openTournamentMenu();
+    content.appendChild(backBtn);
+
+    Menus.toggle('ballMenu', true);
+}
+
 function openHouseMenu(houseObj) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
@@ -1842,6 +1918,9 @@ function handleGameMessage(message) {
             // Refresh pokédex if open (candy counts, food availability may have changed)
             if (Menus.current === 'pokedex') { vscode.postMessage({ type: 'request_pokedex' }); }
             break;
+        case 'tournament_result':
+            renderTournamentResult(message);
+            break;
         case 'day_night':
             lastAutoDayNight = { timeOfDay: message.timeOfDay, opacity: message.opacity };
             if (timeOverride === 'auto') {
@@ -2626,6 +2705,7 @@ function toggleFocusTimer() {
     on('actionsLayoutsBtn', () => {
         vscode.postMessage({ type: 'request_layouts' });
     });
+    on('actionsTournamentBtn', () => openTournamentMenu());
     on('actionsWeatherBtn', () => {
         if (typeof WeatherSystem === 'undefined') { return; }
         const mode = WeatherSystem.cycleMode();
