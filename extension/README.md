@@ -1,0 +1,200 @@
+# wPokemon
+
+<div align="center">
+
+**Turn every line of code into an adventure with your team!** Collect, evolve, build pixel-art gardens, and challenge your coworkers' Pokémon in the **Terminal Battle Arena** for **500-coin wagers** — with zero-setup **Office LAN P2P** and optional Cloudflare Workers + D1 sync.
+
+![wPokemon](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
+<br>
+![wPokemon](https://i.ibb.co/fY5VDhDX/pokegif2.gif)
+
+</div>
+
+## Why Install wPokemon with Your Team?
+
+- **Code to Power Up**: Every file save, Git commit (with `+25%` Conventional Commits bonus), branch switch, push, and passing test task earns **Gold, XP, and Friendship**—rewarding real engineering habits without taking you out of your editor.
+- **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **Raider** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (random 30s–120s) in the **Terminal Battle Arena** above your terminal bar, and bring your Pokémon home with **`+500$` Gold & XP**!
+- **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
+
+## Key Technologies and Libraries
+- **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
+- **HTML5 Canvas 2D Game Engine** (custom sprite animation, A* / obstacle-aware navigation, camera panning, particle & projectile systems, procedural Web Audio SFX/BGM)
+- **Cloudflare Workers & Cloudflare D1** (optional serverless team sync, ETag `304` caching, SHA-256 token auth, Raider battles, Weekly Auto-Raid Boss, Cloud Save, and daily tournaments)
+- **Webpack** (production bundle for the extension host)
+- **Vitest & Docker** (`./run_tests_docker.sh` isolated unit test runner)
+
+## Author, Community & Feedback
+
+Maintained and evolved by **Wisrovi Rodriguez** ([`@wisrovi`](https://github.com/wisrovi)) — *AI Leader & Solutions Architect at eCaptureDtech* (Badajoz, Extremadura, Spain).
+
+For bug reports, feature requests, or contributions, please use the official repository:
+- **GitHub Repository & Issues:** [github.com/wisrovi/pokemon-pets](https://github.com/wisrovi/pokemon-pets/issues)
+- **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)
+
+## Features
+
+- Add Pokémon pets with a full flow: `generation -> species -> form`.
+- Pet moods and interactions (including candy and pokéball actions).
+- Wild Pokémon spawn system with catch rewards.
+- In-game store and decoration mode (move/sell/place decor).
+- **Decoration Categories, Interactive Toys, Elemental Shrines, Greenhouse Pots, Custom Signposts, Auto-Tiling, Garden Layouts & Openable Fence Gates** - Ground Tiles (with automatic edge/corner auto-tiling for Ponds, Sand Paths, and Dirt Paths), Decor Plants, Lamps, Mid Misc, Small Misc (including interactive Food Bowl, Pet Cushion, Trampoline, `Greenhouse Pot` boosting nearby berry growth by 35%, `Garden Signpost` with editable custom notes, and Elemental Type Shrines for Fire, Water, Grass, and Electric that bless garden Pokémon on click), Fences (including click-to-open Fence Gates), Special banners, plus 3 Save/Load Garden Layout preset slots.
+- **Ground Tiles** - Free 15-piece Pond, Sand Path, Dirt Path sets, plus horizontal/vertical Wooden Bridges for crossing water features. Each set includes matching plant details, and ground tiles render beneath Pokémon, plants, and ordinary decorations.
+- **HP & Stamina** - Pokémon have health and stamina that drain over time; fainted Pokémon leave.
+- **Auto Feed** - Automatically feeds low-health pets using your cheapest food and potions, and harvests ripe plants after a five-minute grace period.
+- **Fullscreen Editor Tab Garden View** - Launch your Pokémon garden in a full-size VS Code editor tab (`Pokemon Pets: Open Garden in Editor Tab` or from the Actions menu) synced with your sidebar save.
+- **Pokédex, Search Filters, Evolution Hints, Shiny Variants, XP Levels & Combat Stats** - Search/filter your Pokédex by name, nature, or `shiny`, and view real XP progress (`0–100 XP` per level), `ATK / DEF / SPD` combat stats, next evolution requirements (`candy`, `stone`, `friendship`, `time of day`), personality nature, `✨ Shiny` variants, HP/Stamina bars, and friendship tier.
+- **Multi-Box PC Storage & Backpack Search** - Search items and stored Poké Balls in your Backpack, organized into paginated PC Boxes (6 Pokémon per box).
+- **Rename Pokémon** - Give your Pokémon custom nicknames from the actions menu or command palette.
+- **Seeds, Plants, Watering Can & Garden Weeds** - Buy seeds, plant them with a ghost preview, water growing plants with the Watering Can from Actions to boost growth, clear occasional garden weeds for `+10$`, and harvest berries when they mature.
+  - Use Build Mode's `+` button to finalize the current placement and reopen the last visited shop page.
+  - Build Mode keeps three session-based shortcut slots for quickly placing recently purchased decorations, ground tiles, or seeds again.
+- **Mulch System** - Apply mulch to plants for bonuses. A colored dot appears below mulched plants so you always know which type is active:
+  - 🟢 **Growth Mulch** - Reduces growth time by 25% for 1 hour. *(green dot)*
+  - 🔵 **Damp Mulch** - Increases harvest yield by +1. Consumed after one harvest. *(blue dot)*
+  - 🟠 **Stable Mulch** - Doubles the harvest window before a ripe plant wilts. Consumed after one harvest. *(orange dot)*
+  - 🟣 **Gooey Mulch** - Grants 1 extra regrow cycle. Single-harvest plants only. *(purple dot)*
+- **Consumables & Backpack** - Food, potions, candy, mulch, evolution stones, and Everstone with a backpack UI.
+- **Everstone** - Equip it in a Pokémon's held-item slot to prevent evolution until you manually remove it.
+- **Friendship** - Pokémon build friendship over time through feeding and catching; shown in the Pokédex.
+- **Branching evolutions** - Eevee evolves into 8 forms via evolution stones.
+- **Day/Night cycle, Seasons & Dynamic Weather** - Time-based visual tinting (with manual `Auto / Night / Day` override), nocturnal Pokémon activity & glowing fireflies at night, seasonal ambience (`Spring`, `Summer`, `Autumn`, `Winter`), and toggleable/auto-rotating weather effects (Clear, Rain, Snow, Cherry Blossoms).
+- **Keyboard Shortcuts & Quick In-Webview Controls** - Press `B` (Build Mode), `P` (Pokédex), `I` (Backpack), `S` (Item Shop), `T` (Tournament), `M` (Actions Menu), `1–4` (Throw Ball / Capture Ball / Watering Can / Candy), `?` / `H` (Help), and `Esc` (Close/Cancel).
+- **Trainer Card & Productivity Summary** - Open **Trainer Card** from the Actions menu to view your Trainer Rank (`Novice Trainer` to `Pokémon Champion`), daily streak, garden & PC Box team counts, houses built, coding activity (`saves`, `commits`, `pushes`), total Gold earned, and playtime.
+- **Coding Activity Rewards** - Earn gold and friendship by coding. File saves, Git commits (with a `+25%` Gold & `+1 ♥` bonus for Conventional Commits / bracketed tags), Git branch switches (`+15$`), Git pushes, successful VS Code build/test tasks (`+25$`), and fixing all workspace errors (`+10$`) grant rewards. Per-file, branch, and task cooldowns prevent abuse. All multipliers are configurable in settings.
+- **Pomodoro Focus Companion** - Start a 25-minute Focus Timer from Actions; completing a session rewards `+50$`, `+1 Rare Candy`, and `+10` friendship to all your Pokémon.
+- **Achievements & Badges** - 54 gym badges to earn, each tied to an achievement, from "feed your first candy" to "own all 8 Eevee evolutions". Locked badges show live progress bars; unlocking grants gold. Open **Badges** from the Actions menu.
+- **Daily Reward Calendar** - A monthly login calendar in the Badges menu: claim today's reward (gold, potions, candy, stones) each day you open VS Code. Miss a day and it stays missed - a full month earns a special badge. Resets every month.
+- **Pet Playdates, Daycare Eggs & Everstone Nature Inheritance** - Pokémon occasionally walk up to each other and play, reacting with matching emotes and earning friendship. High-friendship playdates can discover a Pokémon Egg (or buy a Mystery Egg in Actions), which hatches with a `+50 XP` & `120+ Friendship` hatch bonus and inherits the `nature` of any Everstone holder in the garden.
+- **Pokémon gift codes** - Share a single Pokémon with a friend: export a gift code to the clipboard, and they import it with one command.
+- **Settings Sync backup** - Your save is backed up through VS Code Settings Sync, so your Pokémon follow you to new machines automatically.
+- **Optional 8-bit Web Audio SFX & Lo-Fi Ambient Music** - Toggleable zero-asset retro chiptune sound effects (capture, petting, rewards, evolutions) and gentle Lo-Fi 8-bit ambient background music synthesized via Web Audio API from Actions.
+- **Canvas Particle Effects** - Lightweight pixel-art particles for hearts (feeding/petting), sparkles (captures/evolutions), `Zzz` (sleeping), and water splashes (swimming).
+- **8-direction movement & A* Pathfinding** - Pokémon walk in all directions with matching sprites, respect solid walls/fences/houses, and automatically route around water ponds using A* pathfinding (while Water-type Pokémon can swim inside ponds with animated water ripples).
+- **Poké Ball Capture, Tiers, Floor Persistence & Storage** - Choose between Poké Ball, Great Ball, Ultra Ball, and Master Ball tiers (higher tiers grant bonus friendship and Shiny odds on wild catches). Capture any pet or wild Pokémon to leave its Poké Ball on the garden floor, then click it to summon or pick it up into Backpack storage.
+- **Drag & Drop Evolution Stones, Everstone & Utility Held Items** - Drag evolution stones, an Everstone, or utility held items (`Soothe Bell` for +50% Friendship, `Leftovers` for post-battle HP regen, `Lucky Egg` for +50% XP, `Amulet Coin` for 2x battle Gold) from the Pokédex item tray or Backpack directly onto a Pokémon to evolve or equip it, and remove held items anytime.
+- **Daily Rotating Merchant (`Daily Deals -30%`)** - Browse 3 rotating discounted consumables each day in the Item Shop's Daily Deals section.
+- **Pokémon Houses, Autonomous Building & Neighbor Visits** - Build pixel-art houses (`wood`, `stone`, `tent`) for your Pokémon and upgrade them from Lv.1 to Lv.3 (adding flower boxes, mailboxes, animated chimney smoke, and stronger HP/Stamina rest bonuses). Pets autonomously gather wood from plants/decor, carry logs to their construction sites, rest at home, and visit neighboring Pokémon houses (autonomous or invited) for mutual Friendship bonuses.
+- **Interactive Pet Inspect HUD, Follow Leader (★), Friendly Sparring & Garden Tournament** - Click any Pokémon in the garden to pet it (`+friendship`), designate a **★ Pack Leader** so other Pokémon walk in formation behind it, start a friendly sparring match with animated elemental battle moves & projectiles (`Ember`, `Water Gun`, `Razor Leaf`, `Thunderbolt`, `Shadow Ball`, `Quick Attack`; `+15$` & `+25 XP`), rename it inline, capture it in a Poké Ball, manage its house, or remove its held stone. Enter the **Garden Tournament (NPC Trainer Cup)** from the Actions menu to pit a Pokémon's `ATK / DEF / SPD` stats against 3 NPC trainers for Gold, XP, and Friendship rewards.
+
+<div align="center"> Maybe I went a little too far with the features 👀 </div>
+
+## Settings
+
+- `pokemon-pets.background`: farm background theme
+- `pokemon-pets.scale`: pet scale (`Small`, `Medium`, `Big`)
+- `pokemon-pets.menuScale`: in-game menu scale (`Small`, `Default`, `Large`; default `Default`)
+- `pokemon-pets.wild`: toggles wild Pokémon spawning
+- `pokemon-pets.maxPokemon`: maximum number of Pokémon you can have at once (`6`, max `12`)
+- `pokemon-pets.dayNightCycle`: toggles the day/night visual tinting
+- `pokemon-pets.syncSaveBackup`: back up the save via VS Code Settings Sync (`true`)
+- `pokemon-pets.syncBackend`: multiplayer sync transport (`"lan"` default for zero-quota Office LAN P2P, `"cloudflare"`, or `"off"`)
+- `pokemon-pets.arenaBattleDurationSeconds`: duration in seconds of each Terminal Battle Arena duel (`0` default = random `30s`–`120s`, or `5`–`180`)
+- `pokemon-pets.telemetry`: toggles local stats tracking
+- `pokemon-pets.rewards.enabled`: toggles coding activity rewards (`true`)
+- `pokemon-pets.rewards.saveGold`: gold earned per file save (`2`)
+- `pokemon-pets.rewards.savesPerFriendship`: file saves needed for +1 friendship to a random pet (`10`)
+- `pokemon-pets.rewards.saveCooldownSeconds`: per-file cooldown to prevent spam (`120`)
+- `pokemon-pets.rewards.commitGold`: gold earned per Git commit (`100`, `0` disables)
+- `pokemon-pets.rewards.pushGold`: gold earned per Git push (`200`)
+- `pokemon-pets.rewards.pushCandy`: candy given to a random pet per Git push (`1`)
+- `pokemon-pets.rewards.pushFriendship`: friendship added to all pets per Git push (`5`)
+
+## Where to find it
+
+Open the **Explorer** panel and look for **Pokemon Pets**.
+
+If it is not visible:
+
+- `Ctrl+Shift+P` (Windows/Linux)
+- `Cmd+Shift+P` (macOS)
+
+Then run: **Focus on Pokemon Pets View**.
+
+## Key Technologies and Libraries
+
+- **TypeScript & VS Code Extension API** (`@types/vscode`) - Extension host lifecycle, commands, configuration, webview messaging, and Settings Sync backup.
+- **HTML5 Canvas 2D & Custom Pixel-Art Engine** (`media/core/`) - Double-buffered 20 FPS sprite rendering, pixel-perfect hit testing, A* grid pathfinding (`Navigation`), and procedural night lighting masks.
+- **Webpack & Terser** (`webpack`, `terser-webpack-plugin`) - Production bundling of the extension host.
+- **Vitest & ESLint** (`vitest`, `@typescript-eslint/*`) - Unit testing suite and static code analysis.
+
+## Development
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) v18+
+- [VS Code](https://code.visualstudio.com/)
+
+Press **F5** in VS Code to launch the Extension Development Host.
+
+### Scripts
+
+| Command                 | Description                    |
+| ----------------------- | ------------------------------ |
+| `npm run compile`       | Compile TypeScript             |
+| `npm run watch`         | Watch & compile                |
+| `npm run lint`          | Lint TypeScript source         |
+| `npm test`              | Run Vitest unit tests          |
+| `npm run test:coverage` | Run tests with coverage report |
+| `npm run bundle`        | Bundle production build        |
+
+### Running Tests & Coverage in Docker
+
+Run the full syntax check, TypeScript build, ESLint, and Vitest suite inside an isolated Node 22 Docker container:
+
+```bash
+./run_tests_docker.sh
+./run_tests_docker.sh --coverage
+```
+
+## Enjoying wPokemon?
+
+If you like this extension, please share it with your team and consider leaving a ⭐⭐⭐⭐⭐ rating on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)!
+
+You might also enjoy my other extensions under the **wpipe** publisher:
+
+- **[WPipe Tools](https://marketplace.visualstudio.com/items?itemName=wpipe.wpipe-vscode)** - Productivity and pipeline tooling for VS Code.
+
+## Running Unit Tests (Docker)
+
+All unit tests run inside an isolated Docker container using **Vitest** (`./run_tests_docker.sh`):
+
+```bash
+./run_tests_docker.sh
+```
+
+## Resource Consumption
+
+This extension is designed to be **lightweight** and won't slow down your editor:
+
+| Resource | Details |
+|---|---|
+| **Package size** | ~1.35 MB (compressed VSIX) |
+| **CPU** | 20 FPS game loop via `requestAnimationFrame`, only active when the panel is visible. VS Code automatically suspends hidden webviews. |
+| **Memory** | Minimal - sprite sheets are shared, no persistent connections or file watchers. |
+| **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
+| **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
+
+## Thanks & Credits
+
+- **[BOTPanzer](https://github.com/BOTPanzer)** - This project was inspired by their [Stardew Pets](https://marketplace.visualstudio.com/items?itemName=botpa.stardew-pets) extension for VS Code. Thank you for the amazing work and inspiration!
+
+### Sprite Credits
+
+All custom graphics not originating from official PMD games are licensed under [Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](http://creativecommons.org/licenses/by/4.0/).
+
+All sprites used in this project can be found at [PMD Sprite Collab](http://sprites.pmdcollab.org/).
+
+A full list of contributing artists is available at the [PMD Sprite Collab Contributors page](https://sprites.pmdcollab.org/#/Contributors).
+
+<!-- ## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE). -->
+
+## About the Project
+
+This project is a fan-made extension created for fun and experimentation.  
+It is **not affiliated with, endorsed by, or supported by** Nintendo, Game Freak, or The Pokémon Company.
+
+All Pokémon names, characters, images, and related assets are trademarks and copyrights of their respective owners.
+
+This project is **non-commercial** and is not intended to generate profit. It exists purely for learning, creativity, and for the community to enjoy.
