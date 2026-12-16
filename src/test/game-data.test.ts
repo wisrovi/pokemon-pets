@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Pokemons, WildPokemonSpecies, Consumables } from '../game-data';
+import { Pokemons, WildPokemonSpecies, Consumables, getDailyMerchantDeals } from '../game-data';
 
 describe('Pokemons', () => {
     const generations = Object.keys(Pokemons);
@@ -135,6 +135,18 @@ describe('Consumables', () => {
             const hasHp = typeof item.restoreHp === 'number' && item.restoreHp > 0;
             const hasSta = typeof item.restoreStamina === 'number' && item.restoreStamina > 0;
             expect(hasHp || hasSta).toBe(true);
+        }
+    });
+
+    it('returns 3 deterministic daily merchant deals with 30% discount', () => {
+        const d = new Date(2026, 11, 16);
+        const dealsA = getDailyMerchantDeals(d);
+        const dealsB = getDailyMerchantDeals(d);
+        expect(dealsA).toHaveLength(3);
+        expect(dealsA).toEqual(dealsB);
+        expect(new Set(dealsA.map(x => x.id)).size).toBe(3);
+        for (const deal of dealsA) {
+            expect(deal.discountPrice).toBeLessThan(deal.originalPrice);
         }
     });
 });
