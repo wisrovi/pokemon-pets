@@ -17,18 +17,13 @@ An interactive Pokémon pet garden for VS Code — collect, evolve, decorate, tr
 - **Webpack** (production bundle for the extension host)
 - **Vitest & Docker** (`./run_tests_docker.sh` isolated unit test runner)
 
-## Community & Feedback
+## Author, Community & Feedback
 
-A Discord server is available for discussions, bug reports, feature suggestions, and community voting.
+Maintained and evolved by **Wisrovi Rodriguez** ([`@wisrovi`](https://github.com/wisrovi)) — *AI Leader & Solutions Architect at eCaptureDtech* (Badajoz, Extremadura, Spain).
 
-Join the server here:  
-https://discord.gg/2wZWwZ8Egy
-
-Use the server to:
-- Report issues or bugs
-- Suggest new features
-- Vote on future additions
-- Discuss the extension with other users
+For bug reports, feature requests, or contributions, please use the official repository:
+- **GitHub Repository & Issues:** [github.com/wisrovi/pokemon-pets](https://github.com/wisrovi/pokemon-pets/issues)
+- **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)
 
 ## Features
 
@@ -143,14 +138,13 @@ Run the full syntax check, TypeScript build, ESLint, and Vitest suite inside an 
 ./run_tests_docker.sh --coverage
 ```
 
-## Enjoying Pokemon Pets?
+## Enjoying wPokemon?
 
-If you like this extension, please share it with your friends and consider leaving a ⭐⭐⭐⭐⭐ rating on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=AnasFiguigui.pokemon-pets)!
+If you like this extension, please share it with your team and consider leaving a ⭐⭐⭐⭐⭐ rating on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)!
 
-You might also enjoy my other extensions:
+You might also enjoy my other extensions under the **wpipe** publisher:
 
-- **[Dark Reign Themes](https://marketplace.visualstudio.com/items?itemName=AnasFiguigui.dark-reign-theme)** - A collection of dark themes for VS Code.
-- **[Kaomoji Status](https://marketplace.visualstudio.com/items?itemName=AnasFiguigui.kaomoji-status)** - Fun kaomoji in your status bar.
+- **[WPipe Tools](https://marketplace.visualstudio.com/items?itemName=wpipe.wpipe-vscode)** - Productivity and pipeline tooling for VS Code.
 
 ## Resource Consumption
 
@@ -158,7 +152,7 @@ This extension is designed to be **lightweight** and won't slow down your editor
 
 | Resource | Details |
 |---|---|
-| **Package size** | ~450 KB (compressed VSIX) |
+| **Package size** | ~1.35 MB (compressed VSIX) |
 | **CPU** | 20 FPS game loop via `requestAnimationFrame`, only active when the panel is visible. VS Code automatically suspends hidden webviews. |
 | **Memory** | Minimal - sprite sheets are shared, no persistent connections or file watchers. |
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
