@@ -2908,6 +2908,13 @@ function toggleFocusTimer() {
         if (label) { label.innerText = `Sound SFX: ${onState ? 'ON' : 'OFF'}`; }
         Game.showMessage(`Sound SFX: ${onState ? 'ON' : 'OFF'}`);
     });
+    on('actionsMusicBtn', () => {
+        if (typeof AmbientMusic === 'undefined') { return; }
+        const onState = AmbientMusic.toggle();
+        const label = document.getElementById('actionsMusicLabel');
+        if (label) { label.innerText = `Lo-Fi BGM: ${onState ? 'ON' : 'OFF'}`; }
+        Game.showMessage(`Lo-Fi BGM: ${onState ? 'ON' : 'OFF'}`);
+    });
     on('focusTimerBadge', () => stopFocusTimer());
 
     //Badges menu
