@@ -27,6 +27,8 @@ export type Pet = {
     isShiny?: boolean;
     /** True when this Pokémon is marked as the player's personal Raider for team cross-garden battles. */
     isRaider?: boolean;
+    /** Epoch timestamp until which this Pokémon has the Well-Rested night-house bonus. */
+    restedUntilMs?: number;
 };
 
 /** Returns the effective level (0-100) from explicit XP level and candyFed. */
