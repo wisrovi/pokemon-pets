@@ -68,4 +68,85 @@ describe('LAN P2P zero-server team raid transport', () => {
             defender.stop();
         }
     });
+
+    /**
+     * Validates that scanLocalhostPorts() automatically discovers another
+     * instance bound on 127.0.0.1:47822..47831 via GET /ping even when
+     * UDP multicast is disabled.
+     */
+    it('discovers same-host peers via localhost port scan without UDP multicast', async () => {
+        const scanTeam = `DUEL_LAN_${Date.now()}`;
+        const peerA = new LanP2PService(
+            () => ({ teamCode: scanTeam, trainerId: 'a@pc', displayName: 'WinA', raider: null }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: false, defenderName: 'Pika', defenderSpecie: 'pikachu', summary: 'ok' }),
+            () => {},
+        );
+        const peerB = new LanP2PService(
+            () => ({ teamCode: scanTeam, trainerId: 'b@pc', displayName: 'WinB', raider: null }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: true, defenderName: 'Eevee', defenderSpecie: 'eevee', summary: 'ok' }),
+            () => {},
+        );
+        try {
+            const portA = await peerA.start(false);
+            const portB = await peerB.start(false);
+            assert.ok(portA >= 47822 && portB >= 47822 && portA !== portB);
+
+            await peerA.scanLocalhostPorts();
+            const found = peerA.getActivePeers();
+            assert.strictEqual(found.length, 1);
+            assert.strictEqual(found[0].displayName, 'WinB');
+            assert.strictEqual(found[0].port, portB);
+        } finally {
+            peerA.stop();
+            peerB.stop();
+        }
+    });
+
+    /**
+     * Validates that two isolated instances (e.g. host VS Code + Docker code-server)
+     * discover each other and exchange raids + outcomes via the built-in LAN Hub.
+     */
+    it('discovers peers and delivers raids across isolated networks via built-in LAN Hub', async () => {
+        const received: LanIncomingRaid[] = [];
+        const outcomes: LanRaidOutcome[] = [];
+        const hubPort = 47991;
+
+        const hostWin = new LanP2PService(
+            () => ({ teamCode: 'HUB_TEAM', trainerId: 'host@pc', displayName: 'HostVSCode', raider: null }),
+            async (raid) => {
+                received.push(raid);
+                return { raidId: raid.raidId, defenderWon: false, defenderName: 'Pikachu', defenderSpecie: 'pikachu', summary: 'Host raided!' };
+            },
+            () => {},
+        );
+        const containerWin = new LanP2PService(
+            () => ({ teamCode: 'HUB_TEAM', trainerId: 'cs2@docker', displayName: 'ContainerCS2', raider: { specie: 'chikorita', name: 'Chikorita', power: 40 } }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: true, defenderName: 'Guard', defenderSpecie: 'eevee', summary: 'ok' }),
+            (o) => outcomes.push(o),
+        );
+
+        try {
+            await hostWin.start(false);
+            await containerWin.start(false);
+            const h1 = await hostWin.tryStartOrAttachHub(hubPort);
+            const h2 = await containerWin.tryStartOrAttachHub(hubPort);
+            assert.ok(h1 && h2);
+
+            await hostWin.syncWithHub();
+            await containerWin.syncWithHub();
+            assert.strictEqual(containerWin.getActivePeers().length, 1);
+
+            const sent = await containerWin.sendRaidToPeer({ specie: 'chikorita', name: 'Chikorita', power: 40 }, hostWin.instanceId);
+            assert.strictEqual(sent.ok, true);
+
+            await hostWin.syncWithHub();
+            await containerWin.syncWithHub();
+            assert.strictEqual(received.length, 1);
+            assert.strictEqual(outcomes.length, 1);
+            assert.strictEqual(outcomes[0].defenderName, 'Pikachu');
+        } finally {
+            containerWin.stop();
+            hostWin.stop();
+        }
+    });
 });
