@@ -1607,16 +1607,6 @@ class Game {
         //Clear canvas
         this.contextBuffer.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
 
-        if (this.isArenaMode) {
-            const w = this.canvasBuffer.width;
-            const h = this.canvasBuffer.height;
-            const floorH = Math.min(18, Math.max(10, Math.round(h * 0.22)));
-            this.contextBuffer.fillStyle = 'rgba(46, 125, 50, 0.55)';
-            this.contextBuffer.fillRect(0, h - floorH, w, floorH);
-            this.contextBuffer.fillStyle = 'rgba(129, 199, 132, 0.45)';
-            this.contextBuffer.fillRect(0, h - floorH, w, 2);
-        }
-
         //Apply world camera offset
         this.contextBuffer.save();
         this.contextBuffer.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
