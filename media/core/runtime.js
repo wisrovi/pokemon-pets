@@ -1280,6 +1280,10 @@ class ParticleSystem {
 class ProjectileSystem {
     static #projectiles = [];
 
+    static clear() {
+        this.#projectiles = [];
+    }
+
     static getMoveForSpecies(species) {
         const s = (species || '').toLowerCase();
         if (/(charmander|charmeleon|charizard|vulpix|ninetales|growlithe|arcanine|ponyta|rapidash|cyndaquil|quilava|typhlosion|torchic|combusken|blaziken|chimchar|fennekin|litten)/.test(s)) {
@@ -1607,6 +1611,30 @@ class Game {
         //Clear canvas
         this.contextBuffer.clearRect(0, 0, this.canvasBuffer.width, this.canvasBuffer.height);
 
+        // Draw crisp pixel-art Battle Arena stage in terminal-arena mode
+        if (this.isArenaMode) {
+            const cw = this.canvasBuffer.width;
+            const ch = this.canvasBuffer.height;
+            const floorTop = Math.max(24, ch - 46);
+            const skyGrad = this.contextBuffer.createLinearGradient(0, 0, 0, floorTop);
+            skyGrad.addColorStop(0, '#dff3ff');
+            skyGrad.addColorStop(1, '#f4fbff');
+            this.contextBuffer.fillStyle = skyGrad;
+            this.contextBuffer.fillRect(0, 0, cw, floorTop);
+
+            this.contextBuffer.fillStyle = '#7ed957';
+            this.contextBuffer.fillRect(0, floorTop, cw, 6);
+            this.contextBuffer.fillStyle = '#5ab543';
+            this.contextBuffer.fillRect(0, floorTop + 6, cw, ch - (floorTop + 6));
+            this.contextBuffer.fillStyle = 'rgba(255, 255, 255, 0.32)';
+            this.contextBuffer.fillRect(Math.floor(cw / 2) - 1, floorTop + 8, 2, ch - (floorTop + 12));
+            this.contextBuffer.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            this.contextBuffer.lineWidth = 2;
+            this.contextBuffer.beginPath();
+            this.contextBuffer.ellipse(cw / 2, floorTop + 20, Math.min(44, cw * 0.14), 10, 0, 0, Math.PI * 2);
+            this.contextBuffer.stroke();
+        }
+
         //Apply world camera offset
         this.contextBuffer.save();
         this.contextBuffer.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
@@ -1709,7 +1737,7 @@ class Game {
     static markSortDirty() { this.#sortDirty = true; }
     static invalidateObstacles() { this.#obstaclesCacheFrame = -1; }
     static getObstacles(allowWater = false, allowFlying = false) {
-        if (typeof Navigation === 'undefined') { return []; }
+        if (this.isArenaMode || typeof Navigation === 'undefined') { return []; }
         if (this.#obstaclesCacheFrame !== this.#frames) {
             const all = [...this.#decoration, ...this.#houses, ...this.#gyms];
             this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false, allowFlying: false });
