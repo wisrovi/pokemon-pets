@@ -1,5 +1,44 @@
 import * as http from 'node:http';
 import * as https from 'node:https';
+import * as os from 'node:os';
+
+export const DEFAULT_CLOUD_WORKER_URL = 'https://wpokemon-team-worker.wisrovi-rodriguez.workers.dev';
+
+export type DefaultCloudIdentity = {
+    workerUrl: string;
+    trainerId: string;
+    trainerName: string;
+    token: string;
+};
+
+/**
+ * Computes automatic zero-config Cloud identity from local OS user and hostname.
+ */
+export function getDefaultCloudIdentity(
+    username?: string,
+    hostname?: string,
+): DefaultCloudIdentity {
+    let resolvedUser = (username ?? '').trim();
+    if (!resolvedUser) {
+        try {
+            resolvedUser = os.userInfo().username.trim();
+        } catch {
+            resolvedUser = (process.env.USER || process.env.USERNAME || 'trainer').trim();
+        }
+    }
+    if (!resolvedUser) {
+        resolvedUser = 'trainer';
+    }
+    const resolvedHost = (hostname ?? os.hostname() ?? 'localhost').trim() || 'localhost';
+    const shortHost = resolvedHost.slice(0, 6);
+    const token = resolvedHost.length >= 6 ? resolvedHost : resolvedHost.padEnd(6, '_');
+    return {
+        workerUrl: DEFAULT_CLOUD_WORKER_URL,
+        trainerId: `${resolvedUser}@${shortHost}`,
+        trainerName: resolvedUser,
+        token,
+    };
+}
 
 export type CloudConfig = {
     workerUrl: string;
