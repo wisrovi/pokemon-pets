@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computePlantPhase, GROWTH_MULCH_MULTIPLIER } from '../plant-growth';
+import { computePlantPhase, GROWTH_MULCH_MULTIPLIER, GREENHOUSE_MULTIPLIER } from '../plant-growth';
 import type { PlantInstance } from '../models';
 import type { PlantType } from '../game-data';
 
@@ -73,5 +73,14 @@ describe('computePlantPhase', () => {
         const start = 1_000_000_000_000;
         const result = computePlantPhase(plantAt(2, start), plantType, start - HOUR_MS);
         expect(result.phase).toBe(2);
+    });
+
+    it('accelerates growth when near a Greenhouse Pot', () => {
+        const start = 1_000_000_000_000;
+        const needed = 1 * GREENHOUSE_MULTIPLIER * HOUR_MS;
+        const outside = computePlantPhase(plantAt(0, start), plantType, start + needed, false);
+        const inside = computePlantPhase(plantAt(0, start), plantType, start + needed, true);
+        expect(outside.phase).toBe(0);
+        expect(inside.phase).toBe(1);
     });
 });
