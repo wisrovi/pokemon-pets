@@ -8,10 +8,20 @@ export type TimeOfDay = 'day' | 'night';
  */
 export class DayNightCycle {
 
-    /** Returns the current time of day. */
-    public static getTimeOfDay(date: Date = new Date()): TimeOfDay {
+    /** Returns the current time of day with configurable night start/end hours. */
+    public static getTimeOfDay(
+        date: Date = new Date(),
+        nightStartHour: number = 20,
+        nightEndHour: number = 6,
+    ): TimeOfDay {
         const hour = date.getHours();
-        return (hour >= 6 && hour < 20) ? 'day' : 'night';
+        const start = Math.max(0, Math.min(23, Math.floor(nightStartHour)));
+        const end = Math.max(0, Math.min(23, Math.floor(nightEndHour)));
+        if (start === end) { return 'day'; }
+        if (start > end) {
+            return (hour >= end && hour < start) ? 'day' : 'night';
+        }
+        return (hour >= start && hour < end) ? 'night' : 'day';
     }
 
     /** Returns the overlay opacity for the given time of day. */
@@ -29,8 +39,12 @@ export class DayNightCycle {
      * Picks a random wild Pokémon eligible for the current time of day.
      * Night-only species only appear at night; non night-only appear anytime.
      */
-    public static pickWildPokemon(date: Date = new Date()): string | undefined {
-        const timeOfDay = this.getTimeOfDay(date);
+    public static pickWildPokemon(
+        date: Date = new Date(),
+        nightStartHour: number = 20,
+        nightEndHour: number = 6,
+    ): string | undefined {
+        const timeOfDay = this.getTimeOfDay(date, nightStartHour, nightEndHour);
         const eligible = WildPokemonSpecies.filter(
             entry => !entry.nightOnly || timeOfDay === 'night',
         );
