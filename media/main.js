@@ -3045,6 +3045,8 @@ function pdLevel(pd) {
 
 if (document.body?.dataset?.mode === 'terminal_arena') {
     document.body.classList.add('terminal-arena');
+    document.body.removeAttribute('hide');
+    document.body.style.display = '';
     if (typeof Game.setArenaMode === 'function') { Game.setArenaMode(true); }
 }
 
@@ -3904,8 +3906,41 @@ function openTeamSyncModal(data) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
     if (!content) { return; }
-    if (title) { title.innerText = '🌐 Team Sync & Cloudflare Raids'; }
+    if (title) {
+        title.innerText = data.backend === 'lan' ? '🌐 Office LAN Raids (P2P · 0 Cloud Quota)' : '🌐 Team Sync & Cloudflare Raids';
+    }
     content.innerHTML = '';
+
+    if (data.backend === 'lan') {
+        const lanInfo = document.createElement('div');
+        lanInfo.classList.add('ballModalInfo');
+        lanInfo.innerText = `📡 LAN P2P Active (Cloudflare OFF) · Listening port :${data.lanPort ?? '?'}`;
+        content.appendChild(lanInfo);
+
+        const peers = Array.isArray(data.lanPeers) ? data.lanPeers : [];
+        if (peers.length > 0) {
+            for (const p of peers) {
+                const row = document.createElement('div');
+                row.classList.add('ballModalInfo');
+                row.innerText = `🟢 ${p.displayName} (${p.host}:${p.port})`;
+                content.appendChild(row);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.classList.add('menuButton');
+                btn.innerText = `⚔ Raid ${p.displayName} (:${p.port})`;
+                btn.onclick = () => {
+                    Menus.close();
+                    vscode.postMessage({ type: 'force_raid', targetId: p.instanceId });
+                };
+                content.appendChild(btn);
+            }
+        } else if (data.configured) {
+            const waitDiv = document.createElement('div');
+            waitDiv.classList.add('ballModalInfo');
+            waitDiv.innerText = `Scanning LAN for teammates in '${data.teamCode}'...`;
+            content.appendChild(waitDiv);
+        }
+    }
 
     if (data.configured && data.sync) {
         const s = data.sync;
