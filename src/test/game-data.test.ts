@@ -116,7 +116,7 @@ describe('Consumables', () => {
             expect(typeof item.price).toBe('number');
             expect(item.price).toBeGreaterThan(0);
             expect(typeof item.description).toBe('string');
-            expect(['candy', 'stone', 'food', 'potion', 'mulch']).toContain(item.category);
+            expect(['candy', 'stone', 'held', 'food', 'potion', 'mulch']).toContain(item.category);
         }
     });
 
