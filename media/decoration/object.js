@@ -8,6 +8,7 @@ class Decoration extends GameObject {
     #isBridge = false;
     #isGate = false;
     #gateOpen = false;
+    #toyType = null;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -19,6 +20,7 @@ class Decoration extends GameObject {
     get isBridge() { return this.#isBridge; }
     get isGate() { return this.#isGate; }
     get isOpen() { return this.#gateOpen; }
+    get toyType() { return this.#toyType; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -45,6 +47,7 @@ class Decoration extends GameObject {
         if (preset.isLamp === true) this.#isLamp = true;
         if (preset.isBridge === true) this.#isBridge = true;
         if (preset.isGate === true) this.#isGate = true;
+        if (typeof preset.toyType === 'string') this.#toyType = preset.toyType;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
             this.#isWater = true;
         }
@@ -127,6 +130,20 @@ class Decoration extends GameObject {
     }
 
     mouseDown(pos) {
+        // Interactive furniture / toy outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#toyType) {
+            if (Game.pets.length > 0) {
+                const pet = Game.pets[Util.randomExclusive(Game.pets.length)];
+                const target = new Vec2(
+                    Util.clamp(this.pos.x - Math.floor((pet.size.x - 16) / 2), 0, pet.maxPosX),
+                    Util.clamp(this.pos.y - (pet.size.y - 16), 0, pet.maxPosY)
+                );
+                pet.ai.moveTowards(target);
+                Game.showMessage(`${pet.name} is heading to the ${this.name}!`);
+            }
+            return true;
+        }
+
         if (!Game.isAction(Action.DECOR)) return false;
 
         switch (DecorMode.action) {
@@ -151,6 +168,20 @@ class Decoration extends GameObject {
             this.#gateOpen = !this.#gateOpen;
             if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
             Game.showMessage(this.#gateOpen ? 'Gate opened' : 'Gate closed');
+            return true;
+        }
+
+        // Interactive furniture / toy outside build mode
+        if (!Game.isAction(Action.DECOR) && this.#toyType) {
+            if (Game.pets.length > 0) {
+                const pet = Game.pets[Util.randomExclusive(Game.pets.length)];
+                const target = new Vec2(
+                    Util.clamp(this.pos.x - Math.floor((pet.size.x - 16) / 2), 0, pet.maxPosX),
+                    Util.clamp(this.pos.y - (pet.size.y - 16), 0, pet.maxPosY)
+                );
+                pet.ai.moveTowards(target);
+                Game.showMessage(`${pet.name} is heading to the ${this.name}!`);
+            }
             return true;
         }
 
@@ -219,11 +250,40 @@ class Decoration extends GameObject {
     }
 
     isPosInSprite(pos, canvas, ctx) {
-        if (this.#isBridge || this.#isGate) { return this.isPosInBounds(pos); }
+        if (this.#isBridge || this.#isGate || this.#toyType) { return this.isPosInBounds(pos); }
         return super.isPosInSprite(pos, canvas, ctx);
     }
 
     draw(ctx, options = {}) {
+        if (this.#toyType) {
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            const x = Math.round(pos.x);
+            const y = Math.round(pos.y);
+            if (this.#toyType === 'bowl') {
+                ctx.fillStyle = '#c0392b';
+                ctx.fillRect(x + 2, y + 7, 12, 6);
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(x + 3, y + 6, 10, 2);
+                ctx.fillStyle = '#d35400';
+                ctx.fillRect(x + 5, y + 5, 6, 2);
+            } else if (this.#toyType === 'cushion') {
+                ctx.fillStyle = '#2980b9';
+                ctx.fillRect(x + 1, y + 5, 14, 9);
+                ctx.fillStyle = '#5dade2';
+                ctx.fillRect(x + 3, y + 6, 10, 6);
+                ctx.fillStyle = '#f1c40f';
+                ctx.fillRect(x + 7, y + 8, 2, 2);
+            } else if (this.#toyType === 'trampoline') {
+                ctx.fillStyle = '#7f8c8d';
+                ctx.fillRect(x + 1, y + 10, 2, 4);
+                ctx.fillRect(x + 13, y + 10, 2, 4);
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(x + 1, y + 6, 14, 5);
+                ctx.fillStyle = '#3498db';
+                ctx.fillRect(x + 3, y + 7, 10, 3);
+            }
+            return;
+        }
         if (this.#isGate) {
             const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
             const x = Math.round(pos.x);
