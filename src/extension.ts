@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
-import { CloudSyncService, type CloudConfig, type IncomingRaid } from './cloud-sync';
+import { CloudSyncService, getDefaultCloudIdentity, type CloudConfig, type IncomingRaid } from './cloud-sync';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
 import { WebViewProvider } from './webview-provider';
@@ -2039,14 +2039,16 @@ function handleRemoveGym(message: any): void {
 
 function readCloudConfig(): CloudConfig | null {
     const cfg = vscode.workspace.getConfiguration('pokemon-pets');
-    const workerUrl = (cfg.get<string>('cloudWorkerUrl', '') ?? '').trim();
+    const defaults = getDefaultCloudIdentity();
+    const workerUrl = (cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl;
     const teamCode = (cfg.get<string>('teamCode', '') ?? '').trim();
-    const trainerId = (cfg.get<string>('trainerId', '') ?? '').trim();
-    const trainerName = (cfg.get<string>('trainerName', '') ?? '').trim() || trainerId;
-    if (!workerUrl || !teamCode || !trainerId || cachedCloudToken.length < 6) {
+    const trainerId = (cfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId;
+    const trainerName = (cfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName;
+    const token = cachedCloudToken.length >= 6 ? cachedCloudToken : defaults.token;
+    if (!teamCode) {
         return null;
     }
-    return { workerUrl, teamCode, trainerId, trainerName, token: cachedCloudToken };
+    return { workerUrl, teamCode, trainerId, trainerName, token };
 }
 
 function getActiveRaiderPayload(): { specie: string; name: string; power: number } | null {
@@ -2233,23 +2235,50 @@ function handleToggleRaider(message: any): void {
     });
 }
 
-async function handleSaveCloudSetup(message: any): Promise<void> {
-    const workerUrl = typeof message.workerUrl === 'string' ? message.workerUrl.trim() : '';
-    const teamCode = typeof message.teamCode === 'string' ? message.teamCode.trim() : '';
-    const trainerId = typeof message.trainerId === 'string' ? message.trainerId.trim() : '';
-    const trainerName = typeof message.trainerName === 'string' ? message.trainerName.trim() : '';
-    const token = typeof message.token === 'string' ? message.token.trim() : '';
-
+async function ensureAutoCloudConfig(teamCodeOverride?: string): Promise<void> {
     const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const defaults = getDefaultCloudIdentity();
+    const workerUrl = (cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl;
+    const trainerId = (cfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId;
+    const trainerName = (cfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName;
+    const token = cachedCloudToken.length >= 6 ? cachedCloudToken : defaults.token;
+
+    await cfg.update('cloudWorkerUrl', workerUrl, vscode.ConfigurationTarget.Global);
+    await cfg.update('trainerId', trainerId, vscode.ConfigurationTarget.Global);
+    await cfg.update('trainerName', trainerName, vscode.ConfigurationTarget.Global);
+    if (typeof teamCodeOverride === 'string' && teamCodeOverride.trim()) {
+        await cfg.update('teamCode', teamCodeOverride.trim().toUpperCase(), vscode.ConfigurationTarget.Global);
+    }
+    cachedCloudToken = token;
+    await extensionSecrets?.store('wpokemon.cloudToken', token);
+    await extensionGlobalState?.update('wpokemon.cloudTokenFallback', token);
+}
+
+async function handleSaveCloudSetup(message: any): Promise<void> {
+    const defaults = getDefaultCloudIdentity();
+    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const workerUrl = (typeof message.workerUrl === 'string' && message.workerUrl.trim())
+        ? message.workerUrl.trim()
+        : ((cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl);
+    const teamCode = typeof message.teamCode === 'string' ? message.teamCode.trim().toUpperCase() : '';
+    const trainerId = (typeof message.trainerId === 'string' && message.trainerId.trim())
+        ? message.trainerId.trim()
+        : ((cfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId);
+    const trainerName = (typeof message.trainerName === 'string' && message.trainerName.trim())
+        ? message.trainerName.trim()
+        : ((cfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName);
+    const explicitToken = typeof message.token === 'string' ? message.token.trim() : '';
+    const token = explicitToken.length >= 6
+        ? explicitToken
+        : (cachedCloudToken.length >= 6 ? cachedCloudToken : defaults.token);
+
     await cfg.update('cloudWorkerUrl', workerUrl, vscode.ConfigurationTarget.Global);
     await cfg.update('teamCode', teamCode, vscode.ConfigurationTarget.Global);
     await cfg.update('trainerId', trainerId, vscode.ConfigurationTarget.Global);
     await cfg.update('trainerName', trainerName, vscode.ConfigurationTarget.Global);
-    if (token.length >= 6) {
-        cachedCloudToken = token;
-        await extensionSecrets?.store('wpokemon.cloudToken', token);
-        await extensionGlobalState?.update('wpokemon.cloudTokenFallback', token);
-    }
+    cachedCloudToken = token;
+    await extensionSecrets?.store('wpokemon.cloudToken', token);
+    await extensionGlobalState?.update('wpokemon.cloudTokenFallback', token);
     cloudSync?.resetRegistration();
     await syncCloudTick(true);
 }
@@ -2258,13 +2287,14 @@ async function handleRequestTeamSync(): Promise<void> {
     const cfg = readCloudConfig();
     if (!cfg || !cloudSync?.isConfigured()) {
         const vsCfg = vscode.workspace.getConfiguration('pokemon-pets');
+        const defaults = getDefaultCloudIdentity();
         webview.postMessage({
             type: 'team_sync_state',
             configured: false,
-            workerUrl: vsCfg.get<string>('cloudWorkerUrl', ''),
+            workerUrl: (vsCfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl,
             teamCode: vsCfg.get<string>('teamCode', ''),
-            trainerId: vsCfg.get<string>('trainerId', ''),
-            trainerName: vsCfg.get<string>('trainerName', ''),
+            trainerId: (vsCfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId,
+            trainerName: (vsCfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName,
         });
         return;
     }
@@ -2290,12 +2320,18 @@ async function handleCloudSaveUpload(): Promise<void> {
 }
 
 async function handleCreateTeam(message: any): Promise<void> {
-    if (!cloudSync?.isConfigured()) {
-        webview.postMessage({ type: 'show_message', text: 'Save Worker URL, Trainer ID & Token first!' });
+    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
+    const name = (typeof message.name === 'string' && message.name.trim()) ? message.name.trim() : code;
+    if (!code) {
+        webview.postMessage({ type: 'show_message', text: 'Enter a group name/code first!' });
         return;
     }
-    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
-    const name = typeof message.name === 'string' ? message.name.trim() : code;
+    await ensureAutoCloudConfig(code);
+    cloudSync?.resetRegistration();
+    if (!cloudSync?.isConfigured()) {
+        webview.postMessage({ type: 'show_message', text: 'Could not initialize cloud identity.' });
+        return;
+    }
     const res = await cloudSync.createTeam(code, name, true);
     if (!res.ok) {
         webview.postMessage({ type: 'show_message', text: `❌ ${res.error ?? 'Could not create group'}` });
@@ -2309,11 +2345,17 @@ async function handleCreateTeam(message: any): Promise<void> {
 }
 
 async function handleJoinTeam(message: any): Promise<void> {
-    if (!cloudSync?.isConfigured()) {
-        webview.postMessage({ type: 'show_message', text: 'Save Worker URL, Trainer ID & Token first!' });
+    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
+    if (!code) {
+        webview.postMessage({ type: 'show_message', text: 'Enter a group name/code first!' });
         return;
     }
-    const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
+    await ensureAutoCloudConfig(code);
+    cloudSync?.resetRegistration();
+    if (!cloudSync?.isConfigured()) {
+        webview.postMessage({ type: 'show_message', text: 'Could not initialize cloud identity.' });
+        return;
+    }
     const res = await cloudSync.joinTeam(code);
     if (!res.ok) {
         webview.postMessage({ type: 'show_message', text: `❌ ${res.error ?? 'Group not found'}` });
