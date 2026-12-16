@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { Pokemons, Consumables, PlantTypes, type Consumable, type PlantType } from './game-data';
+import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, grantPetXp } from './models';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
 import { SaveManager, DEFAULT_MAX_POKEMONS, HARD_CAP_POKEMONS, MAX_MONEY } from './save-manager';
@@ -144,8 +144,14 @@ function getRewardsConfig(): CodingRewardsConfig {
 function addFriendship(petIndex: number, amount: number): void {
     const pet = saveManager.save.pets[petIndex];
     if (!pet) { return; }
-    pet.friendship = Math.min(MAX_FRIENDSHIP, (pet.friendship ?? 0) + amount);
+    const effective = pet.heldItem === 'soothe_bell' ? Math.ceil(amount * 1.5) : amount;
+    pet.friendship = Math.min(MAX_FRIENDSHIP, (pet.friendship ?? 0) + effective);
     saveManager.scheduleSave();
+}
+
+function grantPetXpWithItem(pet: Pet, amount: number): { leveledUp: boolean; newLevel: number } {
+    const effective = pet.heldItem === 'lucky_egg' ? Math.ceil(amount * 1.5) : amount;
+    return grantPetXp(pet, effective);
 }
 
 /** Adds gold through the save-manager clamp and tells the webview + telemetry. */
@@ -1252,12 +1258,15 @@ function handleSparringComplete(message: any): void {
 
     addFriendship(indexA, 4);
     addFriendship(indexB, 4);
-    const lvA = grantPetXp(petA, 25);
-    const lvB = grantPetXp(petB, 25);
+    const lvA = grantPetXpWithItem(petA, 25);
+    const lvB = grantPetXpWithItem(petB, 25);
+    if (petA.heldItem === 'leftovers') { petA.hp = Math.min(getMaxHp(petA), (petA.hp ?? getMaxHp(petA)) + 10); }
+    if (petB.heldItem === 'leftovers') { petB.hp = Math.min(getMaxHp(petB), (petB.hp ?? getMaxHp(petB)) + 10); }
     checkAndHandleHeldItemEvolution(indexA);
     checkAndHandleHeldItemEvolution(indexB);
 
-    const reward = 15;
+    const hasAmulet = petA.heldItem === 'amulet_coin' || petB.heldItem === 'amulet_coin';
+    const reward = hasAmulet ? 30 : 15;
     saveManager.updateMoney(saveManager.save.money + reward);
     telemetry.trackGoldEarned(reward);
     addProgress('goldEarnedTotal', reward);
@@ -1355,6 +1364,15 @@ function handleUseStone(consumable: Consumable, petIndex: unknown, currentCount:
             type: 'show_message',
             text: `${pet.name} already holds ${heldInfo?.name ?? pet.heldItem}! Remove it first.`,
         });
+        return;
+    }
+    if (UTILITY_HELD_ITEMS.has(consumable.id)) {
+        pet.heldItem = consumable.id;
+        saveManager.updateInventory(consumable.id, currentCount - 1);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
+        refreshPokedex();
+        webview.postMessage({ type: 'show_message', text: `${pet.name} equipped ${consumable.name}!` });
         return;
     }
     const result = evolution.useItem(petIndex, consumable.id);
@@ -1743,7 +1761,7 @@ function handleShrineBlessing(message: any): void {
     }
     lastShrineBlessingAt = now;
     for (const pet of saveManager.save.pets) {
-        grantPetXp(pet, 15);
+        grantPetXpWithItem(pet, 15);
         const maxHp = getMaxHp(pet);
         const maxSta = getMaxStamina(pet);
         pet.hp = Math.min(maxHp, (pet.hp ?? maxHp) + 10);
@@ -1797,9 +1815,13 @@ function handleRunTournament(message: any): void {
     }
 
     const champion = wonRounds === rounds.length;
-    const rewardGold = wonRounds === 3 ? 80 : wonRounds === 2 ? 45 : wonRounds === 1 ? 20 : 5;
+    const baseGold = wonRounds === 3 ? 80 : wonRounds === 2 ? 45 : wonRounds === 1 ? 20 : 5;
+    const rewardGold = pet.heldItem === 'amulet_coin' ? baseGold * 2 : baseGold;
     const xpGain = wonRounds === 3 ? 50 : wonRounds === 2 ? 35 : wonRounds === 1 ? 20 : 10;
-    const lvRes = grantPetXp(pet, xpGain);
+    const lvRes = grantPetXpWithItem(pet, xpGain);
+    if (pet.heldItem === 'leftovers') {
+        pet.hp = Math.min(getMaxHp(pet), (pet.hp ?? getMaxHp(pet)) + 10);
+    }
     if (wonRounds > 0) {
         addFriendship(petIndex, wonRounds * 2);
     }
@@ -1832,8 +1854,8 @@ function handleHouseNeighborVisit(message: any): void {
     const visitor = saveManager.save.pets[visitorIndex];
     if (!visitor || visitor.name === ownerName) { return; }
 
-    visitor.friendship = Math.min(255, (visitor.friendship ?? 0) + 2);
-    grantPetXp(visitor, 15);
+    visitor.friendship = Math.min(255, (visitor.friendship ?? 0) + (visitor.heldItem === 'soothe_bell' ? 3 : 2));
+    grantPetXpWithItem(visitor, 15);
     const owner = saveManager.save.pets.find(p => p.name === ownerName);
     if (owner) {
         owner.friendship = Math.min(255, (owner.friendship ?? 0) + 2);
