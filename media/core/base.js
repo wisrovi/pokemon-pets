@@ -223,7 +223,12 @@ class Cursor {
     static #posScaled = new Vec2(); //Cached scaled position
 
     static get pos() { return this.#pos; }
-    static get posScaled() { return this.#posScaled; }
+    static get screenPosScaled() { return this.#posScaled; }
+    static get posScaled() {
+        const cx = (typeof Game !== 'undefined' && Game.camera) ? Math.round(Game.camera.x) : 0;
+        const cy = (typeof Game !== 'undefined' && Game.camera) ? Math.round(Game.camera.y) : 0;
+        return new Vec2(this.#posScaled.x + cx, this.#posScaled.y + cy);
+    }
 
     static moveToXY(x, y) {
         this.#pos.x = x;
