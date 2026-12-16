@@ -16,12 +16,25 @@ class Navigation {
         'vaporeon',
     ]);
 
+    static FLYING_SPECIES = new Set([
+        'charizard', 'butterfree', 'beedrill', 'pidgey', 'pidgeotto', 'pidgeot',
+        'zubat', 'golbat', 'crobat', 'gyarados', 'dragonite', 'togetic', 'rayquaza',
+    ]);
+
     /**
      * Returns true if the given species or form name is a Water-type capable of swimming in ponds.
      */
     static isWaterSpecies(name) {
         if (typeof name !== 'string') { return false; }
         return Navigation.WATER_SPECIES.has(name.trim().toLowerCase());
+    }
+
+    /**
+     * Returns true if the given species or form name can fly over low fences and water.
+     */
+    static isFlyingSpecies(name) {
+        if (typeof name !== 'string') { return false; }
+        return Navigation.FLYING_SPECIES.has(name.trim().toLowerCase());
     }
 
     /**
@@ -49,6 +62,7 @@ class Navigation {
         const rects = [];
         if (!Array.isArray(decorations)) { return rects; }
         const allowWater = Boolean(options && options.allowWater);
+        const allowFlying = Boolean(options && options.allowFlying);
 
         // Collect bridge rects first so water tiles covered by bridges become walkable
         const bridges = [];
@@ -72,10 +86,11 @@ class Navigation {
             const isWater = Boolean(decor.isWater);
             const isGround = decor.sortingLayer < 0;
             if (isGround && !isWater) { continue; }
-            if (isWater && allowWater) { continue; }
+            if (isWater && (allowWater || allowFlying)) { continue; }
 
             const w = decor.size?.x ?? 16;
             const h = decor.size?.y ?? 16;
+            if (allowFlying && h <= 20) { continue; }
             const x = decor.pos?.x ?? 0;
             const y = decor.pos?.y ?? 0;
 
