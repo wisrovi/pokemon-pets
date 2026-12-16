@@ -1520,6 +1520,19 @@ function openStoreMenu() {
     //Build all categories into a fragment (single DOM insertion)
     const fragment = document.createDocumentFragment();
 
+    //Create Daily Deals category
+    const dealsElement = createStoreItem('Daily Deals (-30%)');
+    dealsElement.classList.add('storeCategoryButton');
+    const dealsIcon = document.createElement('img');
+    dealsIcon.src = `${Game.mediaURI}sprites/ui/gold.png`;
+    dealsIcon.alt = 'Daily Deals';
+    dealsElement.prepend(dealsIcon);
+    dealsElement.onclick = () => {
+        vscode.postMessage({ type: 'request_daily_deals' });
+        openStoreDailyDealsMenu();
+    };
+    fragment.appendChild(dealsElement);
+
     //Create consumables category
     const consumablesElement = createStoreItem('Consumables');
     consumablesElement.classList.add('storeCategoryButton');
@@ -1613,6 +1626,50 @@ function openStoreCategoryMenu(category) {
     }
     content.appendChild(fragment);
 
+    resetMenuScroll(content);
+    Menus.toggle('store', true);
+}
+
+let dailyDealsCache = [];
+
+function openStoreDailyDealsMenu() {
+    lastStoreView = { type: 'daily_deals' };
+    const content = document.getElementById('storeContent');
+    content.innerHTML = '';
+    content.classList.add('storeGrid');
+    content.classList.remove('groundTilesGrid');
+
+    const backButton = document.getElementById('storeBackBtn');
+    if (backButton) {
+        backButton.innerText = 'Back';
+        backButton.onclick = openStoreMenu;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const deal of dailyDealsCache) {
+        const item = ConsumableCatalogMap.get(deal.id);
+        if (!item) { continue; }
+        const element = createStoreItem(`${item.name} (-30%)`, deal.discountPrice, `Was ${deal.originalPrice}$ · ${item.stat}`);
+        const imgBox = document.createElement('div');
+        const img = document.createElement('div');
+        img.style.setProperty('--image', `url('./sprites/consumables.png')`);
+        img.style.setProperty('--width', '32px');
+        img.style.setProperty('--height', '32px');
+        img.style.setProperty('--scale', `${50 / 32}`);
+        img.style.setProperty('--spriteOffset', `${-item.spriteOffset.x}px ${-item.spriteOffset.y}px`);
+        imgBox.prepend(img);
+        element.prepend(imgBox);
+        element.onclick = () => {
+            if (Game.money < deal.discountPrice) {
+                Game.showMessage('Not enough gold!');
+                return;
+            }
+            vscode.postMessage({ type: 'buy_consumable', consumableId: item.id, quantity: 1, dailyDeal: true });
+            Game.showMessage(`Bought ${item.name} (Daily Deal)!`);
+        };
+        fragment.appendChild(element);
+    }
+    content.appendChild(fragment);
     resetMenuScroll(content);
     Menus.toggle('store', true);
 }
@@ -1924,6 +1981,12 @@ function handleGameMessage(message) {
             break;
         case 'tournament_result':
             renderTournamentResult(message);
+            break;
+        case 'daily_deals':
+            dailyDealsCache = Array.isArray(message.deals) ? message.deals : [];
+            if (Menus.current === 'store' && lastStoreView?.type === 'daily_deals') {
+                openStoreDailyDealsMenu();
+            }
             break;
         case 'day_night':
             lastAutoDayNight = { timeOfDay: message.timeOfDay, opacity: message.opacity };
