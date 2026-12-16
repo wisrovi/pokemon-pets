@@ -1822,7 +1822,10 @@ function handleGameMessage(message) {
             if (Menus.current === 'pokedex') { vscode.postMessage({ type: 'request_pokedex' }); }
             break;
         case 'day_night':
-            updateNightOverlay(message.timeOfDay, message.opacity);
+            lastAutoDayNight = { timeOfDay: message.timeOfDay, opacity: message.opacity };
+            if (timeOverride === 'auto') {
+                updateNightOverlay(message.timeOfDay, message.opacity);
+            }
             break;
         case 'evolution':
             enqueueEvolution(message);
@@ -1843,7 +1846,7 @@ function handleGameMessage(message) {
                 if (pd && metaEl) {
                     const lv = Math.min(pd.candyFed ?? 0, 100);
                     const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-                    metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+                    metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
                     if (unequipBtn) {
                         unequipBtn.hidden = !pd.heldItem;
                         if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -2122,6 +2125,8 @@ window.addEventListener('message', event => { // NOSONAR - VS Code webview; exte
 const LAMP_LIGHT_Y_OFFSET = 8;
 const nightOverlayEl = document.getElementById('night-overlay');
 const lampGlowEl = document.getElementById('lamp-glow');
+let timeOverride = 'auto';
+let lastAutoDayNight = { timeOfDay: 'day', opacity: 0 };
 
 function updateNightOverlay(timeOfDay, opacity) {
     Game.nightOverlayActive = timeOfDay === 'night';
@@ -2427,7 +2432,7 @@ function openPetInspectHud(petIndex) {
     if (pd) {
         const lv = Math.min(pd.candyFed ?? 0, 100);
         const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
-        metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+        metaEl.innerText = `Lv.${lv} · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
         if (unequipBtn) {
             unequipBtn.hidden = !pd.heldItem;
             if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -2613,6 +2618,22 @@ function toggleFocusTimer() {
         if (label) { label.innerText = `Season: ${Util.titleCase(next)}`; }
         Menus.close();
         Game.showMessage(`Season: ${Util.titleCase(next)}`);
+    });
+    on('actionsTimeBtn', () => {
+        const order = ['auto', 'night', 'day'];
+        const next = order[(order.indexOf(timeOverride) + 1) % order.length];
+        timeOverride = next;
+        const label = document.getElementById('actionsTime');
+        if (label) { label.innerText = `Time: ${Util.titleCase(next)}`; }
+        if (next === 'night') {
+            updateNightOverlay('night', 0.48);
+        } else if (next === 'day') {
+            updateNightOverlay('day', 0);
+        } else {
+            updateNightOverlay(lastAutoDayNight.timeOfDay, lastAutoDayNight.opacity);
+        }
+        Menus.close();
+        Game.showMessage(`Time: ${Util.titleCase(next)}`);
     });
     on('actionsEggBtn', () => {
         Menus.close();
