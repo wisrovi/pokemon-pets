@@ -26,4 +26,5 @@
 - [x] **Cloud Save automático multi-entorno**: endpoints `POST/GET /api/save/sync` y subida desde el modal de Team Sync.
 - [x] **Pokémon Raider automático (`⚔ Raider`) entre jardines del equipo**: etiqueta `⚔ Raider` en el HUD del Pokémon, envío automático tras actividad de código, aparición física con etiqueta `⚔ De: <autor>`, intercambio de proyectiles y medallas/estrellas.
 - [x] **Incursiones Cooperativas (Auto-Raid Boss), Misiones, Ranking y Torneos Automáticos**: jefe semanal, metas de commits, leaderboard y torneo automático en Worker + modal Team Sync.
-- [ ] **Despliegue remoto en Cloudflare y pruebas E2E Multi-Instancia en vivo**: pendiente de autenticación del usuario (`npx wrangler login` / `CLOUDFLARE_API_TOKEN`) y tokens de publicación pública (`VSCE_PAT` / `OVSX_PAT`).
+- [x] **Despliegue remoto en Cloudflare (`wpokemon-team-worker.wisrovi-rodriguez.workers.dev`)**: D1 `wpokemon_team_db` creada (`bacdf962-9926-4d76-bcd6-9a673ff58133`), `schema.sql` aplicado y Worker desplegado y verificado en `/health`.
+- [ ] **Publicación pública en Marketplace (`wPokemon`) y `git push`**: pendiente de PAT de VS Code Marketplace (`vsce login`) / Open VSX y permisos SSH en `wisrovi/pokemon-pets.git`.
