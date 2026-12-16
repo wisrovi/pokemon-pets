@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { CodingRewardsTracker, type CodingRewardsConfig } from '../coding-rewards';
+import { CodingRewardsTracker, isConventionalCommitMessage, type CodingRewardsConfig } from '../coding-rewards';
 
 function defaultConfig(overrides?: Partial<CodingRewardsConfig>): CodingRewardsConfig {
     return {
@@ -174,6 +174,36 @@ describe('CodingRewardsTracker', () => {
             expect(tracker.onErrorsCleared(2, 1, 1, cfg, 100_000)).toBeUndefined();
             expect(tracker.onErrorsCleared(2, 0, 1, cfg, 100_000)?.gold).toBe(10);
             expect(tracker.onErrorsCleared(1, 0, 1, cfg, 120_000)).toBeUndefined();
+        });
+    });
+
+    describe('Git Branch Switch & Conventional Commit Rewards', () => {
+        /**
+         * Verifies Conventional Commit / bracketed tag detection and +25% gold + friendship bonus.
+         */
+        it('grants +25% gold and friendship for Conventional Commits', () => {
+            expect(isConventionalCommitMessage('[FEATURE] Add seasons')).toBe(true);
+            expect(isConventionalCommitMessage('feat(ui): add button')).toBe(true);
+            expect(isConventionalCommitMessage('wip stuff')).toBe(false);
+
+            const cfg = defaultConfig({ commitGold: 100 });
+            const conv = tracker.onGitCommit(2, cfg, '[FIX] Resolve bug');
+            expect(conv?.gold).toBe(125);
+            expect(conv?.friendship.size).toBe(1);
+
+            const plain = tracker.onGitCommit(2, cfg, 'update readme');
+            expect(plain?.gold).toBe(100);
+            expect(plain?.friendship.size).toBe(0);
+        });
+
+        /**
+         * Verifies branch-switch rewards respect a 60s cooldown.
+         */
+        it('rewards switching Git branches with a 60s cooldown', () => {
+            const cfg = defaultConfig();
+            expect(tracker.onGitBranchSwitch(1, cfg, 100_000)?.gold).toBe(15);
+            expect(tracker.onGitBranchSwitch(1, cfg, 120_000)).toBeUndefined();
+            expect(tracker.onGitBranchSwitch(1, cfg, 170_000)?.gold).toBe(15);
         });
     });
 });
