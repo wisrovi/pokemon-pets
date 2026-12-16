@@ -305,6 +305,32 @@ function openLayoutsMenu(slots) {
     Menus.toggle('ballMenu', true);
 }
 
+function renderTrainerCard(card) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content || !card) { return; }
+    if (title) { title.innerText = `Trainer Card · ${card.rank}`; }
+    content.innerHTML = '';
+
+    const lines = [
+        `🏅 Rank: ${card.rank} (${card.badgesUnlocked} Badges)`,
+        `🔥 Daily Streak: ${card.streakDays} day(s)`,
+        `🐾 Team: ${card.petsCount} in Garden · ${card.storedCount} in PC Box`,
+        `🏠 Houses Built: ${card.housesCount}`,
+        `💻 Coding: ${card.saves} saves · ${card.commits} commits · ${card.pushes} pushes`,
+        `💰 Total Gold Earned: ${Util.formatNumber(card.goldEarned)}$`,
+        `📊 Sessions Played: ${card.sessions}`,
+    ];
+    for (const line of lines) {
+        const row = document.createElement('div');
+        row.classList.add('ballModalInfo');
+        row.style.marginBottom = '4px';
+        row.innerText = line;
+        content.appendChild(row);
+    }
+    Menus.toggle('ballMenu', true);
+}
+
 function openSignpostMenu(signObj) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
@@ -2030,6 +2056,9 @@ function handleGameMessage(message) {
                 openStoreDailyDealsMenu();
             }
             break;
+        case 'trainer_card':
+            renderTrainerCard(message.card);
+            break;
         case 'day_night':
             lastAutoDayNight = { timeOfDay: message.timeOfDay, opacity: message.opacity };
             if (timeOverride === 'auto') {
@@ -2812,6 +2841,9 @@ function toggleFocusTimer() {
     on('actionsBackpackBtn', () => openBackpack());
     on('actionsStoreBtn', () => openStoreMenu());
     on('actionsBadgesBtn', () => openBadges());
+    on('actionsTrainerCardBtn', () => {
+        vscode.postMessage({ type: 'request_trainer_card' });
+    });
     on('actionsDecorBtn', () => toggleActionDecor());
     on('actionsLayoutsBtn', () => {
         vscode.postMessage({ type: 'request_layouts' });
