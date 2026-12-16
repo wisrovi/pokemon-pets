@@ -2293,6 +2293,7 @@ function handleGameMessage(message) {
         case 'pokedex_silent':
             pokedexData = Array.isArray(message.value) ? message.value : [];
             if (inspectedPetIndex >= 0 && !document.getElementById('petInspectHud')?.hidden) {
+                const pet = Game.pets[inspectedPetIndex];
                 const pd = pokedexData[inspectedPetIndex];
                 const metaEl = document.getElementById('petHudMeta');
                 const unequipBtn = document.getElementById('petHudUnequipBtn');
@@ -2300,7 +2301,7 @@ function handleGameMessage(message) {
                     const lv = pdLevel(pd);
                     const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
                     const combatText = (typeof pd.atk === 'number') ? ` · ATK ${pd.atk}/DEF ${pd.def}/SPD ${pd.spd}` : '';
-                    metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+                    metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet?.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${pet?.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
                     if (unequipBtn) {
                         unequipBtn.hidden = !pd.heldItem;
                         if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -2455,6 +2456,12 @@ function handleSpawnMessage(message) {
             break;
         case 'team_search_results':
             renderTeamSearchResults(message.teams);
+            break;
+        case 'raider_departed':
+            handleRaiderDeparted(message);
+            break;
+        case 'raider_returned':
+            handleRaiderReturned(message);
             break;
         case 'incoming_raider':
             spawnIncomingRaider(message);
@@ -3020,6 +3027,7 @@ function openPetInspectHud(petIndex) {
     const unequipBtn = document.getElementById('petHudUnequipBtn');
     const leaderBtn = document.getElementById('petHudLeaderBtn');
     const raiderBtn = document.getElementById('petHudRaiderBtn');
+    const forceRaidBtn = document.getElementById('petHudForceRaidBtn');
     const renameRow = document.getElementById('petHudRenameRow');
     const talkRow = document.getElementById('petHudTalkRow');
     if (!hud || !nameEl || !metaEl) { return; }
@@ -3029,6 +3037,7 @@ function openPetInspectHud(petIndex) {
     if (talkRow) { talkRow.hidden = true; }
     if (leaderBtn) { leaderBtn.innerText = Game.leaderPet === pet ? '★ Unset' : '★ Leader'; }
     if (raiderBtn) { raiderBtn.innerText = pet.isRaider ? '⚔ Unset Raider' : '⚔ Raider'; }
+    if (forceRaidBtn) { forceRaidBtn.hidden = false; }
 
     const pd = pokedexData[petIndex];
     if (pd) {
@@ -3215,6 +3224,10 @@ function toggleFocusTimer() {
     on('actionsTeamBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'request_team_sync' });
+    });
+    on('actionsForceRaidBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'force_raid' });
     });
     on('actionsFullscreenBtn', () => {
         Menus.close();
@@ -3458,6 +3471,47 @@ function toggleFocusTimer() {
         if (inspectedPetIndex < 0) { return; }
         vscode.postMessage({ type: 'toggle_raider', petIndex: inspectedPetIndex });
     });
+    on('petHudForceRaidBtn', () => {
+        vscode.postMessage({ type: 'force_raid' });
+    });
+}
+
+let raiderReturnFallbackTimer = null;
+
+function handleRaiderDeparted(msg) {
+    const raider = Game.pets.find(p => p && (p.name === msg.petName || p.isRaider));
+    if (!raider) { return; }
+    if (typeof raider.say === 'function') {
+        raider.say(`⚔ Off to ${msg.targetName ?? 'neighbor'}!`, 60);
+    }
+    raider.ai.moveTowards(new Vec2(0, 48));
+    setTimeout(() => {
+        raider.active = false;
+        raider.awayRaiding = true;
+    }, 1100);
+    if (raiderReturnFallbackTimer) { clearTimeout(raiderReturnFallbackTimer); }
+    raiderReturnFallbackTimer = setTimeout(() => {
+        if (raider.awayRaiding) {
+            handleRaiderReturned({ won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
+        }
+    }, 30000);
+}
+
+function handleRaiderReturned(msg) {
+    if (raiderReturnFallbackTimer) {
+        clearTimeout(raiderReturnFallbackTimer);
+        raiderReturnFallbackTimer = null;
+    }
+    const raider = Game.pets.find(p => p && (p.awayRaiding || p.isRaider));
+    if (!raider) { return; }
+    raider.active = true;
+    raider.awayRaiding = false;
+    raider.moveTo(new Vec2(4, 48));
+    raider.ai.moveTowards(new Vec2(96, 64));
+    if (typeof raider.say === 'function') {
+        raider.say(msg.won ? '⚔ Won ★!' : '⚔ Returned!', 80);
+    }
+    if (msg.summary) { Game.showMessage(msg.summary); }
 }
 
 function spawnIncomingRaider(msg) {
@@ -3548,6 +3602,17 @@ function openTeamSyncModal(data) {
             vscode.postMessage({ type: 'trigger_auto_tournament' });
         };
         content.appendChild(tourBtn);
+
+        const forceRaidBtn = document.createElement('button');
+        forceRaidBtn.type = 'button';
+        forceRaidBtn.id = 'teamForceRaidBtn';
+        forceRaidBtn.classList.add('menuButton');
+        forceRaidBtn.innerText = '⚔ Force Visit Neighbor Farm';
+        forceRaidBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'force_raid' });
+        };
+        content.appendChild(forceRaidBtn);
     }
 
     const formTitle = document.createElement('div');
