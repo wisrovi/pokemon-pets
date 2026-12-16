@@ -3446,6 +3446,22 @@ export function activate(context: vscode.ExtensionContext): void {
         if (config.get<boolean>('dayNightCycle', true)) {
             sendDayNightTint();
         }
+        const leader = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+        if (leader) {
+            const sp = Object.values(Pokemons).flat().find(s =>
+                s.name.toLowerCase() === leader.specie.toLowerCase() ||
+                s.forms.some(f => f.name.toLowerCase() === leader.specie.toLowerCase())
+            );
+            const f = sp?.forms[0];
+            webview.postToArena({
+                type: 'arena_idle_leader',
+                name: leader.name,
+                specie: leader.specie,
+                sprite: leader.sprite ?? f?.sprite ?? leader.specie.toLowerCase().replaceAll(' ', '_'),
+                spriteSize: leader.spriteSize ?? f?.spriteSize ?? 32,
+                isShiny: Boolean(leader.isShiny),
+            });
+        }
     });
 
     let sessionStarted = false;
