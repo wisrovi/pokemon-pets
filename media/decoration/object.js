@@ -10,6 +10,8 @@ class Decoration extends GameObject {
     #gateOpen = false;
     #toyType = null;
     #shrineType = null;
+    #autoTileGroup = null;
+    #autoTileOrigin = null;
     #lightRadius = 0;
     #daySpriteY = 0;
     #nightSpriteY = 0;
@@ -23,6 +25,8 @@ class Decoration extends GameObject {
     get isOpen() { return this.#gateOpen; }
     get toyType() { return this.#toyType; }
     get shrineType() { return this.#shrineType; }
+    get autoTileGroup() { return this.#autoTileGroup; }
+    get autoTileOrigin() { return this.#autoTileOrigin; }
     get lightRadius() { return this.#lightRadius; }
     get daySpriteY() { return this.#daySpriteY; }
     get nightSpriteY() { return this.#nightSpriteY; }
@@ -51,6 +55,8 @@ class Decoration extends GameObject {
         if (preset.isGate === true) this.#isGate = true;
         if (typeof preset.toyType === 'string') this.#toyType = preset.toyType;
         if (typeof preset.shrineType === 'string') this.#shrineType = preset.shrineType;
+        if (typeof preset.autoTileGroup === 'string') this.#autoTileGroup = preset.autoTileGroup;
+        if (typeof preset.autoTileOrigin === 'object') this.#autoTileOrigin = preset.autoTileOrigin;
         if (preset.isWater === true || (this.sortingLayer === DecorationLayer.GROUND && this.name.startsWith('Pond'))) {
             this.#isWater = true;
         }
@@ -67,6 +73,7 @@ class Decoration extends GameObject {
         Game.decoration.push(this);
         if (this.#isLamp) { Game.lampMaskDirty = true; }
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+        if (this.#autoTileGroup && !this.#pendingPurchase) { Decoration.updateAutoTiling(this.#autoTileGroup); }
     }
 
     // Returns the decoration-only index (excluding plants) for backend sync
@@ -106,6 +113,7 @@ class Decoration extends GameObject {
         this.#pendingPurchase = null;
         this.#moving = false;
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+        if (this.#autoTileGroup) { Decoration.updateAutoTiling(this.#autoTileGroup); }
     }
 
     // Cancels an unplaced purchase: nothing was charged yet, so simply vanish
@@ -264,6 +272,26 @@ class Decoration extends GameObject {
         }
         this.#moving = false;
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+        if (this.#autoTileGroup) { Decoration.updateAutoTiling(this.#autoTileGroup); }
+    }
+
+    static updateAutoTiling(group) {
+        if (!group || !Array.isArray(Game.decoration)) { return; }
+        const tiles = Game.decoration.filter(d => d && d.active && d.autoTileGroup === group && !d.isPendingPurchase && d.autoTileOrigin);
+        if (tiles.length === 0) { return; }
+        const coords = new Set(tiles.map(t => `${Math.round(t.pos.x)},${Math.round(t.pos.y)}`));
+        for (const tile of tiles) {
+            const x = Math.round(tile.pos.x);
+            const y = Math.round(tile.pos.y);
+            const hasN = coords.has(`${x},${y - 16}`);
+            const hasS = coords.has(`${x},${y + 16}`);
+            const hasW = coords.has(`${x - 16},${y}`);
+            const hasE = coords.has(`${x + 16},${y}`);
+            const col = (!hasW && hasE) ? 0 : (hasW && !hasE) ? 2 : 1;
+            const row = (!hasN && hasS) ? 0 : (hasN && !hasS) ? 2 : 1;
+            tile.spriteOffset.x = tile.autoTileOrigin.x + col * 16;
+            tile.spriteOffset.y = tile.autoTileOrigin.y + row * 16;
+        }
     }
 
     snapPos(pos) {
