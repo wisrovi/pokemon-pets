@@ -98,6 +98,58 @@ function applyCatalog(message) {
     }
 }
 
+let focusInterval = null;
+let focusRemainingSec = 0;
+
+function stopFocusTimer() {
+    if (focusInterval) {
+        clearInterval(focusInterval);
+        focusInterval = null;
+    }
+    focusRemainingSec = 0;
+    const badge = document.getElementById('focusTimerBadge');
+    const label = document.getElementById('actionsFocusLabel');
+    if (badge) { badge.hidden = true; }
+    if (label) { label.innerText = 'Focus Timer (25m)'; }
+}
+
+function toggleFocusTimer() {
+    if (focusInterval) {
+        stopFocusTimer();
+        Game.showMessage('Focus Timer stopped.');
+        return;
+    }
+    focusRemainingSec = 25 * 60;
+    const badge = document.getElementById('focusTimerBadge');
+    const label = document.getElementById('actionsFocusLabel');
+    const renderTimer = () => {
+        const mins = String(Math.floor(focusRemainingSec / 60)).padStart(2, '0');
+        const secs = String(focusRemainingSec % 60).padStart(2, '0');
+        if (badge) {
+            badge.innerText = `⏱ ${mins}:${secs}`;
+            badge.hidden = false;
+        }
+    };
+    renderTimer();
+    if (label) { label.innerText = 'Stop Focus Timer'; }
+    Game.showMessage('Focus session started (25m)!');
+
+    focusInterval = setInterval(() => {
+        focusRemainingSec -= 1;
+        if (focusRemainingSec <= 0) {
+            stopFocusTimer();
+            if (typeof ParticleSystem !== 'undefined') {
+                for (const p of Game.pets) {
+                    ParticleSystem.emit('sparkle', p.pos.x + p.size.x / 2, p.pos.y + 4, 6);
+                }
+            }
+            vscode.postMessage({ type: 'pomodoro_complete' });
+            return;
+        }
+        renderTimer();
+    }, 1000);
+}
+
 //Actions menu
 function toggleActionBall() {
     //Close actions menu & decor mode UI
@@ -2421,7 +2473,59 @@ function wireStaticUiEvents() {
         menu.addEventListener('keydown', e => e.stopPropagation());
     }
 
-    //Actions menu
+    let focusInterval = null;
+let focusRemainingSec = 0;
+
+function stopFocusTimer() {
+    if (focusInterval) {
+        clearInterval(focusInterval);
+        focusInterval = null;
+    }
+    focusRemainingSec = 0;
+    const badge = document.getElementById('focusTimerBadge');
+    const label = document.getElementById('actionsFocusLabel');
+    if (badge) { badge.hidden = true; }
+    if (label) { label.innerText = 'Focus Timer (25m)'; }
+}
+
+function toggleFocusTimer() {
+    if (focusInterval) {
+        stopFocusTimer();
+        Game.showMessage('Focus Timer stopped.');
+        return;
+    }
+    focusRemainingSec = 25 * 60;
+    const badge = document.getElementById('focusTimerBadge');
+    const label = document.getElementById('actionsFocusLabel');
+    const renderTimer = () => {
+        const mins = String(Math.floor(focusRemainingSec / 60)).padStart(2, '0');
+        const secs = String(focusRemainingSec % 60).padStart(2, '0');
+        if (badge) {
+            badge.innerText = `⏱ ${mins}:${secs}`;
+            badge.hidden = false;
+        }
+    };
+    renderTimer();
+    if (label) { label.innerText = 'Stop Focus Timer'; }
+    Game.showMessage('Focus session started (25m)!');
+
+    focusInterval = setInterval(() => {
+        focusRemainingSec -= 1;
+        if (focusRemainingSec <= 0) {
+            stopFocusTimer();
+            if (typeof ParticleSystem !== 'undefined') {
+                for (const p of Game.pets) {
+                    ParticleSystem.emit('sparkle', p.pos.x + p.size.x / 2, p.pos.y + 4, 6);
+                }
+            }
+            vscode.postMessage({ type: 'pomodoro_complete' });
+            return;
+        }
+        renderTimer();
+    }, 1000);
+}
+
+//Actions menu
     on('actionsCloseBtn', () => Menus.close());
     on('actionsBallBtn', () => toggleActionBall());
     on('actionsCaptureBallBtn', () => toggleActionCaptureBall());
@@ -2460,6 +2564,11 @@ function wireStaticUiEvents() {
         Menus.close();
         Game.setAction(Game.isAction(Action.WATER) ? Action.NONE : Action.WATER);
     });
+    on('actionsFocusBtn', () => {
+        Menus.close();
+        toggleFocusTimer();
+    });
+    on('focusTimerBadge', () => stopFocusTimer());
 
     //Badges menu
     on('badgesBackBtn', () => Menus.toggle('actions', true));
