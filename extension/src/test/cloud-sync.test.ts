@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { describe, it } from 'vitest';
 import { CloudSyncService, DEFAULT_CLOUD_WORKER_URL, getDefaultCloudIdentity, RAIDER_COOLDOWN_MS } from '../cloud-sync';
-import { handleWorkerRequest, type D1DatabaseLike, type D1PreparedStatementLike, type WorkerEnv } from '../../worker/src/index';
+import { handleWorkerRequest, type D1DatabaseLike, type D1PreparedStatementLike, type WorkerEnv } from '../../../worker/src/index';
 
 /** Lightweight in-memory D1 mock for testing Worker SQL flows in Docker. */
 function createMockD1(): D1DatabaseLike {
