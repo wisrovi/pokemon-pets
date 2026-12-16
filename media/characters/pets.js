@@ -339,7 +339,7 @@ class AI {
 
         //Visit interactive toys / furniture (Food Bowl, Cushion, Trampoline)
         if (this.character && Array.isArray(Game.decoration)) {
-            const toys = Game.decoration.filter(d => d && d.active && d.toyType && !d.moving && !d.isPendingPurchase);
+            const toys = Game.decoration.filter(d => d && d.active && (d.toyType || d.shrineType) && !d.moving && !d.isPendingPurchase);
             if (toys.length > 0 && Util.randomExclusive(100) < 22) {
                 const toy = toys[Util.randomExclusive(toys.length)];
                 const target = new Vec2(
@@ -349,11 +349,12 @@ class AI {
                 const dist = Math.hypot(this.character.pos.x - target.x, this.character.pos.y - target.y);
                 if (dist <= 16) {
                     const petIndex = Game.pets.indexOf(this.character);
-                    if (petIndex >= 0) {
+                    if (petIndex >= 0 && toy.toyType) {
                         vscode.postMessage({ type: 'toy_interacted', index: petIndex, toyType: toy.toyType });
                     }
                     if (typeof ParticleSystem !== 'undefined') {
-                        ParticleSystem.emit(toy.toyType === 'trampoline' ? 'sparkle' : 'heart', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 4);
+                        const kind = toy.shrineType ? 'sparkle' : (toy.toyType === 'trampoline' ? 'sparkle' : 'heart');
+                        ParticleSystem.emit(kind, this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 4);
                     }
                     this.setState(AI.SPECIAL);
                     return;
