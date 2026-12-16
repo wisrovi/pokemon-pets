@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import { describe, it } from 'vitest';
-import { CloudSyncService, RAIDER_COOLDOWN_MS } from '../cloud-sync';
+import { CloudSyncService, DEFAULT_CLOUD_WORKER_URL, getDefaultCloudIdentity, RAIDER_COOLDOWN_MS } from '../cloud-sync';
 import { handleWorkerRequest, type D1DatabaseLike, type D1PreparedStatementLike, type WorkerEnv } from '../../worker/src/index';
 
 /** Lightweight in-memory D1 mock for testing Worker SQL flows in Docker. */
@@ -355,5 +355,25 @@ describe('Phase E: Cloudflare Worker + CloudSyncService', () => {
         assert.strictEqual(upDelta.delta, true);
         const down = await sync.downloadCloudSave();
         assert.ok(down?.saveJson?.includes('250') && down?.saveJson?.includes('Pika'));
+    });
+
+    /**
+     * Validates that getDefaultCloudIdentity builds the automatic zero-config identity:
+     * - workerUrl defaults to the deployed Cloudflare Worker URL
+     * - trainerId uses `<whoami>@<hostname_first_6_chars>`
+     * - trainerName uses `<whoami>`
+     * - token uses `<hostname>` (padded to 6 chars only if shorter than 6 chars)
+     */
+    it('builds automatic cloud identity from username and hostname', () => {
+        const identity = getDefaultCloudIdentity('william.rodriguez', 'workstation01');
+        assert.strictEqual(identity.workerUrl, DEFAULT_CLOUD_WORKER_URL);
+        assert.strictEqual(identity.trainerId, 'william.rodriguez@workst');
+        assert.strictEqual(identity.trainerName, 'william.rodriguez');
+        assert.strictEqual(identity.token, 'workstation01');
+
+        const shortHost = getDefaultCloudIdentity('ana', 'pc1');
+        assert.strictEqual(shortHost.trainerId, 'ana@pc1');
+        assert.strictEqual(shortHost.trainerName, 'ana');
+        assert.strictEqual(shortHost.token, 'pc1___');
     });
 });
