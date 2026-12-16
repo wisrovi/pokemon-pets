@@ -1652,6 +1652,40 @@ function handlePetRestInHouse(message: any): void {
     webview.postMessage({ type: 'show_message', text: `${pet.name} rested at home (Lv.${level})! (+HP/+STA)` });
 }
 
+function sendLayoutsSnapshot(): void {
+    const slots = (saveManager.save.layoutSlots ?? [null, null, null]).map(s =>
+        s ? { name: s.name, count: s.decoration.length } : null,
+    );
+    webview.postMessage({ type: 'layouts', value: slots });
+}
+
+function handleSaveLayout(message: any): void {
+    const slot = message.slot;
+    if (!isValidIndex(slot) || slot > 2) { return; }
+    const name = typeof message.name === 'string' && message.name.trim()
+        ? message.name.trim().slice(0, 24)
+        : `Layout ${slot + 1}`;
+    const copy = saveManager.save.decoration.map(d => ({ ...d }));
+    saveManager.save.layoutSlots[slot] = { name, decoration: copy };
+    saveManager.scheduleSave();
+    sendLayoutsSnapshot();
+    webview.postMessage({ type: 'show_message', text: `Saved ${name} (${copy.length} items)!` });
+}
+
+function handleLoadLayout(message: any): void {
+    const slot = message.slot;
+    if (!isValidIndex(slot) || slot > 2) { return; }
+    const saved = saveManager.save.layoutSlots[slot];
+    if (!saved) {
+        webview.postMessage({ type: 'show_message', text: `Slot ${slot + 1} is empty!` });
+        return;
+    }
+    saveManager.save.decoration = saved.decoration.map(d => ({ ...d }));
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'replace_decor', value: saveManager.save.decoration });
+    webview.postMessage({ type: 'show_message', text: `Loaded ${saved.name}!` });
+}
+
 function handleUpgradeHouse(message: any): void {
     const id = typeof message.id === 'string' ? message.id : '';
     const house = saveManager.save.houses.find(h => h.id === id);
@@ -1736,6 +1770,9 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     pet_rest_in_house: handlePetRestInHouse,
     buy_mystery_egg: handleBuyMysteryEgg,
     warm_egg: handleWarmEgg,
+    request_layouts: () => sendLayoutsSnapshot(),
+    save_layout: handleSaveLayout,
+    load_layout: handleLoadLayout,
     request_badges: () => handleRequestBadges(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
