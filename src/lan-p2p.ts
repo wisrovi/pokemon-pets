@@ -5,7 +5,12 @@ import * as os from 'node:os';
 
 export const LAN_MULTICAST_ADDR = '239.255.77.77';
 export const LAN_MULTICAST_PORT = 47821;
+export const LAN_PORT_BASE = 47822;
+export const LAN_PORT_COUNT = 10;
+export const LAN_HUB_PORT = 47835;
 export const LAN_PEER_TTL_MS = 16_000;
+
+const DEFAULT_HUB_CANDIDATES = ['172.17.0.1', '172.19.0.1', '172.18.0.1', 'host.docker.internal', '127.0.0.1'];
 
 export type LanPeer = {
     instanceId: string;
@@ -66,9 +71,14 @@ function getPrimaryLanIpv4(): string {
 export class LanP2PService {
     public readonly instanceId = crypto.randomBytes(6).toString('hex');
     private httpServer?: http.Server;
+    private hubServer?: http.Server;
     private udpSocket?: dgram.Socket;
     private beaconInterval?: ReturnType<typeof setInterval>;
     private listenPort = 0;
+    private activeHubUrl = '';
+    private readonly hubPeers = new Map<string, LanPeer>();
+    private readonly hubRaidQueue = new Map<string, LanIncomingRaid[]>();
+    private readonly hubOutcomeQueue = new Map<string, LanRaidOutcome[]>();
     private readonly peers = new Map<string, LanPeer>();
 
     constructor(
@@ -83,23 +93,188 @@ export class LanP2PService {
 
     public async start(enableMulticast = true): Promise<number> {
         if (this.httpServer) { return this.listenPort; }
-        await new Promise<void>((resolve, reject) => {
+        const tryListen = (port: number): Promise<number> => new Promise((resolve, reject) => {
             const srv = http.createServer((req, res) => {
                 void this.handleHttp(req, res);
             });
             srv.once('error', reject);
-            srv.listen(0, '0.0.0.0', () => {
+            srv.listen(port, '0.0.0.0', () => {
                 const addr = srv.address();
-                this.listenPort = (addr && typeof addr === 'object') ? addr.port : 0;
+                const bound = (addr && typeof addr === 'object') ? addr.port : port;
                 this.httpServer = srv;
-                resolve();
+                resolve(bound);
             });
         });
 
+        let boundPort = 0;
+        for (let i = 0; i < LAN_PORT_COUNT; i++) {
+            try {
+                boundPort = await tryListen(LAN_PORT_BASE + i);
+                break;
+            } catch {
+                // Port busy by another VS Code instance; try next slot
+            }
+        }
+        if (!boundPort) {
+            boundPort = await tryListen(0);
+        }
+        this.listenPort = boundPort;
+
         if (enableMulticast) {
             this.startUdpDiscovery();
+            await this.tryStartOrAttachHub();
+            void this.scanLocalhostPorts();
         }
         return this.listenPort;
+    }
+
+    /**
+     * Tries to bind the shared LAN Hub on 0.0.0.0:47835 (e.g. from local desktop VS Code)
+     * or discovers an existing Hub on localhost / Docker host gateways (172.17.0.1, 172.19.0.1).
+     */
+    public async tryStartOrAttachHub(hubPort = LAN_HUB_PORT): Promise<string> {
+        if (this.activeHubUrl) { return this.activeHubUrl; }
+        // Probe existing Hub on host/gateway FIRST so containers attach to the host Hub instead of creating isolated hubs
+        for (const host of DEFAULT_HUB_CANDIDATES) {
+            const ok = await this.probeHub(host, hubPort);
+            if (ok) {
+                this.activeHubUrl = `http://${host}:${hubPort}`;
+                await this.syncWithHub();
+                return this.activeHubUrl;
+            }
+        }
+        const startedHub = await new Promise<boolean>(resolve => {
+            const srv = http.createServer((req, res) => { void this.handleHubHttp(req, res); });
+            srv.once('error', () => resolve(false));
+            srv.listen(hubPort, '0.0.0.0', () => {
+                this.hubServer = srv;
+                this.activeHubUrl = `http://127.0.0.1:${hubPort}`;
+                resolve(true);
+            });
+        });
+        if (startedHub) {
+            await this.syncWithHub();
+            return this.activeHubUrl;
+        }
+        return '';
+    }
+
+    private probeHub(host: string, port: number): Promise<boolean> {
+        return new Promise(resolve => {
+            const req = http.get({ host, port, path: '/hub/health', timeout: 280 }, res => {
+                res.resume();
+                resolve(res.statusCode === 200);
+            });
+            req.on('error', () => resolve(false));
+            req.on('timeout', () => { req.destroy(); resolve(false); });
+        });
+    }
+
+    private async handleHubHttp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+        if (req.method === 'GET' && req.url === '/hub/health') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+            return;
+        }
+        const chunks: Buffer[] = [];
+        for await (const c of req) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); }
+        const raw = Buffer.concat(chunks).toString('utf8');
+        let body: any = {};
+        try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+
+        if (req.method === 'POST' && req.url === '/hub/sync') {
+            const peer = body.peer as LanPeer | undefined;
+            const nowMs = Date.now();
+            if (peer?.instanceId && peer.teamCode) {
+                this.hubPeers.set(peer.instanceId, { ...peer, teamCode: peer.teamCode.toUpperCase(), lastSeenAt: nowMs });
+            }
+            for (const [k, p] of this.hubPeers.entries()) {
+                if (nowMs - p.lastSeenAt > LAN_PEER_TTL_MS * 2) { this.hubPeers.delete(k); }
+            }
+            const team = (peer?.teamCode ?? '').toUpperCase();
+            const peers = Array.from(this.hubPeers.values()).filter(p => p.instanceId !== peer?.instanceId && (!team || p.teamCode === team));
+            const raids = peer?.instanceId ? (this.hubRaidQueue.get(peer.instanceId) ?? []) : [];
+            if (peer?.instanceId) { this.hubRaidQueue.delete(peer.instanceId); }
+            const outcomes = peer?.instanceId ? (this.hubOutcomeQueue.get(peer.instanceId) ?? []) : [];
+            if (peer?.instanceId) { this.hubOutcomeQueue.delete(peer.instanceId); }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ peers, raids, outcomes }));
+            return;
+        }
+
+        if (req.method === 'POST' && req.url === '/hub/raid') {
+            const targetId = String(body.targetInstanceId ?? '');
+            const raid = body.raid as LanIncomingRaid | undefined;
+            if (targetId && raid) {
+                const list = this.hubRaidQueue.get(targetId) ?? [];
+                list.push(raid);
+                this.hubRaidQueue.set(targetId, list);
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+            return;
+        }
+
+        if (req.method === 'POST' && req.url === '/hub/outcome') {
+            const targetId = String(body.targetInstanceId ?? '');
+            const outcome = body.outcome as LanRaidOutcome | undefined;
+            if (targetId && outcome) {
+                const list = this.hubOutcomeQueue.get(targetId) ?? [];
+                list.push(outcome);
+                this.hubOutcomeQueue.set(targetId, list);
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+            return;
+        }
+
+        res.writeHead(404);
+        res.end();
+    }
+
+    public async syncWithHub(): Promise<void> {
+        if (!this.activeHubUrl) { return; }
+        const id = this.getIdentity();
+        if (!id.teamCode) { return; }
+        try {
+            const parsed = new URL(this.activeHubUrl);
+            const resp = await this.postJson<{ peers?: LanPeer[]; raids?: LanIncomingRaid[]; outcomes?: LanRaidOutcome[] }>(
+                parsed.hostname,
+                Number(parsed.port),
+                '/hub/sync',
+                JSON.stringify({
+                    peer: {
+                        instanceId: this.instanceId,
+                        trainerId: id.trainerId,
+                        displayName: id.displayName,
+                        teamCode: id.teamCode.trim().toUpperCase(),
+                        host: parsed.hostname,
+                        port: this.listenPort,
+                        raider: id.raider,
+                    },
+                }),
+            );
+            if (!resp) { return; }
+            const nowMs = Date.now();
+            for (const p of resp.peers ?? []) {
+                if (p.instanceId !== this.instanceId) {
+                    this.peers.set(p.instanceId, { ...p, lastSeenAt: nowMs });
+                }
+            }
+            for (const raid of resp.raids ?? []) {
+                const outcome = await this.onIncomingRaid(raid);
+                await this.postJson(parsed.hostname, Number(parsed.port), '/hub/outcome', JSON.stringify({
+                    targetInstanceId: raid.attackerInstanceId,
+                    outcome,
+                })).catch(() => {});
+            }
+            for (const outcome of resp.outcomes ?? []) {
+                this.onRaidOutcome(outcome);
+            }
+        } catch {
+            // Hub offline; will re-probe on next scan
+            this.activeHubUrl = '';
+        }
     }
 
     private startUdpDiscovery(): void {
@@ -119,7 +294,10 @@ export class LanP2PService {
                 this.broadcastBeacon();
             });
             this.udpSocket = sock;
-            this.beaconInterval = setInterval(() => this.broadcastBeacon(), 5_000);
+            this.beaconInterval = setInterval(() => {
+                this.broadcastBeacon();
+                void this.syncWithHub();
+            }, 4_000);
         } catch {
             // Safe fallback if UDP sockets are blocked
         }
@@ -141,10 +319,58 @@ export class LanP2PService {
         });
         const buf = Buffer.from(payload, 'utf8');
         try {
+            this.udpSocket.setBroadcast(true);
             this.udpSocket.send(buf, 0, buf.length, LAN_MULTICAST_PORT, LAN_MULTICAST_ADDR);
+            this.udpSocket.send(buf, 0, buf.length, LAN_MULTICAST_PORT, '255.255.255.255');
         } catch {
             // Ignore transient send errors
         }
+    }
+
+    /**
+     * Probes local VS Code instances bound on 127.0.0.1:47822..47831 so
+     * multi-window discovery on the same machine works even when UDP multicast is blocked.
+     */
+    public async scanLocalhostPorts(): Promise<void> {
+        const myTeam = this.getIdentity().teamCode.trim().toUpperCase();
+        if (!myTeam) { return; }
+        await this.tryStartOrAttachHub();
+        await this.syncWithHub();
+        const probes: Promise<void>[] = [];
+        for (let i = 0; i < LAN_PORT_COUNT; i++) {
+            const port = LAN_PORT_BASE + i;
+            if (port === this.listenPort) { continue; }
+            probes.push(new Promise<void>(resolve => {
+                const req = http.get(
+                    { host: '127.0.0.1', port, path: '/ping', timeout: 220 },
+                    res => {
+                        const chunks: Buffer[] = [];
+                        res.on('data', d => chunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)));
+                        res.on('end', () => {
+                            try {
+                                const info = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Partial<LanPeer> & { kind?: string };
+                                if (info.kind === 'wpokemon_beacon' && info.instanceId && info.instanceId !== this.instanceId && info.teamCode?.toUpperCase() === myTeam) {
+                                    this.peers.set(info.instanceId, {
+                                        instanceId: info.instanceId,
+                                        trainerId: info.trainerId ?? info.instanceId,
+                                        displayName: info.displayName ?? 'Local VS Code',
+                                        teamCode: info.teamCode.toUpperCase(),
+                                        host: '127.0.0.1',
+                                        port,
+                                        raider: info.raider ?? null,
+                                        lastSeenAt: Date.now(),
+                                    });
+                                }
+                            } catch { /* ignore */ }
+                            resolve();
+                        });
+                    },
+                );
+                req.on('error', () => resolve());
+                req.on('timeout', () => { req.destroy(); resolve(); });
+            }));
+        }
+        await Promise.all(probes);
     }
 
     public handleBeacon(buf: Buffer, remoteIp: string, nowMs = Date.now()): void {
@@ -216,6 +442,14 @@ export class LanP2PService {
         });
 
         try {
+            if (this.activeHubUrl) {
+                const parsed = new URL(this.activeHubUrl);
+                await this.postJson(parsed.hostname, Number(parsed.port), '/hub/raid', JSON.stringify({
+                    targetInstanceId: target.instanceId,
+                    raid: JSON.parse(body),
+                }));
+                return { ok: true, targetName: target.displayName, raidId };
+            }
             const outcome = await this.postJson<LanRaidOutcome>(target.host, target.port, '/raid', body);
             if (outcome) {
                 this.onRaidOutcome(outcome);
@@ -227,6 +461,20 @@ export class LanP2PService {
     }
 
     private async handleHttp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+        if (req.method === 'GET' && req.url === '/ping') {
+            const id = this.getIdentity();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+                kind: 'wpokemon_beacon',
+                instanceId: this.instanceId,
+                trainerId: id.trainerId,
+                displayName: id.displayName,
+                teamCode: id.teamCode.trim().toUpperCase(),
+                port: this.listenPort,
+                raider: id.raider,
+            }));
+            return;
+        }
         if (req.method === 'POST' && req.url === '/raid') {
             const chunks: Buffer[] = [];
             for await (const c of req) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); }
@@ -277,7 +525,13 @@ export class LanP2PService {
         this.udpSocket = undefined;
         try { this.httpServer?.close(); } catch {}
         this.httpServer = undefined;
+        try { this.hubServer?.close(); } catch {}
+        this.hubServer = undefined;
+        this.activeHubUrl = '';
         this.listenPort = 0;
         this.peers.clear();
+        this.hubPeers.clear();
+        this.hubRaidQueue.clear();
+        this.hubOutcomeQueue.clear();
     }
 }
