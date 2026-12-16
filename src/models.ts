@@ -64,6 +64,16 @@ export function grantPetXp(pet: Pet, amount: number): { leveledUp: boolean; newL
     return { leveledUp: level > startLevel, newLevel: level };
 }
 
+/** Resolves an egg's hatched nature: inherits from any Everstone holder in the garden if present. */
+export function resolveEggHatchNature(pets: Pet[], fallback?: PetNature): { nature: PetNature; inherited: boolean } {
+    const holder = pets.find(p => p.heldItem === 'everstone' && p.nature);
+    if (holder?.nature) {
+        return { nature: holder.nature, inherited: true };
+    }
+    const chosen = fallback ?? PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)];
+    return { nature: chosen, inherited: false };
+}
+
 /** Returns the maximum HP for a pet based on its level. */
 export function getMaxHp(pet: Pet): number {
     const level = getPetLevel(pet);
