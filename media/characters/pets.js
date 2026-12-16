@@ -131,7 +131,8 @@ class AI {
         this.#finalTarget = new Vec2(point.x, point.y);
         if (typeof Navigation !== 'undefined' && this.character) {
             const allowWater = Boolean(this.character.isWaterType);
-            const obstacles = Game.getObstacles(allowWater);
+            const allowFlying = Boolean(this.character.isFlyingType);
+            const obstacles = Game.getObstacles(allowWater, allowFlying);
             if (obstacles.length > 0) {
                 const path = Navigation.findPath(
                     this.character.pos.x,
@@ -823,14 +824,20 @@ class PokemonCharacter extends Character {
     #specie = '';
     #color = 'Color';
     _isWaterType = false;
+    _isFlyingType = false;
     carryingWood = false;
     #chatBubbleText = '';
     #chatBubbleTimer = 0;
     raiderLabel = '';
+    combatHpPct = null;
+    flowBuffUntilMs = 0;
+    restedBuff = false;
+    raidExpiresAtMs = 0;
 
     get specie() { return this.#specie; }
     get color() { return this.#color; }
     get isWaterType() { return this._isWaterType; }
+    get isFlyingType() { return this._isFlyingType; }
 
     say(text, durationFrames = 85) {
         this.#chatBubbleText = typeof text === 'string' ? text.slice(0, 42) : '';
@@ -838,6 +845,13 @@ class PokemonCharacter extends Character {
     }
 
     update() {
+        if (this.awayRaiding) { return; }
+        if (this.raidExpiresAtMs > 0 && Date.now() >= this.raidExpiresAtMs) {
+            this.combatHpPct = null;
+            this.active = false;
+            this.remove();
+            return;
+        }
         super.update();
         if (this.#chatBubbleTimer > 0) {
             this.#chatBubbleTimer--;
@@ -871,6 +885,8 @@ class PokemonCharacter extends Character {
         this.#color = color;
         this._isWaterType = typeof Navigation !== 'undefined' &&
             (Navigation.isWaterSpecies(specie) || Navigation.isWaterSpecies(config.form));
+        this._isFlyingType = typeof Navigation !== 'undefined' &&
+            (Navigation.isFlyingSpecies(specie) || Navigation.isFlyingSpecies(config.form));
 
         // Move towards random point
         this.ai.moveTowardsRandom();
@@ -922,6 +938,29 @@ class PokemonCharacter extends Character {
             if ((Game.frames % 18) === 0 && typeof ParticleSystem !== 'undefined') {
                 ParticleSystem.emit('splash', cx, cy, 2);
             }
+        }
+
+        if (typeof this.combatHpPct === 'number') {
+            const pct = Math.max(0, Math.min(100, this.combatHpPct));
+            const bw = 24;
+            const bx = Math.round(this.pos.x + this.size.x / 2 - bw / 2);
+            const by = Math.max(1, Math.round(this.pos.y - 6));
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.fillRect(bx, by, bw, 4);
+            ctx.fillStyle = pct > 50 ? '#2ecc71' : (pct > 25 ? '#f1c40f' : '#e74c3c');
+            ctx.fillRect(bx + 1, by + 1, Math.round(((bw - 2) * pct) / 100), 2);
+            ctx.restore();
+        }
+
+        if (this.flowBuffUntilMs > Date.now()) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(241, 196, 15, 0.75)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(this.pos.x + this.size.x / 2, this.pos.y + this.size.y / 2, Math.max(8, this.size.x * 0.45), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
         }
 
         if (this.carryingWood) {
@@ -1011,6 +1050,9 @@ class Pokemon extends PokemonCharacter {
         this.#isShiny = Boolean(isShiny);
         if (typeof Navigation !== 'undefined' && Navigation.isWaterSpecies(form)) {
             this._isWaterType = true;
+        }
+        if (typeof Navigation !== 'undefined' && Navigation.isFlyingSpecies(form)) {
+            this._isFlyingType = true;
         }
     }
 
