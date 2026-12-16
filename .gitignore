@@ -1,12 +1,16 @@
 # Node.js modules
 node_modules/
+extension/node_modules/
 
 # Compiled output
 out/
 dist/
+extension/out/
+extension/dist/
 
 # Build artifacts
 *.vsix
+extension/*.vsix
 docs/save-recovery/
 
 # Coverage reports
