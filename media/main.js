@@ -199,6 +199,56 @@ function getPetSpriteUrl(pet) {
     return `${Game.mediaURI}sprites/${folder}/${raw}.png`;
 }
 
+function openLayoutsMenu(slots) {
+    const content = document.getElementById('ballMenuContent');
+    const title = document.getElementById('ballMenuTitle');
+    if (!content) { return; }
+
+    if (title) { title.innerText = 'Garden Layouts'; }
+    content.innerHTML = '';
+
+    const list = Array.isArray(slots) ? slots : [null, null, null];
+    for (let i = 0; i < 3; i++) {
+        const slot = list[i];
+        const row = document.createElement('div');
+        row.classList.add('backpackRow');
+
+        const label = document.createElement('div');
+        label.classList.add('ballModalInfo');
+        label.innerText = slot ? `Slot ${i + 1}: ${slot.name} (${slot.count} items)` : `Slot ${i + 1}: Empty`;
+        row.appendChild(label);
+
+        const btnRow = document.createElement('div');
+        btnRow.classList.add('backpackSellRow');
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.classList.add('menuButton', 'sellButton');
+        saveBtn.innerText = 'Save Current';
+        saveBtn.onclick = () => {
+            vscode.postMessage({ type: 'save_layout', slot: i, name: `Layout ${i + 1}` });
+        };
+        btnRow.appendChild(saveBtn);
+
+        if (slot) {
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.classList.add('menuButton', 'sellButton');
+            loadBtn.innerText = 'Load';
+            loadBtn.onclick = () => {
+                Menus.close();
+                vscode.postMessage({ type: 'load_layout', slot: i });
+            };
+            btnRow.appendChild(loadBtn);
+        }
+
+        row.appendChild(btnRow);
+        content.appendChild(row);
+    }
+
+    Menus.toggle('ballMenu', true);
+}
+
 function openHouseMenu(houseObj) {
     const content = document.getElementById('ballMenuContent');
     const title = document.getElementById('ballMenuTitle');
@@ -1825,6 +1875,26 @@ function handleSpawnMessage(message) {
         case 'eggs':
             syncEggs(message.value);
             break;
+        case 'layouts':
+            openLayoutsMenu(message.value);
+            break;
+        case 'replace_decor': {
+            for (const d of [...Game.decoration]) {
+                if (typeof d.removeLocal === 'function') { d.removeLocal(); }
+            }
+            if (Array.isArray(message.value)) {
+                for (const item of message.value) {
+                    const pos = new Vec2(item.x, item.y);
+                    const category = item.category.toUpperCase().replaceAll(' ', '_');
+                    const name = item.name.toUpperCase().replaceAll(' ', '_');
+                    if (DecorationPreset[category]?.[name]) {
+                        new Decoration(DecorationPreset[category][name], { pos }); // NOSONAR - constructor registers in Game.decoration
+                    }
+                }
+            }
+            if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+            break;
+        }
         case 'stored_balls':
             Game.storedBalls = message.value;
             if (Menus.current === 'backpack') { openBackpack(); }
@@ -2371,6 +2441,9 @@ function wireStaticUiEvents() {
     on('actionsStoreBtn', () => openStoreMenu());
     on('actionsBadgesBtn', () => openBadges());
     on('actionsDecorBtn', () => toggleActionDecor());
+    on('actionsLayoutsBtn', () => {
+        vscode.postMessage({ type: 'request_layouts' });
+    });
     on('actionsWeatherBtn', () => {
         if (typeof WeatherSystem === 'undefined') { return; }
         const mode = WeatherSystem.cycleMode();
