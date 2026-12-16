@@ -48,7 +48,7 @@ Use the server to:
 - **Friendship** - Pokémon build friendship over time through feeding and catching; shown in the Pokédex.
 - **Branching evolutions** - Eevee evolves into 8 forms via evolution stones.
 - **Day/Night cycle & Dynamic Weather** - Time-based visual tinting, wild Pokémon variation, and toggleable/auto-rotating weather effects (Clear, Rain, Snow, Cherry Blossoms) with pets seeking shelter during rain.
-- **Coding Activity Rewards** - Earn gold and friendship by coding. File saves grant small rewards; Git commits grant gold; Git pushes grant gold, candy, and friendship to your Pokémon. Per-file cooldowns prevent abuse. All multipliers are configurable in settings.
+- **Coding Activity Rewards** - Earn gold and friendship by coding. File saves, Git commits, Git pushes, successful VS Code build/test tasks (`+25$`), and fixing all workspace errors (`+10$`) grant rewards. Per-file and task cooldowns prevent abuse. All multipliers are configurable in settings.
 - **Daily coding streaks** - Earn gold bonuses for consecutive coding days.
 - **Achievements & Badges** - 54 gym badges to earn, each tied to an achievement, from "feed your first candy" to "own all 8 Eevee evolutions". Locked badges show live progress bars; unlocking grants gold. Open **Badges** from the Actions menu.
 - **Daily Reward Calendar** - A monthly login calendar in the Badges menu: claim today's reward (gold, potions, candy, stones) each day you open VS Code. Miss a day and it stays missed - a full month earns a special badge. Resets every month.
