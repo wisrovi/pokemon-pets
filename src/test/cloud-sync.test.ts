@@ -5,6 +5,7 @@ import { handleWorkerRequest, type D1DatabaseLike, type D1PreparedStatementLike,
 
 /** Lightweight in-memory D1 mock for testing Worker SQL flows in Docker. */
 function createMockD1(): D1DatabaseLike {
+    const teams = new Map<string, any>();
     const trainers = new Map<string, any>();
     const raids = new Map<string, any>();
     const bosses = new Map<string, any>();
@@ -15,6 +16,40 @@ function createMockD1(): D1DatabaseLike {
     function makeStmt(sql: string, args: unknown[] = []): D1PreparedStatementLike {
         const exec = async () => {
             const s = sql.trim();
+            if (s.startsWith('SELECT code FROM teams WHERE code = ?')) {
+                const row = teams.get(String(args[0]));
+                return row ? [row] : [];
+            }
+            if (s.startsWith('SELECT code, name, owner_id FROM teams WHERE code = ?')) {
+                const row = teams.get(String(args[0]));
+                return row ? [row] : [];
+            }
+            if (s.startsWith('INSERT INTO teams')) {
+                const [code, name, owner_id, is_public, created_at] = args as any[];
+                teams.set(code, { code, name, owner_id, is_public, created_at });
+                return [];
+            }
+            if (s.startsWith('UPDATE trainers SET team_code = ?, updated_at = ? WHERE id = ?')) {
+                const [team_code, updated_at, id] = args as any[];
+                const row = trainers.get(id);
+                if (row) { Object.assign(row, { team_code, updated_at }); }
+                return [];
+            }
+            if (s.startsWith('SELECT t.code, t.name, t.owner_id, COUNT(tr.id) AS members FROM teams')) {
+                const qRaw = String(args[0] ?? '').toUpperCase();
+                return [...teams.values()]
+                    .filter(t => t.is_public === 1 || t.code === qRaw)
+                    .map(t => ({
+                        code: t.code,
+                        name: t.name,
+                        owner_id: t.owner_id,
+                        members: [...trainers.values()].filter(tr => tr.team_code === t.code).length,
+                    }));
+            }
+            if (s.startsWith('SELECT cloud_save_json FROM trainers WHERE id = ?')) {
+                const t = trainers.get(String(args[0]));
+                return t ? [{ cloud_save_json: t.cloud_save_json }] : [];
+            }
             if (s.startsWith('SELECT id, team_code, display_name, token_hash FROM trainers WHERE id = ?')) {
                 const row = trainers.get(String(args[0]));
                 return row ? [row] : [];
@@ -190,6 +225,22 @@ describe('Phase E: Cloudflare Worker + CloudSyncService', () => {
         const regR = await handleWorkerRequest(req('/api/auth/register', 'POST', 'raul', 'secret_r_123', { displayName: 'Raul' }), env, t0);
         assert.strictEqual(regR.status, 200);
 
+        // Create group TEAM1 (duplicate creation returns 409)
+        const grpCreate = await handleWorkerRequest(req('/api/teams/create', 'POST', 'william', 'secret_w_123', { code: 'TEAM1', name: 'eCapture Team' }), env, t0);
+        assert.strictEqual(grpCreate.status, 200);
+        const grpDup = await handleWorkerRequest(req('/api/teams/create', 'POST', 'raul', 'secret_r_123', { code: 'TEAM1', name: 'Dup' }), env, t0);
+        assert.strictEqual(grpDup.status, 409);
+
+        // Join nonexistent group returns 404; join TEAM1 succeeds and search lists it
+        const joinBad = await handleWorkerRequest(req('/api/teams/join', 'POST', 'raul', 'secret_r_123', { code: 'NOPE' }), env, t0);
+        assert.strictEqual(joinBad.status, 404);
+        const joinOk = await handleWorkerRequest(req('/api/teams/join', 'POST', 'raul', 'secret_r_123', { code: 'TEAM1' }), env, t0);
+        assert.strictEqual(joinOk.status, 200);
+        const searchRes = await handleWorkerRequest(req('/api/teams/search?q=TEAM1', 'GET', 'raul', 'secret_r_123'), env, t0);
+        const searchJson = await searchRes.json() as any;
+        assert.strictEqual(searchJson.teams.length, 1);
+        assert.strictEqual(searchJson.teams[0].members, 2);
+
         // Wrong token rejected with 403
         const badAuth = await handleWorkerRequest(req('/api/team/sync', 'GET', 'william', 'wrong_token_999'), env, t0);
         assert.strictEqual(badAuth.status, 403);
@@ -281,5 +332,17 @@ describe('Phase E: Cloudflare Worker + CloudSyncService', () => {
         assert.ok(flushed);
         assert.deepStrictEqual(sync.getPendingBatch(), { commits: 0, testsPassed: 0, bugFixes: 0 });
         assert.ok(RAIDER_COOLDOWN_MS === 900_000);
+
+        // Delta Cloud Save skips unchanged saves and sends patch on partial change
+        const up1 = await sync.uploadCloudSave(JSON.stringify({ money: 100, pets: ['Pika'] }));
+        assert.strictEqual(up1.ok, true);
+        assert.strictEqual(up1.delta, false);
+        const upSame = await sync.uploadCloudSave(JSON.stringify({ money: 100, pets: ['Pika'] }));
+        assert.strictEqual(upSame.skipped, true);
+        const upDelta = await sync.uploadCloudSave(JSON.stringify({ money: 250, pets: ['Pika'] }));
+        assert.strictEqual(upDelta.ok, true);
+        assert.strictEqual(upDelta.delta, true);
+        const down = await sync.downloadCloudSave();
+        assert.ok(down?.saveJson?.includes('250') && down?.saveJson?.includes('Pika'));
     });
 });
