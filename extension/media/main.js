@@ -212,18 +212,80 @@ function syncGyms(list) {
     if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
 }
 
+let uiFlags = { enablePetChat: false, enablePetRename: false, enableLocalSpar: false };
+let hoverHideTimer = null;
+
+function applyUiFlags(flags) {
+    if (!flags || typeof flags !== 'object') { return; }
+    uiFlags = {
+        enablePetChat: Boolean(flags.enablePetChat),
+        enablePetRename: Boolean(flags.enablePetRename),
+        enableLocalSpar: Boolean(flags.enableLocalSpar),
+    };
+    const renameBtn = document.getElementById('petHudRenameBtn');
+    const talkBtn = document.getElementById('petHudTalkBtn');
+    const sparBtn = document.getElementById('petHudSparBtn');
+    if (renameBtn) { renameBtn.hidden = !uiFlags.enablePetRename; }
+    if (talkBtn) { talkBtn.hidden = !uiFlags.enablePetChat; }
+    if (sparBtn) { sparBtn.hidden = !uiFlags.enableLocalSpar; }
+}
+
+function showHoverInfoPill(text, clientX, clientY) {
+    const pill = document.getElementById('hoverInfoPill');
+    if (!pill || !text) { return; }
+    pill.innerText = text;
+    pill.style.left = `${Math.min(window.innerWidth - 180, Math.max(6, clientX + 10))}px`;
+    pill.style.top = `${Math.min(window.innerHeight - 36, Math.max(6, clientY - 26))}px`;
+    pill.hidden = false;
+    if (hoverHideTimer) { clearTimeout(hoverHideTimer); }
+    hoverHideTimer = setTimeout(() => {
+        pill.hidden = true;
+        hoverHideTimer = null;
+    }, 1000);
+}
+
+function sendPetIntoHouse(pet, houseObj) {
+    if (!pet || !houseObj) { return; }
+    const doorPos = new Vec2(
+        Util.clamp(houseObj.pos.x, 0, pet.maxPosX),
+        Util.clamp(houseObj.pos.y + 18, 0, pet.maxPosY),
+    );
+    pet.ai.moveTowards(doorPos);
+    const enterCheck = setInterval(() => {
+        if (!pet.active || !houseObj.active) { clearInterval(enterCheck); return; }
+        const dist = Math.hypot(pet.pos.x - doorPos.x, pet.pos.y - doorPos.y);
+        if (dist <= 16) {
+            clearInterval(enterCheck);
+            pet.insideHouse = true;
+            houseObj.occupiedByPet = true;
+            const isNight = Boolean(Game.nightOverlayActive);
+            houseObj.occupiedUntilMs = isNight ? 0 : (Date.now() + 60_000);
+            vscode.postMessage({ type: 'pet_rest_in_house', ownerName: pet.name });
+            if (!isNight) {
+                setTimeout(() => {
+                    if (pet.insideHouse) {
+                        pet.insideHouse = false;
+                        pet.restedBuff = true;
+                        houseObj.occupiedByPet = false;
+                        houseObj.occupiedUntilMs = 0;
+                        pet.say?.('✨ Rested!', 60);
+                    }
+                }, 60_000);
+            }
+        }
+    }, 250);
+    setTimeout(() => clearInterval(enterCheck), 12_000);
+}
+
 function buildOrVisitHouseForPet(pet) {
     if (!pet) { return; }
     const existing = Game.houses.find(h => h.ownerName === pet.name);
     if (existing) {
-        const doorPos = new Vec2(
-            Util.clamp(existing.pos.x, 0, pet.maxPosX),
-            Util.clamp(existing.pos.y + 18, 0, pet.maxPosY)
-        );
-        pet.ai.moveTowards(doorPos);
         if (existing.progress >= 100) {
-            vscode.postMessage({ type: 'pet_rest_in_house', ownerName: pet.name });
+            sendPetIntoHouse(pet, existing);
         } else {
+            const doorPos = new Vec2(Util.clamp(existing.pos.x, 0, pet.maxPosX), Util.clamp(existing.pos.y + 18, 0, pet.maxPosY));
+            pet.ai.moveTowards(doorPos);
             Game.showMessage(`${pet.name} is going to build their house!`);
         }
         return;
@@ -691,16 +753,22 @@ function openHouseMenu(houseObj) {
     const restBtn = document.createElement('button');
     restBtn.type = 'button';
     restBtn.classList.add('menuButton');
-    restBtn.innerText = `Rest at Home (+${15 * level} HP / +${20 * level} STA)`;
+    const owner = Game.pets.find(p => p.name === houseObj.ownerName);
+    const isInside = Boolean(houseObj.occupiedByPet || owner?.insideHouse);
+    restBtn.innerText = isInside ? '🚪 Call Out Pokémon' : '🏠 Call Pokémon Home';
     restBtn.onclick = () => {
         Menus.close();
-        const owner = Game.pets.find(p => p.name === houseObj.ownerName);
         if (owner) {
-            const doorPos = new Vec2(houseObj.pos.x, Math.min(owner.maxPosY, houseObj.pos.y + 18));
-            owner.ai.moveTowards(doorPos);
-            owner.ai.showMood();
+            if (isInside) {
+                owner.insideHouse = false;
+                owner.restedBuff = true;
+                houseObj.occupiedByPet = false;
+                houseObj.occupiedUntilMs = 0;
+                owner.say?.('✨ Ready!', 60);
+            } else {
+                sendPetIntoHouse(owner, houseObj);
+            }
         }
-        vscode.postMessage({ type: 'pet_rest_in_house', ownerName: houseObj.ownerName });
     };
     content.appendChild(restBtn);
 
@@ -2204,7 +2272,13 @@ function playNextEvolution(idx, queue) {
         const spriteSize = message.spriteSize === 48 ? 48 : 32;
         const newPet = new Pokemon(message.name, specie, generation, form, sprite, spriteSize);
 
-        if (preservedPos) { newPet.moveTo(preservedPos); }
+        if (preservedPos) {
+            newPet.moveTo(preservedPos);
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit('smoke', preservedPos.x + 16, preservedPos.y + 16, 14);
+                ParticleSystem.emit('sparkle', preservedPos.x + 16, preservedPos.y + 16, 12);
+            }
+        }
         newPet.animate('special', true);
 
         // Pokemon's constructor appends it; put it back at the original index.
@@ -2228,6 +2302,7 @@ function handleGameMessage(message) {
             }
             break;
         case 'init':
+            if (message.uiFlags) { applyUiFlags(message.uiFlags); }
             document.body.removeAttribute('hide');
             document.body.style.display = '';
             break;
@@ -2484,8 +2559,15 @@ function handleSpawnMessage(message) {
                 if (typeof Game.setArenaMode === 'function') { Game.setArenaMode(false); }
             }
             break;
+        case 'ui_flags':
+            applyUiFlags(message.uiFlags);
+            break;
         case 'arena_battle_start':
-            if (Game.isArenaMode) { startTerminalArenaBattle(message); }
+            if (Game.isArenaMode) {
+                startTerminalArenaBattle(message);
+            } else {
+                startFarmFallbackDuel(message);
+            }
             break;
         case 'arena_idle_leader':
             if (Game.isArenaMode) { spawnArenaIdleLeader(message); }
@@ -2869,7 +2951,25 @@ function handleDecorMouseDown(pos) {
 }
 
 document.body.addEventListener('contextmenu', (e) => {
-    if (mapPanState?.moved) { e.preventDefault(); }
+    if (mapPanState?.moved) { e.preventDefault(); return; }
+    if (Menus.current || Game.isArenaMode) { return; }
+    const pos = Cursor.posScaled;
+    for (let i = Game.pets.length - 1; i >= 0; i--) {
+        const pet = Game.pets[i];
+        if (pet && !pet.insideHouse && !pet.awayRaiding && pet.isPosInBounds(pos)) {
+            e.preventDefault();
+            openPetInspectHud(i);
+            return;
+        }
+    }
+    for (let i = Game.houses.length - 1; i >= 0; i--) {
+        const h = Game.houses[i];
+        if (h && h.isPosInBounds(pos)) {
+            e.preventDefault();
+            openHouseMenu(h);
+            return;
+        }
+    }
 });
 
 document.body.addEventListener('mousemove', (event) => {
@@ -2890,6 +2990,31 @@ document.body.addEventListener('mousemove', (event) => {
         Game.chainBuildPreview = pts.length > 1
             ? { points: pts, size: pending.size, affordable: Game.money >= totalCost }
             : null;
+        return;
+    }
+    if (!Menus.current && !Game.isArenaMode) {
+        const pos = Cursor.posScaled;
+        for (let i = Game.pets.length - 1; i >= 0; i--) {
+            const pet = Game.pets[i];
+            if (pet && !pet.insideHouse && pet.isPosInBounds(pos)) {
+                const pd = pokedexData[i];
+                const lv = pd ? pdLevel(pd) : (pet.petLevel ?? 1);
+                pet.petLevel = lv;
+                const xpTxt = pd ? ` · ${pd.xp ?? 0}/100 XP` : '';
+                showHoverInfoPill(`${pet.name} · Lv.${lv} · ${Util.titleCase(pet.specie)}${xpTxt}`, event.clientX, event.clientY);
+                return;
+            }
+        }
+        for (let i = Game.houses.length - 1; i >= 0; i--) {
+            const h = Game.houses[i];
+            if (h && h.isPosInBounds(pos)) {
+                const restTxt = h.occupiedByPet
+                    ? (h.occupiedUntilMs > Date.now() ? `Resting ${Math.ceil((h.occupiedUntilMs - Date.now()) / 1000)}s` : 'Sleeping')
+                    : 'Empty';
+                showHoverInfoPill(`🏠 ${h.ownerName}'s House · Lv.${h.level} · ${restTxt}`, event.clientX, event.clientY);
+                return;
+            }
+        }
     }
 });
 
@@ -3085,17 +3210,20 @@ function openPetInspectHud(petIndex) {
     const metaEl = document.getElementById('petHudMeta');
     const unequipBtn = document.getElementById('petHudUnequipBtn');
     const leaderBtn = document.getElementById('petHudLeaderBtn');
-    const raiderBtn = document.getElementById('petHudRaiderBtn');
     const forceRaidBtn = document.getElementById('petHudForceRaidBtn');
     const renameRow = document.getElementById('petHudRenameRow');
     const talkRow = document.getElementById('petHudTalkRow');
     if (!hud || !nameEl || !metaEl) { return; }
 
+    applyUiFlags(uiFlags);
     nameEl.innerText = pet.isShiny ? `✨ ${pet.name}` : pet.name;
     if (renameRow) { renameRow.hidden = true; }
     if (talkRow) { talkRow.hidden = true; }
-    if (leaderBtn) { leaderBtn.innerText = Game.leaderPet === pet ? '★ Unset' : '★ Leader'; }
-    if (raiderBtn) { raiderBtn.innerText = pet.isRaider ? '⚔ Unset Raider' : '⚔ Raider'; }
+    if (leaderBtn) {
+        const isLeader = Game.leaderPet === pet || pet.isRaider;
+        leaderBtn.title = isLeader ? 'Leader & Raider Active' : 'Set as Leader & Raider';
+        leaderBtn.style.opacity = isLeader ? '1' : '0.75';
+    }
     if (forceRaidBtn) { forceRaidBtn.hidden = false; }
 
     const pd = pokedexData[petIndex];
@@ -3525,18 +3653,15 @@ function toggleFocusTimer() {
         if (inspectedPetIndex < 0) { return; }
         const pet = Game.pets[inspectedPetIndex];
         if (!pet) { return; }
-        if (Game.leaderPet === pet) {
+        if (Game.leaderPet === pet && pet.isRaider) {
             Game.leaderPet = null;
-            Game.showMessage('Pack leader cleared.');
+            Game.showMessage('Leader cleared.');
         } else {
             Game.leaderPet = pet;
-            Game.showMessage(`★ ${pet.name} is now leading the pack!`);
+            Game.showMessage(`★ ${pet.name} is now your Leader & Raider!`);
         }
-        openPetInspectHud(inspectedPetIndex);
-    });
-    on('petHudRaiderBtn', () => {
-        if (inspectedPetIndex < 0) { return; }
         vscode.postMessage({ type: 'toggle_raider', petIndex: inspectedPetIndex });
+        openPetInspectHud(inspectedPetIndex);
     });
     on('petHudForceRaidBtn', () => {
         vscode.postMessage({ type: 'force_raid' });
@@ -3646,6 +3771,103 @@ const spawnedRaidIds = new Set();
 
 let arenaIdleWalker = null;
 let arenaBattleActive = false;
+
+let farmDuelActive = false;
+
+function startFarmFallbackDuel(msg) {
+    if (farmDuelActive || Game.isArenaMode) { return; }
+    if (msg.raidId && spawnedRaidIds.has(`farm_${msg.raidId}`)) { return; }
+    if (msg.raidId) { spawnedRaidIds.add(`farm_${msg.raidId}`); }
+    const localPet = Game.pets.find(p => p && !p.insideHouse) ?? Game.pets[0];
+    if (!localPet) { return; }
+    farmDuelActive = true;
+
+    const isIncoming = msg.defenderOwner === 'You';
+    const rivalSpecie = (isIncoming ? msg.attackerSpecie : msg.defenderSpecie) ?? 'pikachu';
+    const rivalSprite = (isIncoming ? msg.attackerSprite : msg.defenderSprite) ?? rivalSpecie.toLowerCase().replaceAll(' ', '_');
+    const rivalSize = (isIncoming ? msg.attackerSpriteSize : msg.defenderSpriteSize) === 48 ? 48 : 32;
+    const rivalLabel = isIncoming ? `⚔ ${msg.attackerOwner ?? 'Rival'}` : `🛡 ${msg.defenderOwner ?? 'Rival'}`;
+
+    const rival = new Pokemon(
+        (isIncoming ? msg.attackerPetName : msg.defenderPetName) ?? 'Rival',
+        rivalSpecie.toLowerCase(),
+        'generation 1',
+        rivalSpecie.toLowerCase(),
+        rivalSprite.toString().toLowerCase().replaceAll(' ', '_'),
+        rivalSize,
+        'Energetic',
+        false,
+    );
+    const rIdx = Game.pets.indexOf(rival);
+    if (rIdx >= 0) { Game.pets.splice(rIdx, 1); }
+    rival.isWild = true;
+    rival.raiderLabel = rivalLabel;
+    rival.combatHpPct = 100;
+    const totalMs = Math.max(4000, Number(msg.durationMs) || 5000);
+    rival.raidExpiresAtMs = Date.now() + totalMs + 3000;
+
+    localPet.awayRaiding = false;
+    localPet.active = true;
+    if (activeRaidFlag) { activeRaidFlag.remove(); activeRaidFlag = null; }
+    localPet.combatHpPct = 100;
+
+    const arenaY = Math.max(24, Math.min(localPet.maxPosY, Math.round(Game.windowSizeScaled.y * 0.52)));
+    const leftX = Math.max(8, Math.round(Game.windowSizeScaled.x * 0.22));
+    const rightX = Math.max(48, Math.round(Game.windowSizeScaled.x * 0.68));
+    const leftPet = isIncoming ? rival : localPet;
+    const rightPet = isIncoming ? localPet : rival;
+    leftPet.moveTo(new Vec2(leftX, arenaY));
+    rightPet.moveTo(new Vec2(rightX, arenaY));
+
+    const effBanner = msg.attackerEffectiveness && msg.attackerEffectiveness > 1.1
+        ? ` · x${msg.attackerEffectiveness} Adv!`
+        : '';
+    Game.showMessage(`⚔ ${msg.attackerPetName ?? 'Leader'} vs ${msg.defenderPetName ?? 'Rival'}${effBanner}`);
+
+    const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0 ? msg.rounds : [];
+    const stepMs = Math.max(600, Math.floor(totalMs / Math.max(1, rounds.length)));
+    const elemIcons = { fire: '🔥', water: '💧', electric: '⚡', grass: '🍃', ice: '❄', psychic: '🔮', dragon: '🐉', dark: '🌑', fighting: '🥊', normal: '💥' };
+
+    rounds.forEach((round, i) => {
+        setTimeout(() => {
+            if (!farmDuelActive || !leftPet.active || !rightPet.active) { return; }
+            const isAtk = round.actor === 'attacker';
+            const actor = isAtk ? leftPet : rightPet;
+            const target = isAtk ? rightPet : leftPet;
+            const el = round.element ?? 'normal';
+            if (typeof ProjectileSystem !== 'undefined') {
+                ProjectileSystem.launch(actor.pos.x + 14, actor.pos.y + 12, target.pos.x + 14, target.pos.y + 12, el);
+            }
+            if (typeof ParticleSystem !== 'undefined') {
+                ParticleSystem.emit(el === 'water' ? 'splash' : 'sparkle', target.pos.x + 14, target.pos.y + 12, round.isUltimate ? 16 : 9);
+            }
+            if (typeof round.attackerHpPct === 'number') { leftPet.combatHpPct = round.attackerHpPct; }
+            if (typeof round.defenderHpPct === 'number') { rightPet.combatHpPct = round.defenderHpPct; }
+            if (round.isDodged) {
+                target.dodgeOffsetY = -7;
+                setTimeout(() => { target.dodgeOffsetY = 0; }, 240);
+                target.say?.('💨 Dodged!', 40);
+            } else {
+                const tag = round.isUltimate ? ` 💥${round.ultimateName ?? 'ULT'}!` : (round.isCrit ? ' CRIT!' : '');
+                actor.say?.(`${elemIcons[el] ?? '⚔'} -${round.damage} HP${tag}`, 45);
+            }
+        }, 450 + i * stepMs);
+    });
+
+    setTimeout(() => {
+        if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+            ProjectileSystem.clear();
+        }
+        const wager = Math.max(500, Number(msg.wagerCoins) || 500);
+        const winner = msg.defenderWon ? rightPet : leftPet;
+        winner.say?.(`🏆 +${wager}$!`, 70);
+        localPet.combatHpPct = null;
+        rival.combatHpPct = null;
+        rival.active = false;
+        rival.remove();
+        farmDuelActive = false;
+    }, totalMs + 600);
+}
 
 function spawnArenaIdleLeader(msg) {
     if (arenaBattleActive) { return; }
@@ -3821,19 +4043,31 @@ function startTerminalArenaBattle(msg) {
                 }
             }
             const dmg = round.damage ?? (10 + (turnIdx % 9));
-            const finalLoserHp = 0;
-            const finalWinnerHp = 28;
-            if (isAtk) {
-                const targetFloor = msg.defenderWon ? finalWinnerHp : finalLoserHp;
-                rightFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
+            if (typeof round.attackerHpPct === 'number' && typeof round.defenderHpPct === 'number') {
+                leftFighter.combatHpPct = round.attackerHpPct;
+                rightFighter.combatHpPct = round.defenderHpPct;
             } else {
-                const targetFloor = msg.defenderWon ? finalLoserHp : finalWinnerHp;
-                leftFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
+                const finalLoserHp = 0;
+                const finalWinnerHp = 28;
+                if (isAtk) {
+                    const targetFloor = msg.defenderWon ? finalWinnerHp : finalLoserHp;
+                    rightFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
+                } else {
+                    const targetFloor = msg.defenderWon ? finalLoserHp : finalWinnerHp;
+                    leftFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
+                }
             }
             const icon = elemIcons[el] ?? '⚔';
             if (round.isDodged) {
+                targetPet.dodgeOffsetY = -8;
+                setTimeout(() => { targetPet.dodgeOffsetY = 0; }, 280);
                 targetPet.say?.('💨 Dodged!', 45);
             } else {
+                if (round.isCrit || round.isUltimate) {
+                    targetPet.hitShakeX = 4;
+                    setTimeout(() => { targetPet.hitShakeX = -4; }, 70);
+                    setTimeout(() => { targetPet.hitShakeX = 0; }, 150);
+                }
                 const effTag = (round.effectiveness ?? 1) > 1.1 ? ' Super!' : ((round.effectiveness ?? 1) < 0.9 ? ' Weak' : '');
                 const modTag = round.isUltimate ? ` 💥${round.ultimateName ?? 'ULT'}!` : (round.isCrit ? ' CRIT!' : '');
                 actorPet.say?.(`${icon} -${dmg} HP${effTag}${modTag}`, 55);
