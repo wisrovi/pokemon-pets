@@ -1,6 +1,5 @@
 package com.wpipe.wpokemon.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -11,15 +10,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -27,95 +24,123 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wpipe.wpokemon.domain.ElementalCombat
 import kotlinx.coroutines.delay
-
-@Composable
-private fun rememberSpriteBitmap(specie: String): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(specie) {
-        val key = specie.trim().lowercase().replace(" ", "_")
-        val candidates = listOf("sprites/pokemons/$key.png", "sprites/pokemons/pikachu.png")
-        for (path in candidates) {
-            try {
-                context.assets.open(path).use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream)
-                    if (bmp != null) {
-                        // Sprite sheets are 4 columns of square frames (32x32 or 48x48); crop 1 square frame
-                        val frameSize = (bmp.width / 4).coerceAtLeast(1).coerceAtMost(bmp.height)
-                        val rowOffset = if (bmp.height >= frameSize * 3) frameSize * 2 else 0
-                        val cropped = android.graphics.Bitmap.createBitmap(bmp, 0, rowOffset, frameSize, frameSize)
-                        return@remember cropped.asImageBitmap()
-                    }
-                }
-            } catch (_: Exception) {
-                // Fallback to next candidate
-            }
-        }
-        null
-    }
-}
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
  * Interactive Pixel-Art Battle Arena screen mirroring wPokemon's VS Code Terminal Arena.
- * Displays player name badges + live HP bars + elemental projectiles + 500-coin wager banner.
+ * Uses the trainer's active Raider and real teammates/challengers, animated movement & hit shake,
+ * weather effects, elemental projectiles, Ultimates, and 500-coin (+ underdog bonus) wagers.
  */
 @Composable
 fun ArenaScreen(
     myOwner: String,
     myPetName: String,
     mySpecie: String,
+    myLevel: Int,
+    myStreak: Int,
     opponentOwner: String,
     opponentPetName: String,
     opponentSpecie: String,
+    opponentLevel: Int,
     money: Int,
+    speed2x: Boolean,
     activeResult: ElementalCombat.CombatResult?,
-    onStartPracticeDuel: () -> Unit,
+    onStartDuel: () -> Unit,
+    onCycleOpponent: () -> Unit,
+    onDuelFinished: () -> Unit,
 ) {
     var leftHp by remember(activeResult) { mutableIntStateOf(100) }
     var rightHp by remember(activeResult) { mutableIntStateOf(100) }
-    var callout by remember(activeResult) { mutableStateOf("Ready for battle!") }
+    var callout by remember(activeResult) { mutableStateOf("Tap Start Duel to fight $opponentOwner's $opponentPetName!") }
     var projectileProgress by remember(activeResult) { mutableFloatStateOf(-1f) }
     var projectileFromLeft by remember(activeResult) { mutableStateOf(true) }
     var projectileColor by remember(activeResult) { mutableStateOf(Color(0xFFF1C40F)) }
+    var projectileBig by remember(activeResult) { mutableStateOf(false) }
+    var leftLunge by remember(activeResult) { mutableFloatStateOf(0f) }
+    var rightLunge by remember(activeResult) { mutableFloatStateOf(0f) }
+    var leftShake by remember(activeResult) { mutableFloatStateOf(0f) }
+    var rightShake by remember(activeResult) { mutableFloatStateOf(0f) }
+    var walkFrame by remember { mutableIntStateOf(0) }
 
     val animProj by animateFloatAsState(
         targetValue = if (projectileProgress >= 0f) projectileProgress else 0f,
-        animationSpec = tween(durationMillis = 360),
+        animationSpec = tween(durationMillis = if (speed2x) 200 else 340),
         label = "proj",
     )
+    val animLeftX by animateFloatAsState(targetValue = leftLunge, animationSpec = tween(220), label = "lLunge")
+    val animRightX by animateFloatAsState(targetValue = rightLunge, animationSpec = tween(220), label = "rLunge")
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(220)
+            walkFrame = (walkFrame + 1) % 4
+        }
+    }
 
     LaunchedEffect(activeResult) {
         if (activeResult == null) return@LaunchedEffect
         leftHp = 100
         rightHp = 100
         val rounds = activeResult.rounds
-        val stepMs = (activeResult.durationMs / rounds.size.coerceAtLeast(1)).coerceIn(1200L, 2500L)
+        val rawStep = (activeResult.durationMs / rounds.size.coerceAtLeast(1)).coerceIn(1100L, 2200L)
+        val stepMs = if (speed2x) rawStep / 2 else rawStep
+
         for ((idx, r) in rounds.withIndex()) {
             val fromLeft = r.actor == "attacker"
+            if (fromLeft) leftLunge = 0.14f else rightLunge = -0.14f
+            delay(if (speed2x) 120 else 220)
+
             projectileFromLeft = fromLeft
             projectileColor = Color(r.element.colorHex)
+            projectileBig = r.isUltimate || r.isCrit
             projectileProgress = 0f
-            callout = "${r.element.icon} ${if (fromLeft) myPetName else opponentPetName} -${r.damage} HP!"
-            delay(60)
+            callout = if (r.isDodged) {
+                "💨 ${if (fromLeft) opponentPetName else myPetName} dodged!"
+            } else {
+                val effTag = if (r.effectiveness > 1.1) " Super!" else if (r.effectiveness < 0.9) " Weak" else ""
+                val modTag = when {
+                    r.isUltimate -> " 💥${r.ultimateName ?: "ULT"}!"
+                    r.isCrit -> " CRIT!"
+                    else -> ""
+                }
+                "${r.element.icon} ${if (fromLeft) myPetName else opponentPetName} -${r.damage} HP$effTag$modTag"
+            }
+            delay(50)
             projectileProgress = 1f
-            delay(380)
+            delay(if (speed2x) 210 else 360)
+
+            if (!r.isDodged) {
+                if (fromLeft) rightShake = 14f else leftShake = -14f
+            }
             leftHp = r.attackerHpPct
             rightHp = r.defenderHpPct
             projectileProgress = -1f
-            delay((stepMs - 440).coerceAtLeast(600L))
+            leftLunge = 0f
+            rightLunge = 0f
+            delay(100)
+            leftShake = 0f
+            rightShake = 0f
+            delay((stepMs - 550).coerceAtLeast(450L))
             if (idx == rounds.lastIndex) break
         }
+
         val winner = if (activeResult.defenderWon) "$opponentPetName (🛡 $opponentOwner)" else "$myPetName (⚔ $myOwner)"
-        callout = "🏆 $winner won (+500$ / -500$)!"
+        val reward = ElementalCombat.RAID_WAGER_COINS + activeResult.underdogBonus
+        callout = "🏆 $winner won (+${reward}$ / -500$)!"
+        onDuelFinished()
     }
 
-    val leftSprite = rememberSpriteBitmap(mySpecie)
-    val rightSprite = rememberSpriteBitmap(opponentSpecie)
+    val leftFrames = rememberPokemonFrames(mySpecie)
+    val rightFrames = rememberPokemonFrames(opponentSpecie)
+    val leftImg = leftFrames.getOrNull(if (leftFrames.size >= 3) 2 else 0)?.getOrNull(walkFrame % 4)
+    val rightImg = rightFrames.getOrNull(if (rightFrames.size >= 2) 1 else 0)?.getOrNull(walkFrame % 4)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0F172A))
-            .padding(16.dp),
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -124,27 +149,40 @@ fun ArenaScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("⚔ Battle Arena", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(10.dp)) {
-                Text(
-                    "💰 $money$",
-                    color = Color(0xFFFACC15),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                activeResult?.let {
+                    Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(10.dp)) {
+                        Text(
+                            it.weather.label,
+                            color = Color(0xFF93C5FD),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                Surface(color = Color(0xFF1E293B), shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        "💰 $money$",
+                        color = Color(0xFFFACC15),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
 
-        // Player Name + HP HUD (always visible simultaneously)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Player Name + Level + HP HUD (always visible simultaneously)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FighterHpCard(
-                ownerBadge = "⚔ $myOwner",
-                petName = myPetName,
+                ownerBadge = "${if (myStreak >= 3) "👑 " else ""}⚔ $myOwner",
+                petName = "$myPetName · Lv.$myLevel",
                 hpPct = leftHp,
                 modifier = Modifier.weight(1f),
             )
             FighterHpCard(
                 ownerBadge = "🛡 $opponentOwner",
-                petName = opponentPetName,
+                petName = "$opponentPetName · Lv.$opponentLevel",
                 hpPct = rightHp,
                 modifier = Modifier.weight(1f),
             )
@@ -154,15 +192,19 @@ fun ArenaScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
-                .background(Color(0xFFDFF3FF), RoundedCornerShape(14.dp)),
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp)),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val weather = activeResult?.weather ?: ElementalCombat.ArenaWeather.CLEAR
+                val skyColors = when (weather) {
+                    ElementalCombat.ArenaWeather.RAIN -> listOf(Color(0xFF475569), Color(0xFF94A3B8))
+                    ElementalCombat.ArenaWeather.SUN -> listOf(Color(0xFFFEF08A), Color(0xFFE0F2FE))
+                    ElementalCombat.ArenaWeather.STORM -> listOf(Color(0xFF1E293B), Color(0xFF475569))
+                    ElementalCombat.ArenaWeather.CLEAR -> listOf(Color(0xFFDFF3FF), Color(0xFFF4FBFF))
+                }
                 val floorTop = size.height * 0.62f
-                drawRect(
-                    brush = Brush.verticalGradient(listOf(Color(0xFFDFF3FF), Color(0xFFF4FBFF))),
-                    size = Size(size.width, floorTop),
-                )
+                drawRect(brush = Brush.verticalGradient(skyColors), size = Size(size.width, floorTop))
                 drawRect(color = Color(0xFF7ED957), topLeft = Offset(0f, floorTop), size = Size(size.width, 12f))
                 drawRect(
                     color = Color(0xFF5AB543),
@@ -177,17 +219,43 @@ fun ArenaScreen(
                 )
                 drawOval(
                     color = Color.White.copy(alpha = 0.45f),
-                    topLeft = Offset(size.width / 2f - 70f, floorTop + 22f),
-                    size = Size(140f, 34f),
+                    topLeft = Offset(size.width / 2f - 78f, floorTop + 26f),
+                    size = Size(156f, 38f),
                     style = Stroke(width = 4f),
                 )
 
-                val spritePx = (size.height * 0.32f).toInt().coerceAtLeast(64)
-                val spriteTop = (floorTop - spritePx + 18f).toInt()
-                val leftX = (size.width * 0.16f).toInt()
-                val rightX = (size.width * 0.72f).toInt()
+                // Subtle weather particles
+                if (weather == ElementalCombat.ArenaWeather.RAIN || weather == ElementalCombat.ArenaWeather.STORM) {
+                    for (drop in 0..14) {
+                        val rx = ((drop * 73 + walkFrame * 29) % size.width.toInt().coerceAtLeast(1)).toFloat()
+                        val ry = ((drop * 41 + walkFrame * 37) % floorTop.toInt().coerceAtLeast(1)).toFloat()
+                        drawLine(
+                            color = Color(0xFF93C5FD).copy(alpha = 0.55f),
+                            start = Offset(rx, ry),
+                            end = Offset(rx - 6f, ry + 14f),
+                            strokeWidth = 2f,
+                        )
+                    }
+                }
 
-                leftSprite?.let {
+                val spritePx = (size.height * 0.34f).toInt().coerceIn(72, 160)
+                val spriteTop = (floorTop - spritePx + 22f).roundToInt()
+                val leftX = (size.width * (0.14f + animLeftX) + leftShake).roundToInt()
+                val rightX = (size.width * (0.68f + animRightX) + rightShake).roundToInt()
+
+                // Shadows
+                drawOval(
+                    Color.Black.copy(alpha = 0.22f),
+                    Offset(leftX + spritePx * 0.15f, floorTop + 4f),
+                    Size(spritePx * 0.7f, 14f),
+                )
+                drawOval(
+                    Color.Black.copy(alpha = 0.22f),
+                    Offset(rightX + spritePx * 0.15f, floorTop + 4f),
+                    Size(spritePx * 0.7f, 14f),
+                )
+
+                leftImg?.let {
                     drawImage(
                         image = it,
                         dstOffset = IntOffset(leftX, spriteTop),
@@ -195,7 +263,7 @@ fun ArenaScreen(
                         filterQuality = FilterQuality.None,
                     )
                 }
-                rightSprite?.let {
+                rightImg?.let {
                     drawImage(
                         image = it,
                         dstOffset = IntOffset(rightX, spriteTop),
@@ -209,8 +277,10 @@ fun ArenaScreen(
                     val endX = if (projectileFromLeft) rightX else leftX + spritePx
                     val px = startX + (endX - startX) * animProj
                     val py = spriteTop + spritePx * 0.45f
-                    drawCircle(color = projectileColor, radius = 14f, center = Offset(px, py))
-                    drawCircle(color = Color.White, radius = 6f, center = Offset(px, py))
+                    val rad = if (projectileBig) 22f else 14f
+                    drawCircle(color = projectileColor.copy(alpha = 0.35f), radius = rad * 1.5f, center = Offset(px, py))
+                    drawCircle(color = projectileColor, radius = rad, center = Offset(px, py))
+                    drawCircle(color = Color.White, radius = rad * 0.45f, center = Offset(px, py))
                 }
             }
         }
@@ -228,12 +298,20 @@ fun ArenaScreen(
             )
         }
 
-        Button(
-            onClick = onStartPracticeDuel,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-        ) {
-            Text("⚔ Start Elemental Duel (500$ Wager)", fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onCycleOpponent,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+            ) {
+                Text("🔄 Rival")
+            }
+            Button(
+                onClick = onStartDuel,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+            ) {
+                Text("⚔ Start Duel (500$ Wager)", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
