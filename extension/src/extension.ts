@@ -4,6 +4,21 @@ import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchant
 import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
 import { resolveElementalCombat } from './elemental';
+import { evaluateLocalAiFocus } from './ai-usage';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth } from './arena-bridge';
+
+function getUiFlags() {
+    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    return {
+        enablePetChat: cfg.get<boolean>('enablePetChat', false),
+        enablePetRename: cfg.get<boolean>('enablePetRename', false),
+        enableLocalSpar: cfg.get<boolean>('enableLocalSpar', false),
+    };
+}
+
+function getNativeArenaUrl(): string {
+    return (vscode.workspace.getConfiguration('pokemon-pets').get<string>('nativeArenaUrl', 'http://127.0.0.1:47840') ?? '').trim();
+}
 import { CloudSyncService, getDefaultCloudIdentity, type CloudConfig, type IncomingRaid } from './cloud-sync';
 import { LanP2PService, type LanIncomingRaid, type LanRaidOutcome } from './lan-p2p';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
@@ -392,7 +407,7 @@ function initGame(): void {
     webview.postMessage({ type: 'gyms', value: saveManager.save.gyms });
     webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
 
-    webview.postMessage({ type: 'init' });
+    webview.postMessage({ type: 'init', uiFlags: getUiFlags() });
 }
 
 function loadPet(pet: Pet): void {
@@ -2361,13 +2376,14 @@ async function handleForceRaid(message?: any): Promise<void> {
         const previewDefSpecie = (targetPeer?.raider?.specie ?? (raider.specie.toLowerCase() === 'pikachu' ? 'bulbasaur' : 'pikachu')).toLowerCase();
         const previewDefName = targetPeer?.raider?.name ?? (previewDefSpecie === 'bulbasaur' ? 'Bulbasaur' : 'Pikachu');
         const previewDefForm = findPokemonForm(previewDefSpecie);
-        const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0;
+        const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0 || evaluateLocalAiFocus(undefined).buffActive;
         const previewCombat = resolveElementalCombat(
             { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff },
             { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
         );
-        void webview.revealArenaPanel().then(() => {
-            webview.postToArena({
+        void routeDuel({
+            nativeArenaUrl: getNativeArenaUrl(),
+            payload: {
                 type: 'arena_battle_start',
                 raidId: res.raidId ?? `lan_${Date.now()}`,
                 durationMs: battleDurationMs,
@@ -2384,13 +2400,16 @@ async function handleForceRaid(message?: any): Promise<void> {
                 defenderWon: previewCombat.defenderWon,
                 attackerElement: previewCombat.attackerElement,
                 defenderElement: previewCombat.defenderElement,
+                attackerEffectiveness: previewCombat.attackerEffectiveness,
+                defenderEffectiveness: previewCombat.defenderEffectiveness,
                 rounds: previewCombat.rounds,
                 weather: previewCombat.weather,
                 wagerCoins: 500 + previewCombat.underdogBonus,
                 attackerCodingBuff: hasCodingBuff,
                 attackerStreak: arenaWinStreak,
                 summary: txt,
-            });
+            },
+            postToFarm: (msg) => webview.postToArena(msg),
         });
         return;
     }
@@ -3473,6 +3492,11 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
             webview.postMessage({ type: 'day_night', timeOfDay: 'day', opacity: 0 });
         }
     }
+    if (event.affectsConfiguration('pokemon-pets.enablePetChat')
+        || event.affectsConfiguration('pokemon-pets.enablePetRename')
+        || event.affectsConfiguration('pokemon-pets.enableLocalSpar')) {
+        webview.postMessage({ type: 'ui_flags', uiFlags: getUiFlags() });
+    }
     if (event.affectsConfiguration('pokemon-pets.maxPokemon')) {
         saveManager.maxPokemon = readMaxPokemon();
         // Existing pets stay in both the save and view; only additions are capped.
@@ -3649,8 +3673,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 rounds: combat.rounds,
                 summary,
             });
-            void webview.revealArenaPanel().then(() => {
-                webview.postToArena({
+            void routeDuel({
+                nativeArenaUrl: getNativeArenaUrl(),
+                payload: {
                     type: 'arena_battle_start',
                     raidId: raid.raidId,
                     durationMs: battleDurationMs,
@@ -3667,13 +3692,16 @@ export function activate(context: vscode.ExtensionContext): void {
                     defenderWon: combat.defenderWon,
                     attackerElement: combat.attackerElement,
                     defenderElement: combat.defenderElement,
+                    attackerEffectiveness: combat.attackerEffectiveness,
+                    defenderEffectiveness: combat.defenderEffectiveness,
                     rounds: combat.rounds,
                     weather: combat.weather,
                     wagerCoins: winnerReward,
                     defenderCodingBuff,
                     defenderStreak: arenaWinStreak,
                     summary,
-                });
+                },
+                postToFarm: (msg) => webview.postToArena(msg),
             });
             return { raidId: raid.raidId, defenderWon: combat.defenderWon, defenderName, defenderSpecie, summary };
         },
@@ -3761,6 +3789,17 @@ export function activate(context: vscode.ExtensionContext): void {
             log('Failed to claim daily streak:', err);
         }
 
+        try {
+            const aiEval = evaluateLocalAiFocus(context.globalState?.get<string>('wpokemon.aiFocusDay'));
+            if (aiEval.dailyCoinsReward > 0) {
+                void context.globalState?.update('wpokemon.aiFocusDay', aiEval.todayKey);
+                saveManager.updateMoney(saveManager.save.money + aiEval.dailyCoinsReward);
+                webview.postMessage({ type: 'money', value: saveManager.save.money });
+            }
+        } catch (err) {
+            log('AI Focus evaluation skipped:', err);
+        }
+
         // Calendar month rollover + achievement catch-up (also unlocks badges
         // retroactively for veterans whose counters were seeded from telemetry)
         ensureCalendarMonth();
@@ -3783,7 +3822,22 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         webview,
         vscode.window.registerWebviewViewProvider(WebViewProvider.viewType, webview),
-        vscode.window.registerWebviewViewProvider(WebViewProvider.panelViewType, webview),
+        vscode.commands.registerCommand('pokemon-pets.installNativeArena', async () => {
+            const url = getNativeArenaUrl();
+            if (await checkNativeArenaHealth(url)) {
+                void vscode.window.showInformationMessage(`✅ Native Arena Overlay is already active at ${url}`);
+                return;
+            }
+            const info = getNativeArenaInstallInfo();
+            const pick = await vscode.window.showInformationMessage(
+                `Install or launch Native Arena Overlay (${info.binaryName}) so duels appear outside VS Code without interrupting your Terminal?`,
+                'Copy Install Command',
+            );
+            if (pick === 'Copy Install Command') {
+                await vscode.env.clipboard.writeText(info.installCommand);
+                void vscode.window.showInformationMessage('Copied Native Arena install command to clipboard!');
+            }
+        }),
 
         // Listen for configuration changes
         vscode.workspace.onDidChangeConfiguration(handleConfigurationChange),
