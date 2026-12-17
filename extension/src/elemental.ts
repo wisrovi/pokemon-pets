@@ -132,6 +132,28 @@ export function getTypeEffectiveness(attackerType: ElementType, defenderTypes: E
     return Math.max(0.5, Math.min(2.0, Number(mult.toFixed(2))));
 }
 
+export type ArenaWeather = 'clear' | 'rain' | 'sun' | 'storm';
+
+const ULTIMATE_NAMES: Record<string, string> = {
+    fire: 'Inferno',
+    water: 'Hydro Pump',
+    grass: 'Solar Beam',
+    electric: 'Thunderbolt',
+    ice: 'Blizzard',
+    psychic: 'Psychic',
+    dragon: 'Dragon Pulse',
+    dark: 'Night Slash',
+    fighting: 'Aura Sphere',
+    normal: 'Hyper Beam',
+};
+
+function getWeatherMultiplier(weather: ArenaWeather, element: ElementType): number {
+    if (weather === 'rain' && (element === 'water' || element === 'electric')) { return 1.1; }
+    if (weather === 'sun' && (element === 'fire' || element === 'grass')) { return 1.1; }
+    if (weather === 'storm' && (element === 'electric' || element === 'dragon' || element === 'flying')) { return 1.1; }
+    return 1.0;
+}
+
 export type CombatRound = {
     actor: 'attacker' | 'defender';
     element: ElementType;
@@ -139,6 +161,10 @@ export type CombatRound = {
     effectiveness: number;
     attackerHpPct: number;
     defenderHpPct: number;
+    isCrit?: boolean;
+    isDodged?: boolean;
+    isUltimate?: boolean;
+    ultimateName?: string;
 };
 
 export type ElementalCombatResult = {
@@ -150,11 +176,13 @@ export type ElementalCombatResult = {
     rounds: CombatRound[];
     attackerXpGain: number;
     defenderXpGain: number;
+    weather: ArenaWeather;
+    underdogBonus: number;
 };
 
 export function resolveElementalCombat(
-    attacker: { specie: string; power: number },
-    defender: { specie: string; power: number; restedBuff?: boolean },
+    attacker: { specie: string; power: number; codingBuff?: boolean },
+    defender: { specie: string; power: number; restedBuff?: boolean; codingBuff?: boolean },
     rng: () => number = Math.random,
 ): ElementalCombatResult {
     const atkTypes = getPokemonElementTypes(attacker.specie);
@@ -162,20 +190,32 @@ export function resolveElementalCombat(
     const attackerElement = atkTypes[0] ?? 'normal';
     const defenderElement = defTypes[0] ?? 'normal';
 
+    const weathers: ArenaWeather[] = ['clear', 'rain', 'sun', 'storm'];
+    const weather = weathers[Math.floor(rng() * weathers.length) % weathers.length];
+
     const attackerEffectiveness = getTypeEffectiveness(attackerElement, defTypes);
     const defenderEffectiveness = getTypeEffectiveness(defenderElement, atkTypes);
+    const atkWeatherMult = getWeatherMultiplier(weather, attackerElement);
+    const defWeatherMult = getWeatherMultiplier(weather, defenderElement);
 
     const defEffectivePower = Math.round(defender.power * (defender.restedBuff ? 1.15 : 1));
-    const maxAtkHp = Math.max(60, Math.round(attacker.power * 2.2));
-    const maxDefHp = Math.max(60, Math.round(defEffectivePower * 2.2));
+    const maxAtkHp = Math.max(60, Math.round(attacker.power * 2.2 * (attacker.codingBuff ? 1.1 : 1)));
+    const maxDefHp = Math.max(60, Math.round(defEffectivePower * 2.2 * (defender.codingBuff ? 1.1 : 1)));
 
     let atkHp = maxAtkHp;
     let defHp = maxDefHp;
+    let atkUsedUlt = false;
+    let defUsedUlt = false;
     const rounds: CombatRound[] = [];
 
     for (let turn = 0; turn < 12 && atkHp > 0 && defHp > 0; turn++) {
+        const atkDodged = rng() < 0.08;
+        const atkIsUlt = !atkDodged && !atkUsedUlt && (atkHp / maxAtkHp) <= 0.35;
+        if (atkIsUlt) { atkUsedUlt = true; }
+        const atkCrit = !atkDodged && !atkIsUlt && rng() < 0.12;
         const atkRoll = 0.85 + rng() * 0.3;
-        const atkDmg = Math.max(6, Math.round((attacker.power * 0.21) * attackerEffectiveness * atkRoll));
+        const atkMult = (atkIsUlt ? 1.5 : (atkCrit ? 1.4 : 1.0)) * atkWeatherMult;
+        const atkDmg = atkDodged ? 0 : Math.max(6, Math.round((attacker.power * 0.21) * attackerEffectiveness * atkRoll * atkMult));
         defHp = Math.max(0, defHp - atkDmg);
         rounds.push({
             actor: 'attacker',
@@ -184,11 +224,20 @@ export function resolveElementalCombat(
             effectiveness: attackerEffectiveness,
             attackerHpPct: Math.round((atkHp / maxAtkHp) * 100),
             defenderHpPct: Math.round((defHp / maxDefHp) * 100),
+            isCrit: atkCrit,
+            isDodged: atkDodged,
+            isUltimate: atkIsUlt,
+            ultimateName: atkIsUlt ? (ULTIMATE_NAMES[attackerElement] ?? 'Ultimate Strike') : undefined,
         });
         if (defHp <= 0) { break; }
 
+        const defDodged = rng() < 0.08;
+        const defIsUlt = !defDodged && !defUsedUlt && (defHp / maxDefHp) <= 0.35;
+        if (defIsUlt) { defUsedUlt = true; }
+        const defCrit = !defDodged && !defIsUlt && rng() < 0.12;
         const defRoll = 0.85 + rng() * 0.3;
-        const defDmg = Math.max(6, Math.round((defEffectivePower * 0.21) * defenderEffectiveness * defRoll));
+        const defMult = (defIsUlt ? 1.5 : (defCrit ? 1.4 : 1.0)) * defWeatherMult;
+        const defDmg = defDodged ? 0 : Math.max(6, Math.round((defEffectivePower * 0.21) * defenderEffectiveness * defRoll * defMult));
         atkHp = Math.max(0, atkHp - defDmg);
         rounds.push({
             actor: 'defender',
@@ -197,10 +246,22 @@ export function resolveElementalCombat(
             effectiveness: defenderEffectiveness,
             attackerHpPct: Math.round((atkHp / maxAtkHp) * 100),
             defenderHpPct: Math.round((defHp / maxDefHp) * 100),
+            isCrit: defCrit,
+            isDodged: defDodged,
+            isUltimate: defIsUlt,
+            ultimateName: defIsUlt ? (ULTIMATE_NAMES[defenderElement] ?? 'Ultimate Strike') : undefined,
         });
     }
 
     const defenderWon = atkHp <= 0 || (defHp / maxDefHp) >= (atkHp / maxAtkHp);
+    const winnerPower = defenderWon ? defender.power : attacker.power;
+    const loserPower = defenderWon ? attacker.power : defender.power;
+    let underdogBonus = 0;
+    if (loserPower > 0 && winnerPower < loserPower * 0.85) {
+        underdogBonus = 250;
+    } else if (loserPower > 0 && winnerPower < loserPower * 0.95) {
+        underdogBonus = 150;
+    }
     return {
         defenderWon,
         attackerElement,
@@ -210,5 +271,7 @@ export function resolveElementalCombat(
         rounds,
         attackerXpGain: defenderWon ? 8 : 22,
         defenderXpGain: defenderWon ? 20 : 7,
+        weather,
+        underdogBonus,
     };
 }
