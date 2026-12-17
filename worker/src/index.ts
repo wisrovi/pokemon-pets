@@ -133,6 +133,15 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         return jsonResponse({ ok: true, service: 'wpokemon-team-worker' });
     }
 
+    if (request.method === 'GET' && path.startsWith('/arena/download/')) {
+        const binary = path.slice('/arena/download/'.length);
+        const allowed = new Set(['wpokemon-arena-linux-x64', 'wpokemon-arena-win-x64.exe']);
+        if (!allowed.has(binary)) {
+            return jsonResponse({ error: 'Unknown arena binary' }, 404);
+        }
+        return Response.redirect(`https://github.com/wisrovi/pokemon-pets/raw/main/arena-native/${binary}`, 302);
+    }
+
     const auth = await authenticate(request, env);
     if (!auth.ok) { return auth.response; }
     const { trainerId, teamCode, tokenHash, existing } = auth;
