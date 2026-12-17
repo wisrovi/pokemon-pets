@@ -2,7 +2,13 @@
 
 <div align="center">
 
-**Turn every line of code into an adventure with your team!** Collect, evolve, build pixel-art gardens, and challenge your coworkers' Pokémon in the **Terminal Battle Arena** for **500-coin wagers** — with zero-setup **Office LAN P2P** and optional Cloudflare Workers + D1 sync.
+**Turn every line of code into an adventure with your team!** Collect, evolve, build pixel-art gardens, and watch your coworkers' Pokémon clash in **live 60 FPS transparent desktop battles** for **500-coin wagers** — with zero focus stealing, office-friendly **Stealth Mode**, zero-setup **Office LAN P2P**, and optional Cloudflare Workers + D1 sync.
+
+### Live Desktop Battle Arena (60 FPS · Zero Focus Steal)
+
+![wPokemon Live Desktop Battle Arena](extension/media/arena-battle-demo.gif)
+
+*Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Click any Pokémon mid-fight to drop to maximum stealth (`0.14` opacity), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
 
 ![wPokemon](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
 <br>
@@ -13,18 +19,21 @@
 ## Why Install wPokemon with Your Team?
 
 - **Code to Power Up**: Every file save, Git commit (with `+25%` Conventional Commits bonus), branch switch, push, and passing test task earns **Gold, XP, and Friendship**—rewarding real engineering habits without taking you out of your editor.
-- **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **Raider** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (random 30s–120s) in the **Terminal Battle Arena** above your terminal bar, and bring your Pokémon home with **`+500$` Gold & XP**!
+- **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **`★` Leader** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (`10s–20s` configurable via `arenaBattleMinSeconds` / `arenaBattleMaxSeconds`) in the **Native Desktop Arena** (or inside your Farm), and bring your Pokémon home with **`+500$` Gold & XP**!
+- **Office-Friendly Stealth Mode**: Enabled by default (`pokemon-pets.nativeArenaStealth: true`), duels start discreetly in the bottom zone (`0.85` scale, `0.55` opacity). Click any fighting Pokémon to drop to maximum stealth (`0.40` scale, `0.14` opacity, no HUD), or hide immediately with **`x Hide`**, VS Code's **`Ocultar Duelo`** status button, or `Ctrl+Alt+H`.
 - **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
 
 ## Repository Structure
 
-- [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + HTML5 Canvas 2D + LAN P2P + `./extension/run_tests_docker.sh`)
+- [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + HTML5 Canvas 2D + FarmFX + LAN P2P + `./extension/run_tests_docker.sh`)
+- [`arena-native/`](arena-native/README.md) — **wPokemon Native Desktop Arena** (Go 1.22 + Ebitengine 60 FPS transparent overlay + `./arena-native/run_tests_docker.sh`)
 - [`android-app/`](android-app/README.md) — **wPokemon Android Companion** (Kotlin + Jetpack Compose + Cloudflare Worker client + `./android-app/run_tests_docker.sh` + [`demo_android.webm`](android-app/demo_android.webm))
 - [`worker/`](worker/README.md) — **Cloudflare Worker + D1 Backend** (Serverless squad sync, ETag `304` caching, raids, bosses, and missions)
 
 ## Key Technologies and Libraries
 - **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
-- **HTML5 Canvas 2D Game Engine** (custom sprite animation, A* / obstacle-aware navigation, camera panning, particle & projectile systems, procedural Web Audio SFX/BGM)
+- **Go 1.22 & Ebitengine v2** (`arena-native` standalone binary: 60 FPS transparent click-through desktop overlay with X11/Win32 non-focus-stealing guards)
+- **HTML5 Canvas 2D Game Engine & FarmFX** (custom sprite animation, A* / obstacle-aware navigation, camera panning, ambient weather/pet emotes, particle & projectile systems, procedural Web Audio SFX/BGM)
 - **Cloudflare Workers & Cloudflare D1** (optional serverless team sync, ETag `304` caching, SHA-256 token auth, Raider battles, Weekly Auto-Raid Boss, Cloud Save, and daily tournaments)
 - **Webpack** (production bundle for the extension host)
 - **Vitest & Docker** (`./run_tests_docker.sh` isolated unit test runner)
