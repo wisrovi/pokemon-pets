@@ -913,6 +913,10 @@ class PokemonCharacter extends Character {
         if (typeof ParticleSystem !== 'undefined') {
             ParticleSystem.emit('heart', this.pos.x + this.size.x / 2, this.pos.y + 4, 4);
         }
+        if (typeof window.FarmFX !== 'undefined') {
+            window.FarmFX.spawnEmote(this.pos.x + 14, this.pos.y, 'heart');
+            window.FarmFX.spawnDust(this.pos.x + 14, this.pos.y + 24, 3);
+        }
         const idx = Game.pets.indexOf(this);
         const card = (typeof pokemonStatsList !== 'undefined' && idx >= 0) ? pokemonStatsList[idx] : null;
         const moodChoice = (() => {
