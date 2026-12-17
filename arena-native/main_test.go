@@ -1,0 +1,48 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+// Verifies /health returns 200 ok and /duel/start increments duelsReceived.
+func TestNativeArenaEndpoints(t *testing.T) {
+	srv := &ArenaServer{}
+	mux := newMux(srv)
+
+	reqHealth := httptest.NewRequest(http.MethodGet, "/health", nil)
+	recHealth := httptest.NewRecorder()
+	mux.ServeHTTP(recHealth, reqHealth)
+	if recHealth.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /health, got %d", recHealth.Code)
+	}
+
+	body, _ := json.Marshal(DuelPayload{
+		RaidID:          "test_1",
+		DurationMs:      1000,
+		AttackerOwner:   "William",
+		AttackerPetName: "Bulbasaur",
+		DefenderOwner:   "Raul",
+		DefenderPetName: "Pikachu",
+		Weather:         "rain",
+		WagerCoins:      500,
+	})
+	reqDuel := httptest.NewRequest(http.MethodPost, "/duel/start", bytes.NewReader(body))
+	recDuel := httptest.NewRecorder()
+	mux.ServeHTTP(recDuel, reqDuel)
+	if recDuel.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /duel/start, got %d", recDuel.Code)
+	}
+
+	reqStats := httptest.NewRequest(http.MethodGet, "/stats", nil)
+	recStats := httptest.NewRecorder()
+	mux.ServeHTTP(recStats, reqStats)
+	var stats map[string]any
+	_ = json.Unmarshal(recStats.Body.Bytes(), &stats)
+	if int(stats["duelsReceived"].(float64)) != 1 {
+		t.Fatalf("expected duelsReceived=1, got %v", stats["duelsReceived"])
+	}
+}
