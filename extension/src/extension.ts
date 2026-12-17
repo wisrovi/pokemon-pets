@@ -2221,7 +2221,8 @@ function findPokemonForm(specieOrForm: string): { name: string; sprite: string; 
 }
 
 function getActiveRaiderPayload(): { specie: string; name: string; power: number } | null {
-    const raider = saveManager.save.pets.find(p => p.isRaider);
+    if (!canEditGame()) { return null; }
+    const raider = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
     if (!raider) { return null; }
     const stats = getCombatStats(raider);
     const power = stats.atk + stats.def + getPetLevel(raider) * 2;
@@ -3709,12 +3710,14 @@ export function activate(context: vscode.ExtensionContext): void {
             };
         },
         async (raid: LanIncomingRaid): Promise<LanRaidOutcome> => {
-            let defender = saveManager.save.pets[0];
-            let bestPower = 0;
-            for (const pet of saveManager.save.pets) {
-                const s = getCombatStats(pet);
-                const p = s.atk + s.def + getPetLevel(pet) * 2;
-                if (p >= bestPower) { bestPower = p; defender = pet; }
+            let defender = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+            let bestPower = defender ? (getCombatStats(defender).atk + getCombatStats(defender).def + getPetLevel(defender) * 2) : 0;
+            if (!saveManager.save.pets.some(p => p.isRaider)) {
+                for (const pet of saveManager.save.pets) {
+                    const s = getCombatStats(pet);
+                    const p = s.atk + s.def + getPetLevel(pet) * 2;
+                    if (p >= bestPower) { bestPower = p; defender = pet; }
+                }
             }
             const defenderName = defender ? defender.name : 'Wild Guard';
             const defenderSpecie = defender ? (defender.form ?? defender.specie) : 'eevee';
@@ -3803,6 +3806,15 @@ export function activate(context: vscode.ExtensionContext): void {
                     summary,
                 },
                 postToFarm: (msg) => webview.postMessage(msg),
+            }).then(mode => {
+                if (mode === 'native') {
+                    webview.postMessage({
+                        type: 'raider_departed',
+                        petName: defenderName,
+                        targetName: raid.attackerName,
+                        durationMs: battleDurationMs,
+                    });
+                }
             });
             return { raidId: raid.raidId, defenderWon: combat.defenderWon, defenderName, defenderSpecie, summary };
         },
