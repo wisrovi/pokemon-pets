@@ -25,6 +25,33 @@ object ElementalCombat {
         NORMAL("normal", "💥", 0xFF95A5A6),
     }
 
+    enum class ArenaWeather(val label: String) {
+        CLEAR("🌙 Clear"),
+        RAIN("🌧 Rain"),
+        SUN("☀ Sun"),
+        STORM("⛈ Storm"),
+    }
+
+    private fun weatherMultiplier(weather: ArenaWeather, element: Element): Double = when (weather) {
+        ArenaWeather.RAIN -> if (element == Element.WATER || element == Element.ELECTRIC) 1.1 else 1.0
+        ArenaWeather.SUN -> if (element == Element.FIRE || element == Element.GRASS) 1.1 else 1.0
+        ArenaWeather.STORM -> if (element == Element.ELECTRIC || element == Element.DRAGON) 1.1 else 1.0
+        ArenaWeather.CLEAR -> 1.0
+    }
+
+    private fun ultimateNameFor(element: Element): String = when (element) {
+        Element.FIRE -> "Inferno"
+        Element.WATER -> "Hydro Pump"
+        Element.GRASS -> "Solar Beam"
+        Element.ELECTRIC -> "Thunderbolt"
+        Element.ICE -> "Blizzard"
+        Element.PSYCHIC -> "Psychic"
+        Element.DRAGON -> "Dragon Pulse"
+        Element.DARK -> "Night Slash"
+        Element.FIGHTING -> "Aura Sphere"
+        Element.NORMAL -> "Hyper Beam"
+    }
+
     data class Combatant(
         val owner: String,
         val name: String,
@@ -40,6 +67,10 @@ object ElementalCombat {
         val damage: Int,
         val attackerHpPct: Int,
         val defenderHpPct: Int,
+        val isCrit: Boolean = false,
+        val isDodged: Boolean = false,
+        val isUltimate: Boolean = false,
+        val ultimateName: String? = null,
     )
 
     data class CombatResult(
@@ -53,6 +84,8 @@ object ElementalCombat {
         val coinsDeltaDefender: Int,
         val durationMs: Long,
         val summary: String,
+        val weather: ArenaWeather = ArenaWeather.CLEAR,
+        val underdogBonus: Int = 0,
     )
 
     /** Resolves primary elemental affinity from a Pokémon species name. */
@@ -99,8 +132,11 @@ object ElementalCombat {
     ): CombatResult {
         val atkEl = elementForSpecies(attacker.specie)
         val defEl = elementForSpecies(defender.specie)
+        val weather = ArenaWeather.entries[rng.nextInt(ArenaWeather.entries.size)]
         val atkMult = effectivenessMultiplier(atkEl, defEl)
         val defMult = effectivenessMultiplier(defEl, atkEl)
+        val atkWeatherMult = weatherMultiplier(weather, atkEl)
+        val defWeatherMult = weatherMultiplier(weather, defEl)
 
         val atkEffectivePower = max(10, attacker.power) * atkMult
         val defBasePower = max(10, defender.power) * (if (defender.restedBuff) 1.15 else 1.0)
@@ -108,6 +144,8 @@ object ElementalCombat {
 
         var atkHp = 100
         var defHp = 100
+        var atkUsedUlt = false
+        var defUsedUlt = false
         val rounds = mutableListOf<CombatRound>()
         var turn = 0
 
@@ -115,22 +153,40 @@ object ElementalCombat {
             val isAtk = turn % 2 == 0
             val variance = 0.85 + rng.nextDouble() * 0.30
             if (isAtk) {
-                val dmg = max(8, min(42, ((18.0 * (atkEffectivePower / max(10.0, defBasePower))) * variance).roundToInt()))
+                val dodged = rng.nextDouble() < 0.08
+                val isUlt = !dodged && !atkUsedUlt && atkHp <= 35
+                if (isUlt) atkUsedUlt = true
+                val crit = !dodged && !isUlt && rng.nextDouble() < 0.12
+                val mult = (if (isUlt) 1.5 else if (crit) 1.4 else 1.0) * atkWeatherMult
+                val dmg = if (dodged) 0 else max(8, min(48, ((18.0 * (atkEffectivePower / max(10.0, defBasePower))) * variance * mult).roundToInt()))
                 defHp = max(0, defHp - dmg)
-                rounds += CombatRound("attacker", atkEl, atkMult, dmg, atkHp, defHp)
+                rounds += CombatRound("attacker", atkEl, atkMult, dmg, atkHp, defHp, crit, dodged, isUlt, if (isUlt) ultimateNameFor(atkEl) else null)
             } else {
-                val dmg = max(8, min(42, ((18.0 * (defEffectivePower / max(10.0, attacker.power.toDouble()))) * variance).roundToInt()))
+                val dodged = rng.nextDouble() < 0.08
+                val isUlt = !dodged && !defUsedUlt && defHp <= 35
+                if (isUlt) defUsedUlt = true
+                val crit = !dodged && !isUlt && rng.nextDouble() < 0.12
+                val mult = (if (isUlt) 1.5 else if (crit) 1.4 else 1.0) * defWeatherMult
+                val dmg = if (dodged) 0 else max(8, min(48, ((18.0 * (defEffectivePower / max(10.0, attacker.power.toDouble()))) * variance * mult).roundToInt()))
                 atkHp = max(0, atkHp - dmg)
-                rounds += CombatRound("defender", defEl, defMult, dmg, atkHp, defHp)
+                rounds += CombatRound("defender", defEl, defMult, dmg, atkHp, defHp, crit, dodged, isUlt, if (isUlt) ultimateNameFor(defEl) else null)
             }
             turn++
         }
 
         val defenderWon = atkHp <= 0 || (defHp >= atkHp && defHp > 0)
-        val atkCoins = if (defenderWon) -RAID_WAGER_COINS else RAID_WAGER_COINS
-        val defCoins = if (defenderWon) RAID_WAGER_COINS else -RAID_WAGER_COINS
+        val winnerPower = if (defenderWon) defender.power else attacker.power
+        val loserPower = if (defenderWon) attacker.power else defender.power
+        val underdogBonus = when {
+            loserPower > 0 && winnerPower < loserPower * 0.85 -> 250
+            loserPower > 0 && winnerPower < loserPower * 0.95 -> 150
+            else -> 0
+        }
+        val winReward = RAID_WAGER_COINS + underdogBonus
+        val atkCoins = if (defenderWon) -RAID_WAGER_COINS else winReward
+        val defCoins = if (defenderWon) winReward else -RAID_WAGER_COINS
         val winnerName = if (defenderWon) defender.name else attacker.name
-        val summary = "${attacker.owner}'s ${attacker.name} vs ${defender.owner}'s ${defender.name}: $winnerName won (+${RAID_WAGER_COINS}$)"
+        val summary = "${attacker.owner}'s ${attacker.name} vs ${defender.owner}'s ${defender.name}: $winnerName won (+${winReward}$)"
 
         return CombatResult(
             defenderWon = defenderWon,
@@ -143,6 +199,8 @@ object ElementalCombat {
             coinsDeltaDefender = defCoins,
             durationMs = durationMs,
             summary = summary,
+            weather = weather,
+            underdogBonus = underdogBonus,
         )
     }
 
