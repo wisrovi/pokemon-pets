@@ -2,7 +2,9 @@
 
 Standalone single-file Go binary for Linux and Windows that runs wPokemon's decoupled external Battle Arena (`http://127.0.0.1:47840`), rendering an **always-on-top, click-through, non-focus-stealing transparent 60 FPS Ebitengine overlay** directly over your desktop without interrupting your active editor or terminal.
 
-![wPokemon Live Desktop Battle Arena](../extension/media/arena-battle-demo.gif)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/arena-battle-demo.gif" alt="wPokemon Live Desktop Battle Arena" width="680" />
+</p>
 
 ## Key Technologies and Libraries
 - **Go 1.22 (`net/http`, `encoding/json`, `embed`, `sync`)**: Lightweight HTTP server (`main.go`) that runs on both desktop and headless environments without X11 dependencies at daemon startup.
