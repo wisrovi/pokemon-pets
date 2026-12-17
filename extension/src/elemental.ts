@@ -90,6 +90,7 @@ const SUPER_EFFECTIVE: Partial<Record<ElementType, ElementType[]>> = {
 };
 
 const NOT_VERY_EFFECTIVE: Partial<Record<ElementType, ElementType[]>> = {
+    normal: ['rock', 'steel'],
     fire: ['fire', 'water', 'rock', 'dragon'],
     water: ['water', 'grass', 'dragon'],
     grass: ['fire', 'grass', 'poison', 'flying', 'bug', 'dragon', 'steel'],
@@ -109,6 +110,38 @@ const NOT_VERY_EFFECTIVE: Partial<Record<ElementType, ElementType[]>> = {
     fairy: ['fire', 'poison', 'steel'],
 };
 
+/** Official type immunities scaled to 0.35x so duels always progress cleanly. */
+const IMMUNE_EFFECTIVE: Partial<Record<ElementType, ElementType[]>> = {
+    normal: ['ghost'],
+    electric: ['ground'],
+    fighting: ['ghost'],
+    poison: ['steel'],
+    ground: ['flying'],
+    psychic: ['dark'],
+    ghost: ['normal'],
+    dragon: ['fairy'],
+};
+
+const SPECIES_SIGNATURE_MOVES: Record<string, string> = {
+    pikachu: 'Volt Tackle', raichu: 'Thunder', pichu: 'Thunder Shock',
+    charizard: 'Blast Burn', charmeleon: 'Flamethrower', charmander: 'Ember',
+    blastoise: 'Hydro Cannon', wartortle: 'Water Pulse', squirtle: 'Water Gun',
+    venusaur: 'Frenzy Plant', ivysaur: 'Razor Leaf', bulbasaur: 'Vine Whip',
+    gengar: 'Shadow Ball', haunter: 'Shadow Claw', gastly: 'Night Shade',
+    lucario: 'Aura Sphere', riolu: 'Force Palm',
+    eevee: 'Last Resort', vaporeon: 'Hydro Pump', jolteon: 'Discharge', flareon: 'Flare Blitz',
+    espeon: 'Psychic', umbreon: 'Dark Pulse', leafeon: 'Leaf Blade', glaceon: 'Ice Beam', sylveon: 'Moonblast',
+    gardevoir: 'Moonblast', dragonite: 'Outrage', garchomp: 'Dragon Rush', rayquaza: 'Dragon Ascent',
+    mewtwo: 'Psystrike', greninja: 'Water Shuriken', zoroark: 'Night Daze',
+    blaziken: 'Blaze Kick', sceptile: 'Leaf Storm', swampert: 'Muddy Water',
+    typhlosion: 'Eruption', feraligatr: 'Crunch', meganium: 'Petal Dance',
+};
+
+export function getSignatureMove(specie: string, fallbackElement: ElementType): string {
+    const key = (specie ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    return SPECIES_SIGNATURE_MOVES[key] ?? ULTIMATE_NAMES[fallbackElement] ?? 'Hyper Beam';
+}
+
 export function getPokemonElementTypes(specie: string): ElementType[] {
     const key = (specie ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
     return SPECIES_TYPES[key] ? [...SPECIES_TYPES[key]] : ['normal'];
@@ -122,14 +155,17 @@ export function getTypeEffectiveness(attackerType: ElementType, defenderTypes: E
     let mult = 1;
     const superList = SUPER_EFFECTIVE[attackerType] ?? [];
     const weakList = NOT_VERY_EFFECTIVE[attackerType] ?? [];
+    const immuneList = IMMUNE_EFFECTIVE[attackerType] ?? [];
     for (const defType of defenderTypes) {
-        if (superList.includes(defType)) {
+        if (immuneList.includes(defType)) {
+            mult *= 0.35;
+        } else if (superList.includes(defType)) {
             mult *= 1.5;
         } else if (weakList.includes(defType)) {
             mult *= 0.75;
         }
     }
-    return Math.max(0.5, Math.min(2.0, Number(mult.toFixed(2))));
+    return Math.max(0.35, Math.min(2.25, Number(mult.toFixed(2))));
 }
 
 export type ArenaWeather = 'clear' | 'rain' | 'sun' | 'storm';
@@ -227,7 +263,7 @@ export function resolveElementalCombat(
             isCrit: atkCrit,
             isDodged: atkDodged,
             isUltimate: atkIsUlt,
-            ultimateName: atkIsUlt ? (ULTIMATE_NAMES[attackerElement] ?? 'Ultimate Strike') : undefined,
+            ultimateName: atkIsUlt ? getSignatureMove(attacker.specie, attackerElement) : undefined,
         });
         if (defHp <= 0) { break; }
 
@@ -249,7 +285,7 @@ export function resolveElementalCombat(
             isCrit: defCrit,
             isDodged: defDodged,
             isUltimate: defIsUlt,
-            ultimateName: defIsUlt ? (ULTIMATE_NAMES[defenderElement] ?? 'Ultimate Strike') : undefined,
+            ultimateName: defIsUlt ? getSignatureMove(defender.specie, defenderElement) : undefined,
         });
     }
 
