@@ -6,7 +6,9 @@
 
 ### Live Desktop Battle Arena (60 FPS · Zero Focus Steal)
 
-![wPokemon Live Desktop Battle Arena](extension/media/arena-battle-demo.gif)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/arena-battle-demo.gif" alt="wPokemon Live Desktop Battle Arena" width="680" />
+</p>
 
 *Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Click any Pokémon mid-fight to drop to maximum stealth (`0.14` opacity), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
 
