@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.8.0",
+    "version": "1.8.2",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -233,12 +233,26 @@
                     "default": "",
                     "description": "Team code shared with teammates for automatic Raider battles, Boss Raids, and Missions."
                 },
+                "pokemon-pets.arenaBattleMinSeconds": {
+                    "type": "number",
+                    "default": 10,
+                    "minimum": 5,
+                    "maximum": 180,
+                    "description": "Minimum duration in seconds for each Pokémon duel (default 10)."
+                },
+                "pokemon-pets.arenaBattleMaxSeconds": {
+                    "type": "number",
+                    "default": 20,
+                    "minimum": 5,
+                    "maximum": 180,
+                    "description": "Maximum duration in seconds for each Pokémon duel (default 20)."
+                },
                 "pokemon-pets.arenaBattleDurationSeconds": {
                     "type": "number",
                     "default": 0,
                     "minimum": 0,
                     "maximum": 180,
-                    "description": "Duration in seconds of each Terminal Arena Pokémon duel (0 = random 30s to 120s)."
+                    "description": "Exact duration in seconds of each Pokémon duel (0 = random between arenaBattleMinSeconds and arenaBattleMaxSeconds, default 10s to 20s)."
                 },
                 "pokemon-pets.trainerId": {
                     "type": "string",
@@ -274,6 +288,31 @@
                     "type": "string",
                     "default": "http://127.0.0.1:47840",
                     "description": "Local HTTP URL for the optional non-intrusive Native Arena overlay binary. When unreachable, duels run inside the farm view."
+                },
+                "pokemon-pets.nativeArenaStealth": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable discreet stealth mode for Native Desktop Arena duels (false = normal 1.0x size, 1.0 opacity, full screen)."
+                },
+                "pokemon-pets.nativeArenaScale": {
+                    "type": "number",
+                    "default": 0.85,
+                    "minimum": 0.4,
+                    "maximum": 2.0,
+                    "description": "Zoom/size scale (0.4 to 2.0) for Pokémon in the Native Desktop Arena overlay (default 0.85; drops to 0.40 when clicked during a duel)."
+                },
+                "pokemon-pets.nativeArenaOpacity": {
+                    "type": "number",
+                    "default": 0.55,
+                    "minimum": 0.14,
+                    "maximum": 1.0,
+                    "description": "Opacity (0.14 to 1.0) of the Native Desktop Arena overlay (default 0.55 in stealth mode; drops to 0.14 when clicked during a duel)."
+                },
+                "pokemon-pets.nativeArenaZone": {
+                    "type": "string",
+                    "enum": ["full", "bottom"],
+                    "default": "bottom",
+                    "description": "Where Native Arena duels roam: 'bottom' (lower half only, default stealth) or 'full' (whole primary monitor)."
                 }
             }
         },
@@ -378,6 +417,10 @@
             {
                 "command": "pokemon-pets.installNativeArena",
                 "title": "wPokemon: Install / Start Native Arena Overlay"
+            },
+            {
+                "command": "pokemon-pets.hideArena",
+                "title": "wPokemon: Hide / Boss Stealth Arena"
             }
         ],
         "menus": {
@@ -429,7 +472,14 @@
                     "type": "webview"
                 }
             ]
-        }
+        },
+        "keybindings": [
+            {
+                "command": "pokemon-pets.hideArena",
+                "key": "ctrl+alt+h",
+                "mac": "cmd+alt+h"
+            }
+        ]
     },
     "scripts": {
         "vscode:prepublish": "npm run compile && npm run bundle",
