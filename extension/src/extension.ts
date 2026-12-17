@@ -2361,8 +2361,9 @@ async function handleForceRaid(message?: any): Promise<void> {
         const previewDefSpecie = (targetPeer?.raider?.specie ?? (raider.specie.toLowerCase() === 'pikachu' ? 'bulbasaur' : 'pikachu')).toLowerCase();
         const previewDefName = targetPeer?.raider?.name ?? (previewDefSpecie === 'bulbasaur' ? 'Bulbasaur' : 'Pikachu');
         const previewDefForm = findPokemonForm(previewDefSpecie);
+        const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0;
         const previewCombat = resolveElementalCombat(
-            { specie: raider.specie, power: raider.power },
+            { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff },
             { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
         );
         void webview.revealArenaPanel().then(() => {
@@ -2384,6 +2385,10 @@ async function handleForceRaid(message?: any): Promise<void> {
                 attackerElement: previewCombat.attackerElement,
                 defenderElement: previewCombat.defenderElement,
                 rounds: previewCombat.rounds,
+                weather: previewCombat.weather,
+                wagerCoins: 500 + previewCombat.underdogBonus,
+                attackerCodingBuff: hasCodingBuff,
+                attackerStreak: arenaWinStreak,
                 summary: txt,
             });
         });
@@ -2695,6 +2700,7 @@ function handlePetRestInHouse(message: any): void {
 }
 
 let lastShrineBlessingAt = 0;
+let arenaWinStreak = 0;
 
 function handleShrineBlessing(message: any): void {
     const shrineType = typeof message.shrineType === 'string' ? message.shrineType : 'elemental';
@@ -3589,9 +3595,10 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             const defenderName = defender ? defender.name : 'Wild Guard';
             const defenderSpecie = defender ? (defender.form ?? defender.specie) : 'eevee';
+            const defenderCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0;
             const combat = resolveElementalCombat(
                 { specie: raid.raiderSpecie, power: raid.raiderPower },
-                { specie: defenderSpecie, power: Math.max(25, bestPower), restedBuff: Boolean(defender?.restedUntilMs && defender.restedUntilMs > Date.now()) },
+                { specie: defenderSpecie, power: Math.max(25, bestPower), restedBuff: Boolean(defender?.restedUntilMs && defender.restedUntilMs > Date.now()), codingBuff: defenderCodingBuff },
             );
             let defenderLevelUp = false;
             let defenderNewLevel = defender ? getPetLevel(defender) : 1;
@@ -3601,12 +3608,15 @@ export function activate(context: vscode.ExtensionContext): void {
                 defenderNewLevel = xpRes.newLevel;
             }
             const RAID_WAGER_COINS = 500;
+            const winnerReward = RAID_WAGER_COINS + combat.underdogBonus;
             const battleDurationMs = getArenaBattleDurationMs();
             if (combat.defenderWon) {
+                arenaWinStreak++;
                 saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
-                saveManager.updateMoney(saveManager.save.money + RAID_WAGER_COINS);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: RAID_WAGER_COINS });
+                saveManager.updateMoney(saveManager.save.money + winnerReward);
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: winnerReward });
             } else {
+                arenaWinStreak = 0;
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
@@ -3616,7 +3626,7 @@ export function activate(context: vscode.ExtensionContext): void {
             const formMatch = findPokemonForm(raid.raiderSpecie);
             const defFormMatch = findPokemonForm(defenderSpecie);
             const summary = combat.defenderWon
-                ? `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${defenderName} won (+${RAID_WAGER_COINS}$)!`
+                ? `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${defenderName} won (+${winnerReward}$)!`
                 : `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${raid.raiderName} won (-${RAID_WAGER_COINS}$)!`;
 
             webview.postMessage({
@@ -3658,6 +3668,10 @@ export function activate(context: vscode.ExtensionContext): void {
                     attackerElement: combat.attackerElement,
                     defenderElement: combat.defenderElement,
                     rounds: combat.rounds,
+                    weather: combat.weather,
+                    wagerCoins: winnerReward,
+                    defenderCodingBuff,
+                    defenderStreak: arenaWinStreak,
                     summary,
                 });
             });
@@ -3675,10 +3689,12 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             const RAID_WAGER_COINS = 500;
             if (won) {
+                arenaWinStreak++;
                 saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
                 saveManager.updateMoney(saveManager.save.money + RAID_WAGER_COINS);
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: RAID_WAGER_COINS });
             } else {
+                arenaWinStreak = 0;
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
