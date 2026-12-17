@@ -2220,13 +2220,14 @@ function findPokemonForm(specieOrForm: string): { name: string; sprite: string; 
     return undefined;
 }
 
-function getActiveRaiderPayload(): { specie: string; name: string; power: number } | null {
+function getActiveRaiderPayload(): { specie: string; name: string; power: number; sprite: string; spriteSize: number } | null {
     if (!canEditGame()) { return null; }
     const raider = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
     if (!raider) { return null; }
     const stats = getCombatStats(raider);
     const power = stats.atk + stats.def + getPetLevel(raider) * 2;
-    return { specie: raider.form ?? raider.specie, name: raider.name, power };
+    const norm = normalizePet(raider);
+    return { specie: raider.specie, name: raider.name, power, sprite: norm.sprite, spriteSize: norm.spriteSize };
 }
 
 async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
@@ -2480,13 +2481,13 @@ async function handleForceRaid(message?: any): Promise<void> {
                 attackerOwner: 'You',
                 attackerPetName: raider.name,
                 attackerSpecie: raider.specie,
-                attackerSprite: atkForm?.sprite ?? raider.specie.toLowerCase().replaceAll(' ', '_'),
-                attackerSpriteSize: atkForm?.spriteSize ?? 32,
+                attackerSprite: raider.sprite ?? atkForm?.sprite ?? raider.specie.toLowerCase().replaceAll(' ', '_'),
+                attackerSpriteSize: raider.spriteSize ?? atkForm?.spriteSize ?? 32,
                 defenderOwner: res.targetName ?? 'LAN Peer',
                 defenderPetName: previewDefName,
                 defenderSpecie: previewDefSpecie,
-                defenderSprite: previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
-                defenderSpriteSize: previewDefForm?.spriteSize ?? 32,
+                defenderSprite: realDef.sprite ?? previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
+                defenderSpriteSize: realDef.spriteSize ?? previewDefForm?.spriteSize ?? 32,
                 defenderWon: previewCombat.defenderWon,
                 attackerElement: previewCombat.attackerElement,
                 defenderElement: previewCombat.defenderElement,
@@ -3720,7 +3721,8 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
             }
             const defenderName = defender ? defender.name : 'Wild Guard';
-            const defenderSpecie = defender ? (defender.form ?? defender.specie) : 'eevee';
+            const defNorm = defender ? normalizePet(defender) : { form: 'eevee', sprite: 'eevee', spriteSize: 32 };
+            const defenderSpecie = defender ? defender.specie : 'eevee';
             const defenderCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0;
             const combat = resolveElementalCombat(
                 { specie: raid.raiderSpecie, power: raid.raiderPower },
@@ -3786,13 +3788,13 @@ export function activate(context: vscode.ExtensionContext): void {
                     attackerOwner: raid.attackerName,
                     attackerPetName: raid.raiderName,
                     attackerSpecie: raid.raiderSpecie,
-                    attackerSprite: formMatch?.sprite ?? raid.raiderSpecie.toLowerCase().replaceAll(' ', '_'),
-                    attackerSpriteSize: formMatch?.spriteSize ?? 32,
+                    attackerSprite: raid.raiderSprite ?? formMatch?.sprite ?? raid.raiderSpecie.toLowerCase().replaceAll(' ', '_'),
+                    attackerSpriteSize: raid.raiderSpriteSize ?? formMatch?.spriteSize ?? 32,
                     defenderOwner: 'You',
                     defenderPetName: defenderName,
                     defenderSpecie,
-                    defenderSprite: defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
-                    defenderSpriteSize: defFormMatch?.spriteSize ?? 32,
+                    defenderSprite: defNorm.sprite ?? defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
+                    defenderSpriteSize: defNorm.spriteSize ?? defFormMatch?.spriteSize ?? 32,
                     defenderWon: combat.defenderWon,
                     attackerElement: combat.attackerElement,
                     defenderElement: combat.defenderElement,
