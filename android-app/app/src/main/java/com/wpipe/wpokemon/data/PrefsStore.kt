@@ -42,4 +42,8 @@ class PrefsStore(context: Context) {
     var lastEtag: String?
         get() = prefs.getString("last_etag", null)
         set(value) = prefs.edit().putString("last_etag", value).apply()
+
+    var gameStateJson: String?
+        get() = prefs.getString("game_state_json", null)
+        set(value) = prefs.edit().putString("game_state_json", value).apply()
 }
