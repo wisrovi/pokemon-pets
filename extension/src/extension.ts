@@ -19,6 +19,61 @@ function getUiFlags() {
 function getNativeArenaUrl(): string {
     return (vscode.workspace.getConfiguration('pokemon-pets').get<string>('nativeArenaUrl', 'http://127.0.0.1:47840') ?? '').trim();
 }
+
+function getNativeArenaDisplayOptions(): { spriteScale: number; opacity: number; arenaZone: string } {
+    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const stealth = cfg.get<boolean>('nativeArenaStealth', true);
+    if (!stealth) {
+        return {
+            spriteScale: 1.0,
+            opacity: 1.0,
+            arenaZone: cfg.get<string>('nativeArenaZone', 'full') === 'bottom' ? 'bottom' : 'full',
+        };
+    }
+    const rawScale = Number(cfg.get<number>('nativeArenaScale', 0.85));
+    const rawOpacity = Number(cfg.get<number>('nativeArenaOpacity', 0.55));
+    const zone = cfg.get<string>('nativeArenaZone', 'bottom') === 'full' ? 'full' : 'bottom';
+    return {
+        spriteScale: Number.isFinite(rawScale) ? Math.max(0.4, Math.min(2.0, rawScale)) : 0.85,
+        opacity: Number.isFinite(rawOpacity) ? Math.max(0.14, Math.min(1.0, rawOpacity)) : 0.55,
+        arenaZone: zone,
+    };
+}
+
+let hideDuelStatusBarItem: vscode.StatusBarItem | undefined;
+let hideDuelAutoClearTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearActiveDuelControls(): void {
+    if (hideDuelAutoClearTimer) {
+        clearTimeout(hideDuelAutoClearTimer);
+        hideDuelAutoClearTimer = undefined;
+    }
+    hideDuelStatusBarItem?.hide();
+    webview?.postMessage({ type: 'duel_active_state', active: false });
+}
+
+function showActiveDuelControls(durationMs: number): void {
+    if (!hideDuelStatusBarItem) {
+        hideDuelStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1000);
+        hideDuelStatusBarItem.text = '$(eye-closed) Ocultar Duelo';
+        hideDuelStatusBarItem.tooltip = 'Hide active Pokémon duel overlay / farm duel (Ctrl+Alt+H)';
+        hideDuelStatusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+        hideDuelStatusBarItem.command = 'pokemon-pets.hideArena';
+    }
+    hideDuelStatusBarItem.show();
+    webview?.postMessage({ type: 'duel_active_state', active: true });
+    if (hideDuelAutoClearTimer) { clearTimeout(hideDuelAutoClearTimer); }
+    hideDuelAutoClearTimer = setTimeout(() => {
+        clearActiveDuelControls();
+    }, Math.max(4000, durationMs + 1500));
+}
+
+function refreshNativeArenaStatus(): void {
+    const url = getNativeArenaUrl();
+    void checkNativeArenaHealth(url).then(active => {
+        webview?.postMessage({ type: 'native_arena_status', active, url });
+    });
+}
 import { CloudSyncService, getDefaultCloudIdentity, type CloudConfig, type IncomingRaid } from './cloud-sync';
 import { LanP2PService, type LanIncomingRaid, type LanRaidOutcome } from './lan-p2p';
 import { encodeGiftCode, decodeGiftCode, sanitizeImportedPet } from './gift-code';
@@ -408,10 +463,20 @@ function initGame(): void {
     webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags() });
+    refreshNativeArenaStatus();
 }
 
 function loadPet(pet: Pet): void {
     const { form, sprite, spriteSize } = normalizePet(pet);
+    let isLeader = Boolean(pet.isRaider);
+    if (isLeader) {
+        const firstIdx = saveManager.save.pets.findIndex(p => p.isRaider);
+        const selfIdx = saveManager.save.pets.indexOf(pet);
+        if (firstIdx >= 0 && selfIdx >= 0 && firstIdx !== selfIdx) {
+            pet.isRaider = false;
+            isLeader = false;
+        }
+    }
 
     webview.postMessage({
         type: 'spawn_pet',
@@ -423,7 +488,7 @@ function loadPet(pet: Pet): void {
         spriteSize,
         nature: pet.nature,
         isShiny: pet.isShiny,
-        isRaider: Boolean(pet.isRaider),
+        isRaider: isLeader,
     });
 }
 
@@ -2130,11 +2195,18 @@ function readCloudConfig(): CloudConfig | null {
 }
 
 function getArenaBattleDurationMs(): number {
-    const sec = vscode.workspace.getConfiguration('pokemon-pets').get<number>('arenaBattleDurationSeconds', 0);
-    if (typeof sec === 'number' && Number.isFinite(sec) && sec > 0) {
-        return Math.max(5000, Math.min(180_000, Math.round(sec * 1000)));
+    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const exactSec = cfg.get<number>('arenaBattleDurationSeconds', 0);
+    if (typeof exactSec === 'number' && Number.isFinite(exactSec) && exactSec > 0) {
+        return Math.max(5000, Math.min(180_000, Math.round(exactSec * 1000)));
     }
-    return 30_000 + Math.floor(Math.random() * 90_001);
+    const rawMin = Number(cfg.get<number>('arenaBattleMinSeconds', 10));
+    const rawMax = Number(cfg.get<number>('arenaBattleMaxSeconds', 20));
+    const minSec = Number.isFinite(rawMin) ? Math.max(5, Math.min(180, rawMin)) : 10;
+    const maxSec = Number.isFinite(rawMax) ? Math.max(minSec, Math.min(180, rawMax)) : Math.max(minSec, 20);
+    const minMs = Math.round(minSec * 1000);
+    const maxMs = Math.round(maxSec * 1000);
+    return minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
 }
 
 function findPokemonForm(specieOrForm: string): { name: string; sprite: string; spriteSize?: number } | undefined {
@@ -2229,10 +2301,15 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
         summary: res?.summary ?? `${raid.attacker_name}'s ${raid.raider_name} raided your garden!`,
     };
     webview.postMessage(raidPayload);
-    void webview.revealArenaPanel().then(() => {
-        webview.postToArena({
+    const cloudInDurMs = getArenaBattleDurationMs();
+    showActiveDuelControls(cloudInDurMs);
+    void routeDuel({
+        nativeArenaUrl: getNativeArenaUrl(),
+        payload: {
+            ...getNativeArenaDisplayOptions(),
             type: 'arena_battle_start',
             raidId: raid.id,
+            durationMs: cloudInDurMs,
             attackerOwner: raid.attacker_name,
             attackerPetName: raid.raider_name,
             attackerSpecie: raid.raider_specie,
@@ -2246,9 +2323,12 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
             defenderWon,
             attackerElement: combat.attackerElement,
             defenderElement: combat.defenderElement,
+            attackerEffectiveness: combat.attackerEffectiveness,
+            defenderEffectiveness: combat.defenderEffectiveness,
             rounds: combat.rounds,
             summary: raidPayload.summary,
-        });
+        },
+        postToFarm: (msg) => webview.postMessage(msg),
     });
 }
 
@@ -2381,9 +2461,11 @@ async function handleForceRaid(message?: any): Promise<void> {
             { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff },
             { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
         );
+        showActiveDuelControls(battleDurationMs);
         void routeDuel({
             nativeArenaUrl: getNativeArenaUrl(),
             payload: {
+                ...getNativeArenaDisplayOptions(),
                 type: 'arena_battle_start',
                 raidId: res.raidId ?? `lan_${Date.now()}`,
                 durationMs: battleDurationMs,
@@ -2453,10 +2535,15 @@ async function handleForceRaid(message?: any): Promise<void> {
                 { specie: raider.specie, power: raider.power },
                 { specie: 'pikachu', power: Math.max(25, raider.power) },
             );
-            void webview.revealArenaPanel().then(() => {
-                webview.postToArena({
+            const cloudOutDurMs = getArenaBattleDurationMs();
+            showActiveDuelControls(cloudOutDurMs);
+            void routeDuel({
+                nativeArenaUrl: getNativeArenaUrl(),
+                payload: {
+                    ...getNativeArenaDisplayOptions(),
                     type: 'arena_battle_start',
                     raidId: res.dispatchedRaid?.id ?? `out_${Date.now()}`,
+                    durationMs: cloudOutDurMs,
                     attackerOwner: 'You',
                     attackerPetName: raider.name,
                     attackerSpecie: raider.specie,
@@ -2470,9 +2557,12 @@ async function handleForceRaid(message?: any): Promise<void> {
                     defenderWon: previewCombat.defenderWon,
                     attackerElement: previewCombat.attackerElement,
                     defenderElement: previewCombat.defenderElement,
+                    attackerEffectiveness: previewCombat.attackerEffectiveness,
+                    defenderEffectiveness: previewCombat.defenderEffectiveness,
                     rounds: previewCombat.rounds,
                     summary: txt,
-                });
+                },
+                postToFarm: (msg) => webview.postMessage(msg),
             });
         } else {
             const errTxt = res?.error ? `❌ ${res.error}` : 'No teammates found in your group yet!';
@@ -2981,6 +3071,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     remove_gym: handleRemoveGym,
     toggle_raider: handleToggleRaider,
     force_raid: handleForceRaid,
+    install_native_arena: () => { void vscode.commands.executeCommand('pokemon-pets.installNativeArena'); },
+    hide_arena: () => { void vscode.commands.executeCommand('pokemon-pets.hideArena'); },
     save_cloud_setup: handleSaveCloudSetup,
     request_team_sync: handleRequestTeamSync,
     cloud_save_upload: handleCloudSaveUpload,
@@ -3673,9 +3765,11 @@ export function activate(context: vscode.ExtensionContext): void {
                 rounds: combat.rounds,
                 summary,
             });
+            showActiveDuelControls(battleDurationMs);
             void routeDuel({
                 nativeArenaUrl: getNativeArenaUrl(),
                 payload: {
+                    ...getNativeArenaDisplayOptions(),
                     type: 'arena_battle_start',
                     raidId: raid.raidId,
                     durationMs: battleDurationMs,
@@ -3701,7 +3795,7 @@ export function activate(context: vscode.ExtensionContext): void {
                     defenderStreak: arenaWinStreak,
                     summary,
                 },
-                postToFarm: (msg) => webview.postToArena(msg),
+                postToFarm: (msg) => webview.postMessage(msg),
             });
             return { raidId: raid.raidId, defenderWon: combat.defenderWon, defenderName, defenderSpecie, summary };
         },
@@ -3752,6 +3846,7 @@ export function activate(context: vscode.ExtensionContext): void {
     webview = new WebViewProvider(context);
     webview.setMessageHandler(handleWebviewMessage);
     webview.setVisibilityHandler(() => {
+        refreshNativeArenaStatus();
         if (config.get<boolean>('dayNightCycle', true)) {
             sendDayNightTint();
         }
@@ -3819,9 +3914,23 @@ export function activate(context: vscode.ExtensionContext): void {
     if (canEditGame()) { startOwnerActivity(); }
     gameSession.start();
 
+    const nativeArenaPollTimer = setInterval(() => {
+        if (typeof webview?.isWebviewVisible === 'function' && webview.isWebviewVisible()) { refreshNativeArenaStatus(); }
+    }, 15_000);
     context.subscriptions.push(
+        { dispose: () => { clearInterval(nativeArenaPollTimer); clearActiveDuelControls(); hideDuelStatusBarItem?.dispose(); hideDuelStatusBarItem = undefined; } },
         webview,
         vscode.window.registerWebviewViewProvider(WebViewProvider.viewType, webview),
+        vscode.commands.registerCommand('pokemon-pets.hideArena', async () => {
+            clearActiveDuelControls();
+            const url = getNativeArenaUrl();
+            if (url) {
+                try {
+                    await fetch(new URL('/duel/hide', url).toString(), { method: 'POST' });
+                } catch { /* ignore when binary is offline */ }
+            }
+            webview.postMessage({ type: 'hide_farm_duel' });
+        }),
         vscode.commands.registerCommand('pokemon-pets.installNativeArena', async () => {
             const url = getNativeArenaUrl();
             if (await checkNativeArenaHealth(url)) {
