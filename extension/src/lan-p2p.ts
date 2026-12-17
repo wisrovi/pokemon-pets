@@ -429,8 +429,10 @@ export class LanP2PService {
     public async sendRaidToPeer(
         raider: { specie: string; name: string; power: number },
         targetInstanceId?: string,
-    ): Promise<{ ok: boolean; targetName?: string; raidId?: string; error?: string }> {
-        const peers = this.getActivePeers();
+    ): Promise<{ ok: boolean; targetName?: string; targetInstanceId?: string; targetRaider?: { specie: string; name: string; power: number } | null; raidId?: string; error?: string }> {
+        const allPeers = this.getActivePeers();
+        const peersWithRaider = allPeers.filter(p => Boolean(p.raider));
+        const peers = peersWithRaider.length > 0 ? peersWithRaider : allPeers;
         if (peers.length === 0) {
             return { ok: false, error: 'No LAN teammates discovered in your group yet.' };
         }
@@ -457,13 +459,13 @@ export class LanP2PService {
                     targetInstanceId: target.instanceId,
                     raid: JSON.parse(body),
                 }));
-                return { ok: true, targetName: target.displayName, raidId };
+                return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId };
             }
             const outcome = await this.postJson<LanRaidOutcome>(target.host, target.port, '/raid', body);
             if (outcome) {
                 this.onRaidOutcome(outcome);
             }
-            return { ok: true, targetName: target.displayName, raidId };
+            return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId };
         } catch (err) {
             return { ok: false, error: `LAN peer unreachable: ${String(err)}` };
         }
