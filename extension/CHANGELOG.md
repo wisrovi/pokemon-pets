@@ -1,5 +1,12 @@
 # Change Log
 
+## [v1.7.2] - Passive Arena Combat Upgrades & 100-Battle QA Protocol
+
+- **Passive Coding Streak Buff (`+10% HP`)** - Developers with an active daily coding streak (`currentStreak > 0`) automatically grant their Pokémon a `+10% HP` arena boost and golden flow aura with zero manual interaction.
+- **Automatic Arena Weather & Elemental Multipliers** - Duels roll random arena weather (`clear`, `rain`, `sun`, `storm`) with subtle arena particles and `+10%` passive damage for matching types.
+- **Automatic Ultimates, Crits, Dodges & Streak Crown** - Below `35% HP`, fighters automatically unleash a signature elemental Ultimate (`Inferno`, `Hydro Pump`, `Thunderbolt`, `Solar Beam`, etc.); crits (`CRIT!`), dodges (`💨 Dodged!`), effectiveness callouts, and `👑` streak crowns (3+ consecutive wins) render automatically.
+- **Underdog Coin Bonus** - Lower-power winners automatically earn `+150$` or `+250$` bonus coins on top of the `500$` base wager.
+
 ## [v1.7.1] - Terminal Battle Arena Stage, 500-Coin Wagers & Multi-Instance Polish
 
 - **500-Coin Battle Wagers** - Winning a Terminal Arena duel (attacking or defending) awards **`+500$` Gold** while the defeated trainer loses **`-500$`** (clamped at `0`), with live `🏆 +500$!` / `💸 -500$` callouts.
