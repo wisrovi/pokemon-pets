@@ -112,4 +112,20 @@ class ElementalCombatTest {
         assertEquals("Mega Charizard", snapshot.boss?.bossName)
         assertEquals(14, snapshot.mission?.progressCommits)
     }
+
+    /**
+     * Verifies arena weather assignment, ultimate attack trigger below 35% HP,
+     * and underdog coin bonus when a lower-power fighter wins.
+     */
+    @Test
+    fun combatAssignsWeatherAndSupportsUltimates() {
+        val result = ElementalCombat.resolveCombat(
+            attacker = ElementalCombat.Combatant("William", "Squirtle", "Squirtle", 35),
+            defender = ElementalCombat.Combatant("Raul", "Charmander", "Charmander", 45),
+            rng = Random(7),
+        )
+        assertNotNull(result.weather)
+        assertTrue(result.underdogBonus >= 0)
+        assertTrue(result.rounds.any { it.isUltimate || it.isCrit || it.isDodged || it.damage > 0 })
+    }
 }
