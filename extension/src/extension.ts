@@ -2452,9 +2452,16 @@ async function handleForceRaid(message?: any): Promise<void> {
         webview.postMessage({ type: 'raider_departed', petName: raider.name, targetName: res.targetName ?? 'Teammate', durationMs: battleDurationMs });
         webview.postMessage({ type: 'show_message', text: txt });
         const atkForm = findPokemonForm(raider.specie);
-        const targetPeer = lanP2P.getActivePeers().find(p => p.instanceId === targetId || p.displayName === res.targetName);
-        const previewDefSpecie = (targetPeer?.raider?.specie ?? (raider.specie.toLowerCase() === 'pikachu' ? 'bulbasaur' : 'pikachu')).toLowerCase();
-        const previewDefName = targetPeer?.raider?.name ?? (previewDefSpecie === 'bulbasaur' ? 'Bulbasaur' : 'Pikachu');
+        const targetPeer = lanP2P.getActivePeers().find(
+            p => (res.targetInstanceId && p.instanceId === res.targetInstanceId) || p.instanceId === targetId || p.displayName === res.targetName,
+        );
+        const realDef = res.targetRaider ?? targetPeer?.raider;
+        if (!realDef?.specie) {
+            webview.postMessage({ type: 'show_message', text: `❌ ${res.targetName ?? 'Teammate'} has no active Pokémon in their garden.` });
+            return;
+        }
+        const previewDefSpecie = realDef.specie.toLowerCase();
+        const previewDefName = realDef.name || realDef.specie;
         const previewDefForm = findPokemonForm(previewDefSpecie);
         const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0 || evaluateLocalAiFocus(undefined).buffActive;
         const previewCombat = resolveElementalCombat(
