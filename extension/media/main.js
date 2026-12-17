@@ -3863,11 +3863,14 @@ function startFarmFallbackDuel(msg) {
     if (farmDuelActive || Game.isArenaMode) { return; }
     if (msg.raidId && spawnedRaidIds.has(`farm_${msg.raidId}`)) { return; }
     if (msg.raidId) { spawnedRaidIds.add(`farm_${msg.raidId}`); }
-    const localPet = Game.pets.find(p => p && !p.insideHouse) ?? Game.pets[0];
+    const isIncoming = msg.defenderOwner === 'You';
+    const expectedLocalName = isIncoming ? msg.defenderPetName : msg.attackerPetName;
+    const localPet = Game.pets.find(p => p && expectedLocalName && p.name === expectedLocalName)
+        ?? Game.pets.find(p => p && p.isRaider)
+        ?? Game.pets.find(p => p && !p.insideHouse)
+        ?? Game.pets[0];
     if (!localPet) { return; }
     farmDuelActive = true;
-
-    const isIncoming = msg.defenderOwner === 'You';
     const rivalSpecie = (isIncoming ? msg.attackerSpecie : msg.defenderSpecie) ?? 'pikachu';
     const rivalSprite = (isIncoming ? msg.attackerSprite : msg.defenderSprite) ?? rivalSpecie.toLowerCase().replaceAll(' ', '_');
     const rivalSize = (isIncoming ? msg.attackerSpriteSize : msg.defenderSpriteSize) === 48 ? 48 : 32;
