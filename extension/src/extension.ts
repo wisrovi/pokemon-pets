@@ -2275,11 +2275,7 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
     saveManager.scheduleSave();
     webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
 
-    const defSpMatch = Object.values(Pokemons).flat().find(s =>
-        s.name.toLowerCase() === defenderSpecie.toLowerCase() ||
-        s.forms.some(f => f.name.toLowerCase() === defenderSpecie.toLowerCase() || f.sprite.toLowerCase() === defenderSpecie.toLowerCase())
-    );
-    const defFormMatch = defSpMatch?.forms.find(f => f.name.toLowerCase() === defenderSpecie.toLowerCase()) ?? defSpMatch?.forms[0];
+    const defNorm = defender ? normalizePet(defender) : { form: 'eevee', sprite: 'eevee', spriteSize: 32 };
 
     const raidPayload = {
         type: 'incoming_raider',
@@ -2320,8 +2316,8 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
             defenderOwner: 'You',
             defenderPetName: defenderName,
             defenderSpecie,
-            defenderSprite: defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
-            defenderSpriteSize: defFormMatch?.spriteSize ?? 32,
+            defenderSprite: defNorm.sprite,
+            defenderSpriteSize: defNorm.spriteSize,
             defenderWon,
             attackerElement: combat.attackerElement,
             defenderElement: combat.defenderElement,
