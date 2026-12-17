@@ -215,4 +215,143 @@ class WorkerApi(
             tournamentWinner = winner,
         )
     }
+
+    data class LanIncomingRaid(
+        val raidId: String,
+        val attackerInstanceId: String,
+        val attackerName: String,
+        val raiderSpecie: String,
+        val raiderName: String,
+        val raiderPower: Int,
+    )
+
+    data class LanSyncResult(
+        val peers: List<TeamMember> = emptyList(),
+        val incomingRaids: List<LanIncomingRaid> = emptyList(),
+    )
+
+    suspend fun syncLanHub(
+        hubUrl: String,
+        instanceId: String,
+        teamCode: String,
+        trainerId: String,
+        displayName: String,
+        raiderSpecie: String,
+        raiderName: String,
+        raiderPower: Int,
+    ): LanSyncResult? = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().apply {
+                put("peer", JSONObject().apply {
+                    put("instanceId", instanceId)
+                    put("trainerId", trainerId)
+                    put("displayName", displayName)
+                    put("teamCode", teamCode.trim().uppercase())
+                    put("host", "10.0.2.2")
+                    put("port", 47835)
+                    put("raider", JSONObject().apply {
+                        put("specie", raiderSpecie)
+                        put("name", raiderName)
+                        put("power", raiderPower)
+                    })
+                })
+            }
+            val req = Request.Builder()
+                .url("${hubUrl.trimEnd('/')}/hub/sync")
+                .post(payload.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val json = JSONObject(resp.body?.string().orEmpty())
+                val peersArr = json.optJSONArray("peers") ?: JSONArray()
+                val peers = mutableListOf<TeamMember>()
+                for (i in 0 until peersArr.length()) {
+                    val p = peersArr.optJSONObject(i) ?: continue
+                    val r = p.optJSONObject("raider")
+                    peers += TeamMember(
+                        id = p.optString("instanceId", "peer_$i"),
+                        displayName = p.optString("displayName", "VS Code"),
+                        raiderName = r?.optString("name", "Pikachu") ?: "Pikachu",
+                        raiderSpecie = r?.optString("specie", "Pikachu") ?: "Pikachu",
+                        raiderPower = r?.optInt("power", 45) ?: 45,
+                        raidStars = 0,
+                        defenseMedals = 0,
+                    )
+                }
+                val raidsArr = json.optJSONArray("raids") ?: JSONArray()
+                val raids = mutableListOf<LanIncomingRaid>()
+                for (i in 0 until raidsArr.length()) {
+                    val rd = raidsArr.optJSONObject(i) ?: continue
+                    raids += LanIncomingRaid(
+                        raidId = rd.optString("raidId", "lan_$i"),
+                        attackerInstanceId = rd.optString("attackerInstanceId", ""),
+                        attackerName = rd.optString("attackerName", "VS Code"),
+                        raiderSpecie = rd.optString("raiderSpecie", "Pikachu"),
+                        raiderName = rd.optString("raiderName", "Pikachu"),
+                        raiderPower = rd.optInt("raiderPower", 45),
+                    )
+                }
+                LanSyncResult(peers = peers, incomingRaids = raids)
+            }
+        }.getOrNull()
+    }
+
+    suspend fun sendLanRaid(
+        hubUrl: String,
+        targetInstanceId: String,
+        raidId: String,
+        attackerInstanceId: String,
+        attackerName: String,
+        raiderSpecie: String,
+        raiderName: String,
+        raiderPower: Int,
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().apply {
+                put("targetInstanceId", targetInstanceId)
+                put("raid", JSONObject().apply {
+                    put("raidId", raidId)
+                    put("attackerInstanceId", attackerInstanceId)
+                    put("attackerName", attackerName)
+                    put("raiderSpecie", raiderSpecie)
+                    put("raiderName", raiderName)
+                    put("raiderPower", raiderPower)
+                    put("createdAt", System.currentTimeMillis())
+                })
+            }
+            val req = Request.Builder()
+                .url("${hubUrl.trimEnd('/')}/hub/raid")
+                .post(payload.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            client.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    suspend fun sendLanOutcome(
+        hubUrl: String,
+        targetInstanceId: String,
+        raidId: String,
+        defenderWon: Boolean,
+        defenderName: String,
+        defenderSpecie: String,
+        summary: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().apply {
+                put("targetInstanceId", targetInstanceId)
+                put("outcome", JSONObject().apply {
+                    put("raidId", raidId)
+                    put("defenderWon", defenderWon)
+                    put("defenderName", defenderName)
+                    put("defenderSpecie", defenderSpecie)
+                    put("summary", summary)
+                })
+            }
+            val req = Request.Builder()
+                .url("${hubUrl.trimEnd('/')}/hub/outcome")
+                .post(payload.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            client.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
 }
