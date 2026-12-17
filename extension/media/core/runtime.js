@@ -550,10 +550,14 @@ class PokemonHouseObject extends GameObject {
     #style = 'wood';
     #progress = 0;
     #level = 1;
+    #ownerSpecie = '';
+    occupiedByPet = false;
+    occupiedUntilMs = 0;
 
     get isHouse() { return true; }
     get houseId() { return this.#houseId; }
     get ownerName() { return this.#ownerName; }
+    get ownerSpecie() { return this.#ownerSpecie; }
     get style() { return this.#style; }
     get progress() { return this.#progress; }
     set progress(val) { this.#progress = Math.max(0, Math.min(100, val)); }
@@ -568,6 +572,7 @@ class PokemonHouseObject extends GameObject {
         });
         this.#houseId = houseData.id;
         this.#ownerName = houseData.ownerName ?? 'Pokemon';
+        this.#ownerSpecie = houseData.ownerSpecie ?? '';
         this.#style = houseData.style ?? 'wood';
         this.#progress = houseData.progress ?? 0;
         this.#level = Math.max(1, Math.min(3, houseData.level ?? 1));
@@ -634,7 +639,36 @@ class PokemonHouseObject extends GameObject {
         }
 
         const isNight = Game.nightOverlayActive;
-        const windowColor = isNight ? '#ffd93d' : '#7ec8e3';
+        const windowColor = (isNight || this.occupiedByPet) ? '#ffd93d' : '#7ec8e3';
+        const ownerPet = Game.pets.find(p => p && p.name === this.#ownerName);
+        const specieKey = (ownerPet?.specie ?? this.#ownerSpecie ?? '').toLowerCase();
+        const typeRoofMap = {
+            fire: ['#e74c3c', '#c0392b'],
+            water: ['#3498db', '#2980b9'],
+            grass: ['#2ecc71', '#27ae60'],
+            electric: ['#f1c40f', '#d4ac0d'],
+            psychic: ['#9b59b6', '#8e44ad'],
+            ice: ['#74b9ff', '#0984e3'],
+            dragon: ['#6c5ce7', '#4834d4'],
+            dark: ['#34495e', '#2c3e50'],
+            fighting: ['#d63031', '#b33939'],
+        };
+        const inferTypeFromSpecie = (sp) => {
+            if (/char|cynda|torchic|chimchar|vulpix|flareon|tepig/.test(sp)) { return 'fire'; }
+            if (/squirtle|mudkip|piplup|totodile|vaporeon|oshawott|froakie|lapras/.test(sp)) { return 'water'; }
+            if (/bulba|chikorita|treecko|turtwig|leafeon|snivy|chespin/.test(sp)) { return 'grass'; }
+            if (/pika|raichu|pichu|jolteon|shinx|lux|mareep/.test(sp)) { return 'electric'; }
+            if (/espeon|gardevoir|ralts|abra|mew/.test(sp)) { return 'psychic'; }
+            if (/glaceon|snorunt|spheal/.test(sp)) { return 'ice'; }
+            if (/dratini|dragon|gible|garchomp/.test(sp)) { return 'dragon'; }
+            if (/umbreon|zorua|zoroark|gastly|gengar/.test(sp)) { return 'dark'; }
+            if (/riolu|lucario|machop/.test(sp)) { return 'fighting'; }
+            return '';
+        };
+        const elType = inferTypeFromSpecie(specieKey);
+        if (this.occupiedByPet && Game.frames % 18 === 0 && typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('smoke', x + 23, y + 3, 1);
+        }
 
         if (this.#style === 'tent') {
             // Camping tent
@@ -659,8 +693,9 @@ class PokemonHouseObject extends GameObject {
             return;
         }
 
-        const roofColor = this.#style === 'stone' ? '#4a69bd' : '#d94f3d';
-        const roofTrim = this.#style === 'stone' ? '#3b5398' : '#b3392b';
+        const typeColors = typeRoofMap[elType];
+        const roofColor = typeColors ? typeColors[0] : (this.#style === 'stone' ? '#4a69bd' : '#d94f3d');
+        const roofTrim = typeColors ? typeColors[1] : (this.#style === 'stone' ? '#3b5398' : '#b3392b');
         const wallColor = this.#style === 'stone' ? '#dcdde1' : '#f5e6c8';
 
         // Walls
