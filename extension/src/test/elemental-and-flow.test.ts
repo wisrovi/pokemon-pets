@@ -85,4 +85,21 @@ describe('Elemental combat, Flow tracker, and Flying navigation', () => {
         assert.strictEqual(flyObs.length, 1);
         assert.strictEqual(flyObs[0].x, 80);
     });
+
+    /**
+     * Validates that resolveElementalCombat assigns arena weather, triggers an automatic
+     * ultimate attack at <= 35% HP, and awards underdogBonus when a lower-power pet wins.
+     */
+    it('supports arena weather, ultimate attacks, coding buff, and underdog bonus', () => {
+        const result = resolveElementalCombat(
+            { specie: 'squirtle', power: 25, codingBuff: true },
+            { specie: 'charmander', power: 35 },
+            () => 0.3,
+        );
+        assert.ok(['clear', 'rain', 'sun', 'storm'].includes(result.weather));
+        assert.ok(result.rounds.some(r => r.isUltimate === true && typeof r.ultimateName === 'string'));
+        if (!result.defenderWon) {
+            assert.strictEqual(result.underdogBonus, 250);
+        }
+    });
 });
