@@ -3733,24 +3733,28 @@ function startTerminalArenaBattle(msg) {
         return fighter;
     };
 
+    const leftLabel = `${(msg.attackerStreak ?? 0) >= 3 ? '👑 ' : ''}⚔ ${msg.attackerOwner ?? 'You'}`;
+    const rightLabel = `${(msg.defenderStreak ?? 0) >= 3 ? '👑 ' : ''}🛡 ${msg.defenderOwner ?? 'Rival'}`;
     const leftFighter = makeFighter(
         msg.attackerSpecie,
         msg.attackerPetName ?? 'Leader',
         msg.attackerSprite,
         msg.attackerSpriteSize,
-        `⚔ ${msg.attackerOwner ?? 'You'}`,
+        leftLabel,
         8,
         Math.round(w * 0.3),
     );
+    if (msg.attackerCodingBuff) { leftFighter.flowBuffUntilMs = Date.now() + 300_000; }
     const rightFighter = makeFighter(
         msg.defenderSpecie,
         msg.defenderPetName ?? 'Rival',
         msg.defenderSprite,
         msg.defenderSpriteSize,
-        `🛡 ${msg.defenderOwner ?? 'Rival'}`,
+        rightLabel,
         Math.max(48, w - 40),
         Math.round(w * 0.65),
     );
+    if (msg.defenderCodingBuff) { rightFighter.flowBuffUntilMs = Date.now() + 300_000; }
 
     const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0
         ? msg.rounds
@@ -3808,7 +3812,13 @@ function startTerminalArenaBattle(msg) {
                 );
             }
             if (typeof ParticleSystem !== 'undefined') {
-                ParticleSystem.emit(el === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 14, targetPet.pos.y + 12, 11);
+                const count = round.isUltimate ? 20 : (round.isCrit ? 16 : 11);
+                ParticleSystem.emit(el === 'water' ? 'splash' : 'sparkle', targetPet.pos.x + 14, targetPet.pos.y + 12, count);
+                if (msg.weather === 'rain') {
+                    ParticleSystem.emit('splash', Math.round(w * 0.25 + Math.random() * w * 0.5), 14, 4);
+                } else if (msg.weather === 'sun' || msg.weather === 'storm') {
+                    ParticleSystem.emit('sparkle', Math.round(w * 0.25 + Math.random() * w * 0.5), 14, 3);
+                }
             }
             const dmg = round.damage ?? (10 + (turnIdx % 9));
             const finalLoserHp = 0;
@@ -3821,8 +3831,13 @@ function startTerminalArenaBattle(msg) {
                 leftFighter.combatHpPct = Math.max(targetFloor, Math.round(100 - (100 - targetFloor) * progress));
             }
             const icon = elemIcons[el] ?? '⚔';
-            const effTag = (round.effectiveness ?? 1) > 1.1 ? ' Super!' : '';
-            actorPet.say?.(`${icon} -${dmg} HP${effTag}`, 55);
+            if (round.isDodged) {
+                targetPet.say?.('💨 Dodged!', 45);
+            } else {
+                const effTag = (round.effectiveness ?? 1) > 1.1 ? ' Super!' : ((round.effectiveness ?? 1) < 0.9 ? ' Weak' : '');
+                const modTag = round.isUltimate ? ` 💥${round.ultimateName ?? 'ULT'}!` : (round.isCrit ? ' CRIT!' : '');
+                actorPet.say?.(`${icon} -${dmg} HP${effTag}${modTag}`, 55);
+            }
             trackTimeout(() => {
                 if (actorPet.active) { actorPet.ai?.moveTowards(new Vec2(homeX, actorY)); }
             }, 650);
@@ -3855,7 +3870,8 @@ function startTerminalArenaBattle(msg) {
             ParticleSystem.emit('sparkle', winner.pos.x + 14, winner.pos.y + 12, 18);
             ParticleSystem.emit('smoke', loser.pos.x + 14, loser.pos.y + 12, 12);
         }
-        winner.say?.('🏆 +500$!', 90);
+        const wager = Math.max(500, Number(msg.wagerCoins) || 500);
+        winner.say?.(`🏆 +${wager}$!`, 90);
         loser.say?.('💸 -500$', 90);
         leftFighter.combatHpPct = null;
         rightFighter.combatHpPct = null;
