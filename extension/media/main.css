@@ -1541,3 +1541,33 @@ body.terminal-arena #topBar,
 body.terminal-arena #sessionNotice {
     display: none !important;
 }
+
+#hoverInfoPill {
+    position: fixed;
+    z-index: 25;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+#hoverInfoPill[hidden] {
+    display: none !important;
+}
+
+.petIconBtn {
+    min-width: 28px;
+    height: 26px;
+    padding: 2px 6px !important;
+    font-size: 14px !important;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
