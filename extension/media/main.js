@@ -2501,8 +2501,20 @@ function handleSpawnMessage(message) {
             const nature = typeof message.nature === 'string' ? message.nature : 'Curious';
             const isShiny = Boolean(message.isShiny);
             const pet = new Pokemon(name, specie, generation, form, sprite, spriteSize, nature, isShiny); // NOSONAR - constructor registers in Game.pets
-            pet.isRaider = Boolean(message.isRaider);
-            pet.raiderLabel = pet.isRaider ? '⚔ Raider' : '';
+            if (message.isRaider) {
+                for (const existing of Game.pets) {
+                    if (existing && existing !== pet) {
+                        existing.isRaider = false;
+                        existing.raiderLabel = '';
+                    }
+                }
+                pet.isRaider = true;
+                pet.raiderLabel = '★';
+                Game.leaderPet = pet;
+            } else {
+                pet.isRaider = false;
+                pet.raiderLabel = '';
+            }
             if (typeof message.x === 'number' && typeof message.y === 'number') {
                 pet.moveTo(new Vec2(message.x, message.y));
             }
@@ -2526,11 +2538,13 @@ function handleSpawnMessage(message) {
             break;
         }
         case 'raider_updated': {
+            Game.leaderPet = null;
             for (let i = 0; i < Game.pets.length; i++) {
                 const p = Game.pets[i];
                 if (!p) { continue; }
                 p.isRaider = (i === message.petIndex) ? Boolean(message.isRaider) : false;
-                p.raiderLabel = p.isRaider ? '⚔ Raider' : '';
+                p.raiderLabel = p.isRaider ? '★' : '';
+                if (p.isRaider) { Game.leaderPet = p; }
             }
             if (inspectedPetIndex >= 0) { openPetInspectHud(inspectedPetIndex); }
             break;
@@ -2562,11 +2576,60 @@ function handleSpawnMessage(message) {
         case 'ui_flags':
             applyUiFlags(message.uiFlags);
             break;
+        case 'native_arena_status': {
+            window._wpNativeArenaActive = Boolean(message.active);
+            window._wpNativeArenaUrl = message.url ?? 'http://127.0.0.1:47840';
+            const badge = document.getElementById('nativeArenaBadge');
+            if (badge && !window._wpDuelActive) {
+                badge.textContent = window._wpNativeArenaActive ? '🟢 Native' : '🌿 Farm';
+                badge.classList.toggle('active', window._wpNativeArenaActive);
+                badge.title = window._wpNativeArenaActive
+                    ? `Native Arena Binary Active (${window._wpNativeArenaUrl})`
+                    : 'Arena mode: Farm fallback (click to install/start Native Arena)';
+            }
+            break;
+        }
+        case 'duel_active_state': {
+            window._wpDuelActive = Boolean(message.active);
+            const badge = document.getElementById('nativeArenaBadge');
+            if (badge) {
+                if (window._wpDuelActive) {
+                    badge.textContent = '👁 Hide Duel';
+                    badge.title = 'Click to hide active duel immediately (Ctrl+Alt+H)';
+                } else {
+                    const isActive = Boolean(window._wpNativeArenaActive);
+                    badge.textContent = isActive ? '🟢 Native' : '🌿 Farm';
+                    badge.classList.toggle('active', isActive);
+                    badge.title = isActive
+                        ? `Native Arena Binary Active (${window._wpNativeArenaUrl ?? 'http://127.0.0.1:47840'})`
+                        : 'Arena mode: Farm fallback (click to install/start Native Arena)';
+                }
+            }
+            break;
+        }
         case 'arena_battle_start':
             if (Game.isArenaMode) {
                 startTerminalArenaBattle(message);
             } else {
                 startFarmFallbackDuel(message);
+            }
+            break;
+        case 'hide_farm_duel':
+            window._wpDuelActive = false;
+            farmDuelActive = false;
+            if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
+                ProjectileSystem.clear();
+            }
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.endDuel(null, null);
+            }
+            for (const p of [...Game.pets]) {
+                if (p && p.isWild && p.raiderLabel) {
+                    p.active = false;
+                    p.remove();
+                } else if (p) {
+                    p.combatHpPct = null;
+                }
             }
             break;
         case 'arena_idle_leader':
@@ -2949,6 +3012,21 @@ function handleDecorMouseDown(pos) {
         if (obj.checkMouseDown(pos)) { break; }
     }
 }
+
+document.body.addEventListener('dblclick', (e) => {
+    if (Menus.current || Game.isArenaMode) { return; }
+    const pos = Cursor.posScaled;
+    for (let i = Game.pets.length - 1; i >= 0; i--) {
+        const pet = Game.pets[i];
+        if (pet && !pet.insideHouse && !pet.awayRaiding && pet.isPosInBounds(pos)) {
+            e.preventDefault();
+            vscode.postMessage({ type: 'toggle_raider', petIndex: i });
+            if (typeof pet.say === 'function') { pet.say('★ Leader!', 40); }
+            if (typeof window.FarmFX !== 'undefined') { window.FarmFX.spawnEmote(pet.pos.x + 14, pet.pos.y, 'spark'); }
+            return;
+        }
+    }
+});
 
 document.body.addEventListener('contextmenu', (e) => {
     if (mapPanState?.moved) { e.preventDefault(); return; }
@@ -3666,6 +3744,13 @@ function toggleFocusTimer() {
     on('petHudForceRaidBtn', () => {
         vscode.postMessage({ type: 'force_raid' });
     });
+    on('nativeArenaBadge', () => {
+        if (window._wpDuelActive || (typeof farmDuelActive !== 'undefined' && farmDuelActive)) {
+            vscode.postMessage({ type: 'hide_arena' });
+            return;
+        }
+        vscode.postMessage({ type: 'install_native_arena' });
+    });
 }
 
 let raiderReturnFallbackTimer = null;
@@ -3818,6 +3903,9 @@ function startFarmFallbackDuel(msg) {
     const rightPet = isIncoming ? localPet : rival;
     leftPet.moveTo(new Vec2(leftX, arenaY));
     rightPet.moveTo(new Vec2(rightX, arenaY));
+    if (typeof window.FarmFX !== 'undefined') {
+        window.FarmFX.startDuel(leftPet, rightPet, totalMs);
+    }
 
     const effBanner = msg.attackerEffectiveness && msg.attackerEffectiveness > 1.1
         ? ` · x${msg.attackerEffectiveness} Adv!`
@@ -3835,21 +3923,23 @@ function startFarmFallbackDuel(msg) {
             const actor = isAtk ? leftPet : rightPet;
             const target = isAtk ? rightPet : leftPet;
             const el = round.element ?? 'normal';
-            if (typeof ProjectileSystem !== 'undefined') {
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.launchAttack(actor, target, round);
+            } else if (typeof ProjectileSystem !== 'undefined') {
                 ProjectileSystem.launch(actor.pos.x + 14, actor.pos.y + 12, target.pos.x + 14, target.pos.y + 12, el);
-            }
-            if (typeof ParticleSystem !== 'undefined') {
-                ParticleSystem.emit(el === 'water' ? 'splash' : 'sparkle', target.pos.x + 14, target.pos.y + 12, round.isUltimate ? 16 : 9);
             }
             if (typeof round.attackerHpPct === 'number') { leftPet.combatHpPct = round.attackerHpPct; }
             if (typeof round.defenderHpPct === 'number') { rightPet.combatHpPct = round.defenderHpPct; }
             if (round.isDodged) {
                 target.dodgeOffsetY = -7;
                 setTimeout(() => { target.dodgeOffsetY = 0; }, 240);
-                target.say?.('💨 Dodged!', 40);
+                target.say?.('💨 Too slow!', 40);
+                if (typeof window.FarmFX !== 'undefined') { window.FarmFX.triggerProtect(target); }
             } else {
+                const eff = round.effectiveness >= 1.4 ? ' SUPER!' : '';
                 const tag = round.isUltimate ? ` 💥${round.ultimateName ?? 'ULT'}!` : (round.isCrit ? ' CRIT!' : '');
-                actor.say?.(`${elemIcons[el] ?? '⚔'} -${round.damage} HP${tag}`, 45);
+                actor.say?.(`${elemIcons[el] ?? '⚔'} -${round.damage} HP${tag}${eff}`, 45);
+                if (round.isCrit || round.isUltimate) { target.say?.('Ouch!!', 32); }
             }
         }, 450 + i * stepMs);
     });
@@ -3860,7 +3950,11 @@ function startFarmFallbackDuel(msg) {
         }
         const wager = Math.max(500, Number(msg.wagerCoins) || 500);
         const winner = msg.defenderWon ? rightPet : leftPet;
+        const loser = msg.defenderWon ? leftPet : rightPet;
         winner.say?.(`🏆 +${wager}$!`, 70);
+        if (typeof window.FarmFX !== 'undefined') {
+            window.FarmFX.endDuel(winner, loser);
+        }
         localPet.combatHpPct = null;
         rival.combatHpPct = null;
         rival.active = false;
@@ -4387,6 +4481,9 @@ Game.start();
 //Update lamp masks every frame (so dragged lamps update their light in real-time)
 Game.lampMaskDirty = true;
 Game.onAfterDraw = () => {
+    if (typeof window.FarmFX !== 'undefined' && Game.context) {
+        window.FarmFX.render(Game.context, Game);
+    }
     if (!Game.nightOverlayActive || !Game.lampMaskDirty) { return; }
     Game.lampMaskDirty = false;
     updateLampMasks();
