@@ -19,7 +19,7 @@ export type LanPeer = {
     teamCode: string;
     host: string;
     port: number;
-    raider?: { specie: string; name: string; power: number } | null;
+    raider?: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number } | null;
     lastSeenAt: number;
 };
 
@@ -33,6 +33,8 @@ export type LanIncomingRaid = {
     raiderSpecie: string;
     raiderName: string;
     raiderPower: number;
+    raiderSprite?: string;
+    raiderSpriteSize?: number;
 };
 
 export type LanRaidOutcome = {
@@ -427,9 +429,9 @@ export class LanP2PService {
     }
 
     public async sendRaidToPeer(
-        raider: { specie: string; name: string; power: number },
+        raider: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number },
         targetInstanceId?: string,
-    ): Promise<{ ok: boolean; targetName?: string; targetInstanceId?: string; targetRaider?: { specie: string; name: string; power: number } | null; raidId?: string; error?: string }> {
+    ): Promise<{ ok: boolean; targetName?: string; targetInstanceId?: string; targetRaider?: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number } | null; raidId?: string; error?: string }> {
         const allPeers = this.getActivePeers();
         const peersWithRaider = allPeers.filter(p => Boolean(p.raider));
         const peers = peersWithRaider.length > 0 ? peersWithRaider : allPeers;
@@ -450,6 +452,8 @@ export class LanP2PService {
             raiderSpecie: raider.specie,
             raiderName: raider.name,
             raiderPower: raider.power,
+            raiderSprite: raider.sprite,
+            raiderSpriteSize: raider.spriteSize,
         });
 
         try {
