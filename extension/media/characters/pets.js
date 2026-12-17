@@ -833,6 +833,10 @@ class PokemonCharacter extends Character {
     flowBuffUntilMs = 0;
     restedBuff = false;
     raidExpiresAtMs = 0;
+    insideHouse = false;
+    hitShakeX = 0;
+    dodgeOffsetY = 0;
+    petLevel = 1;
 
     get specie() { return this.#specie; }
     get color() { return this.#color; }
@@ -845,7 +849,7 @@ class PokemonCharacter extends Character {
     }
 
     update() {
-        if (this.awayRaiding) { return; }
+        if (this.awayRaiding || this.insideHouse) { return; }
         if (this.raidExpiresAtMs > 0 && Date.now() >= this.raidExpiresAtMs) {
             this.combatHpPct = null;
             this.active = false;
@@ -902,17 +906,54 @@ class PokemonCharacter extends Character {
         Game.pets.removeItem(this);
     }
 
-    // Clicks
+    // Left-click: hearts + dynamic emotion based on real mood/state (no menu)
     mouseUp(pos) {
-        if (Game.isArenaMode) { return true; }
-        // Notify AI pet was clicked
+        if (Game.isArenaMode || this.insideHouse) { return true; }
         this.ai.click();
-        // Consume event
+        if (typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('heart', this.pos.x + this.size.x / 2, this.pos.y + 4, 4);
+        }
+        const idx = Game.pets.indexOf(this);
+        const card = (typeof pokemonStatsList !== 'undefined' && idx >= 0) ? pokemonStatsList[idx] : null;
+        const moodChoice = (() => {
+            if (card && (card.stamina ?? 100) < 25) { return { mood: PetMoods.SLEEPY, text: '💤' }; }
+            if (card && (card.friendship ?? 50) < 25) { return { mood: PetMoods.ANGRY, text: '💢' }; }
+            if (card && (card.hunger ?? 100) < 30) { return { mood: PetMoods.SAD, text: '💧' }; }
+            const r = Math.random();
+            if (r < 0.14) { return { mood: PetMoods.SAD, text: '💧' }; }
+            if (r < 0.24) { return { mood: PetMoods.ANGRY, text: '💢' }; }
+            if (r < 0.36) { return { mood: PetMoods.EXCLAMATION, text: '!' }; }
+            if (r < 0.68) { return { mood: PetMoods.HEART, text: '♥' }; }
+            return { mood: PetMoods.MUSIC, text: '♪' };
+        })();
+        if (this.ai && typeof this.ai.playWithFriend === 'function') {
+            this.ai.playWithFriend(moodChoice.mood);
+        }
+        this.say(moodChoice.text, 45);
+        if (idx >= 0 && typeof vscode !== 'undefined') {
+            vscode.postMessage({ type: 'pet_affection', index: idx });
+        }
         return true;
     }
 
     draw(ctx, options = {}) {
-        super.draw(ctx, options);
+        if (this.insideHouse) { return; }
+        const drawPos = (this.hitShakeX !== 0 || this.dodgeOffsetY !== 0)
+            ? new Vec2(this.pos.x + this.hitShakeX, this.pos.y + this.dodgeOffsetY)
+            : this.pos;
+        const lvlScale = 1 + Math.min(0.2, Math.max(0, (this.petLevel - 1) * 0.008));
+        if (lvlScale > 1.01) {
+            ctx.save();
+            const cx = drawPos.x + this.size.x / 2;
+            const by = drawPos.y + this.size.y;
+            ctx.translate(cx, by);
+            ctx.scale(lvlScale, lvlScale);
+            ctx.translate(-cx, -by);
+            super.draw(ctx, { ...options, pos: drawPos });
+            ctx.restore();
+        } else {
+            super.draw(ctx, { ...options, pos: drawPos });
+        }
 
         if (Game.leaderPet === this) {
             const lx = Math.round(this.pos.x + this.size.x / 2);
