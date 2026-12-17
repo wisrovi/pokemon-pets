@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,43 +12,20 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
+	"wpokemon-arena/types"
 )
 
-type DuelRound struct {
-	Actor         string  `json:"actor"`
-	Element       string  `json:"element"`
-	Damage        int     `json:"damage"`
-	Effectiveness float64 `json:"effectiveness"`
-	AttackerHpPct int     `json:"attackerHpPct"`
-	DefenderHpPct int     `json:"defenderHpPct"`
-	IsCrit        bool    `json:"isCrit"`
-	IsDodged      bool    `json:"isDodged"`
-	IsUltimate    bool    `json:"isUltimate"`
-	UltimateName  string  `json:"ultimateName"`
-}
-
-type DuelPayload struct {
-	RaidID          string      `json:"raidId"`
-	DurationMs      int         `json:"durationMs"`
-	AttackerOwner   string      `json:"attackerOwner"`
-	AttackerPetName string      `json:"attackerPetName"`
-	AttackerSpecie  string      `json:"attackerSpecie"`
-	DefenderOwner   string      `json:"defenderOwner"`
-	DefenderPetName string      `json:"defenderPetName"`
-	DefenderSpecie  string      `json:"defenderSpecie"`
-	DefenderWon     bool        `json:"defenderWon"`
-	Weather         string      `json:"weather"`
-	WagerCoins      int         `json:"wagerCoins"`
-	Rounds          []DuelRound `json:"rounds"`
-	Summary         string      `json:"summary"`
-}
+//go:embed embed_overlay.bin
+var embeddedOverlay []byte
 
 type ArenaServer struct {
 	mu            sync.Mutex
-	activeDuel    *DuelPayload
+	activeDuel    *types.DuelPayload
+	activeCmd     *exec.Cmd
 	duelActive    bool
 	duelsReceived int
 	lastSummary   string
@@ -79,7 +60,7 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var payload DuelPayload
+	var payload types.DuelPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
@@ -96,10 +77,8 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 	a.lastSummary = fmt.Sprintf("%s (%s) vs %s (%s) [%s]", payload.AttackerPetName, payload.AttackerOwner, payload.DefenderPetName, payload.DefenderOwner, payload.Weather)
 	a.mu.Unlock()
 
-	go func(d DuelPayload, durationMs int) {
-		// On desktop sessions with a graphical display, show an optional non-intrusive overlay notification/window
-		// and hide it automatically when the duel finishes.
-		showOverlayIfDisplay(&d, durationMs)
+	go func(d types.DuelPayload, durationMs int) {
+		a.showOverlayIfDisplay(&d, durationMs)
 		time.Sleep(time.Duration(durationMs) * time.Millisecond)
 		a.mu.Lock()
 		a.duelActive = false
@@ -111,11 +90,65 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "raidId": payload.RaidID})
 }
 
-func showOverlayIfDisplay(d *DuelPayload, durationMs int) {
-	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") != "" {
-		if path, err := exec.LookPath("notify-send"); err == nil {
-			_ = exec.Command(path, "-t", fmt.Sprintf("%d", durationMs), "wPokemon Native Arena", fmt.Sprintf("%s vs %s (%s)", d.AttackerPetName, d.DefenderPetName, d.Weather)).Start()
-		}
+func (a *ArenaServer) handleDuelHide(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	a.mu.Lock()
+	if a.activeCmd != nil && a.activeCmd.Process != nil {
+		_ = a.activeCmd.Process.Kill()
+		a.activeCmd = nil
+	}
+	a.duelActive = false
+	a.activeDuel = nil
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "hidden": true})
+}
+
+func ensureOverlayBinary() string {
+	if len(embeddedOverlay) < 1024 {
+		return ""
+	}
+	sum := sha256.Sum256(embeddedOverlay)
+	tag := hex.EncodeToString(sum[:6])
+	ext := ""
+	if runtime.GOOS == "windows" {
+		ext = ".exe"
+	}
+	outPath := filepath.Join(os.TempDir(), fmt.Sprintf("wpokemon_ebiten_overlay_%s%s", tag, ext))
+	if st, err := os.Stat(outPath); err == nil && st.Size() == int64(len(embeddedOverlay)) {
+		return outPath
+	}
+	if err := os.WriteFile(outPath, embeddedOverlay, 0o755); err != nil {
+		return ""
+	}
+	return outPath
+}
+
+func (a *ArenaServer) showOverlayIfDisplay(d *types.DuelPayload, durationMs int) {
+	hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
+	if !hasGui {
+		return
+	}
+	binPath := ensureOverlayBinary()
+	if binPath == "" {
+		return
+	}
+	copyDuel := *d
+	copyDuel.DurationMs = durationMs
+	payloadBytes, err := json.Marshal(copyDuel)
+	if err != nil {
+		return
+	}
+	cmd := exec.Command(binPath)
+	cmd.Stdin = bytes.NewReader(payloadBytes)
+	if err := cmd.Start(); err == nil {
+		a.mu.Lock()
+		a.activeCmd = cmd
+		a.mu.Unlock()
+		go func() { _ = cmd.Wait() }()
 	}
 }
 
@@ -124,6 +157,7 @@ func newMux(srv *ArenaServer) *http.ServeMux {
 	mux.HandleFunc("/health", srv.handleHealth)
 	mux.HandleFunc("/stats", srv.handleStats)
 	mux.HandleFunc("/duel/start", srv.handleDuelStart)
+	mux.HandleFunc("/duel/hide", srv.handleDuelHide)
 	return mux
 }
 
