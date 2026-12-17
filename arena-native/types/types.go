@@ -1,0 +1,45 @@
+package types
+
+type DuelRound struct {
+	Actor         string  `json:"actor"`
+	Element       string  `json:"element"`
+	Damage        int     `json:"damage"`
+	Effectiveness float64 `json:"effectiveness"`
+	AttackerHpPct int     `json:"attackerHpPct"`
+	DefenderHpPct int     `json:"defenderHpPct"`
+	IsCrit        bool    `json:"isCrit"`
+	IsDodged      bool    `json:"isDodged"`
+	IsUltimate    bool    `json:"isUltimate"`
+	UltimateName  string  `json:"ultimateName"`
+}
+
+type DuelPayload struct {
+	RaidID          string      `json:"raidId"`
+	DurationMs      int         `json:"durationMs"`
+	AttackerOwner   string      `json:"attackerOwner"`
+	AttackerPetName string      `json:"attackerPetName"`
+	AttackerSpecie  string      `json:"attackerSpecie"`
+	AttackerSprite  string      `json:"attackerSprite"`
+	AttackerType    string      `json:"attackerType,omitempty"`
+	AttackerLevel   int         `json:"attackerLevel,omitempty"`
+	AttackerShiny   bool        `json:"attackerShiny,omitempty"`
+	AttackerStreak  int         `json:"attackerStreak,omitempty"`
+	DefenderOwner   string      `json:"defenderOwner"`
+	DefenderPetName string      `json:"defenderPetName"`
+	DefenderSpecie  string      `json:"defenderSpecie"`
+	DefenderSprite  string      `json:"defenderSprite"`
+	DefenderType    string      `json:"defenderType,omitempty"`
+	DefenderLevel   int         `json:"defenderLevel,omitempty"`
+	DefenderShiny   bool        `json:"defenderShiny,omitempty"`
+	DefenderStreak  int         `json:"defenderStreak,omitempty"`
+	HasCodingBuff   bool        `json:"hasCodingBuff,omitempty"`
+	DefenderWon     bool        `json:"defenderWon"`
+	Weather         string      `json:"weather"`
+	WagerCoins      int         `json:"wagerCoins"`
+	Rounds          []DuelRound `json:"rounds"`
+	Summary         string      `json:"summary"`
+	ArenaZone       string      `json:"arenaZone,omitempty"`
+	SpriteScale     float64     `json:"spriteScale,omitempty"`
+	Opacity         float64     `json:"opacity,omitempty"`
+	EnableSound     bool        `json:"enableSound,omitempty"`
+}
