@@ -192,7 +192,11 @@ export class LanP2PService {
                 if (nowMs - p.lastSeenAt > LAN_PEER_TTL_MS * 2) { this.hubPeers.delete(k); }
             }
             const team = (peer?.teamCode ?? '').toUpperCase();
-            const peers = Array.from(this.hubPeers.values()).filter(p => p.instanceId !== peer?.instanceId && (!team || p.teamCode === team));
+            const peers = Array.from(this.hubPeers.values()).filter(
+                p => p.instanceId !== peer?.instanceId
+                    && (!peer?.trainerId || p.trainerId !== peer.trainerId)
+                    && (!team || p.teamCode === team),
+            );
             const raids = peer?.instanceId ? (this.hubRaidQueue.get(peer.instanceId) ?? []) : [];
             if (peer?.instanceId) { this.hubRaidQueue.delete(peer.instanceId); }
             const outcomes = peer?.instanceId ? (this.hubOutcomeQueue.get(peer.instanceId) ?? []) : [];
@@ -403,11 +407,16 @@ export class LanP2PService {
     }
 
     public getActivePeers(nowMs = Date.now()): LanPeer[] {
-        const myTeam = this.getIdentity().teamCode.trim().toUpperCase();
+        const me = this.getIdentity();
+        const myTeam = me.teamCode.trim().toUpperCase();
+        const myTrainerId = me.trainerId.trim();
         const out: LanPeer[] = [];
         for (const [key, peer] of this.peers.entries()) {
             if (nowMs - peer.lastSeenAt > LAN_PEER_TTL_MS) {
                 this.peers.delete(key);
+                continue;
+            }
+            if (myTrainerId && peer.trainerId === myTrainerId) {
                 continue;
             }
             if (!myTeam || peer.teamCode === myTeam) {
