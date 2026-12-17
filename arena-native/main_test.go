@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"wpokemon-arena/types"
 )
 
 // Verifies /health returns 200 ok and /duel/start increments duelsReceived.
@@ -20,7 +21,7 @@ func TestNativeArenaEndpoints(t *testing.T) {
 		t.Fatalf("expected 200 on /health, got %d", recHealth.Code)
 	}
 
-	body, _ := json.Marshal(DuelPayload{
+	body, _ := json.Marshal(types.DuelPayload{
 		RaidID:          "test_1",
 		DurationMs:      1000,
 		AttackerOwner:   "William",
