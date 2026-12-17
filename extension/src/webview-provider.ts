@@ -57,24 +57,15 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         }
     }
 
-    /** Sends a message specifically to the bottom Terminal Arena webview. */
+    /** Sends a duel/arena message directly to the active garden webview (when native binary is inactive). */
     public postToArena(message: unknown): void {
-        const msgType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
-        if (msgType === 'arena_battle_start') {
-            this.pendingArenaMessage = message;
-        }
-        if (this.bottomView && this.bottomReady) {
-            this.bottomView.webview.postMessage(message);
-        }
+        this.view?.webview.postMessage(message);
+        this.panel?.webview.postMessage(message);
     }
 
-    /** Focuses the bottom Terminal Arena panel so battles appear above the terminal bar. */
+    /** No-op: never steal focus from the user's Terminal or editor. */
     public async revealArenaPanel(): Promise<void> {
-        try {
-            await vscode.commands.executeCommand('pokemon-pets-panel.focus');
-        } catch {
-            // Safe no-op if the panel view is not yet registered in tests
-        }
+        return;
     }
 
     /** Opens or reveals a fullscreen editor-tab webview panel for the garden. */
