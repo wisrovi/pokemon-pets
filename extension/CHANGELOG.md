@@ -1,5 +1,13 @@
 # Change Log
 
+## [v1.8.0] - Non-Intrusive Terminal, Native Arena Binary, Minimalist HUD & 18-Type Combat
+
+- **Zero Terminal Interruption** - Removed the bottom `pokemon-pets-panel` view and `revealArenaPanel()` focus steals so duels never switch away from your active Terminal.
+- **Smart Duel Routing (`arena-bridge.ts` + `arena-native/`)** - Dispatches duels to the standalone Go Native Arena binary (`127.0.0.1:47840`, Linux & Windows) when active, and seamlessly falls back to fighting inside the sidebar farm (`startFarmFallbackDuel`) when offline.
+- **Minimalist Hover / Left-Click / Right-Click UX** - 1-second hover info pill, instant hearts + dynamic mood on left-click, and an icon-only right-click menu (`🏠`, `★`, `⚔`, `⚾`) unifying Leader & Raider; `Talk`, `Rename`, and `Spar` are hidden by default and configurable in Settings.
+- **Elemental Houses & Visual Polish** - Houses auto-tint their roofs by resident Pokémon type, glow and emit smoke when occupied (`60s` daytime rest or full-night stay), and support `🚪 Call Out / Call Home`. Added level-based sprite scaling and evolution particle bursts.
+- **18-Type Chart, Signature Moves & Daily AI Focus Buff** - Full 18-type matrix with scaled immunities (`0.35x`), species signature moves (`Blast Burn`, `Volt Tackle`, `Shadow Ball`), 1:1 round HP choreography, and capped daily `+150$` / `+10% HP` AI CLI Focus Buff without unbounded XP inflation.
+
 ## [v1.7.2] - Passive Arena Combat Upgrades & 100-Battle QA Protocol
 
 - **Passive Coding Streak Buff (`+10% HP`)** - Developers with an active daily coding streak (`currentStreak > 0`) automatically grant their Pokémon a `+10% HP` arena boost and golden flow aura with zero manual interaction.
