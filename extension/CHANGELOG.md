@@ -1,5 +1,15 @@
 # Change Log
 
+## [v1.8.2] - Living Farm & Anime FX (`FarmFX` + Go Ebitengine 60 FPS Overlay)
+
+- **Living Farm Canvas 2D Engine (`media/core/farm-fx.js`)** - Added swaying grass tufts, wildflowers, daytime butterflies & nighttime fireflies, falling breeze leaves, rain puddles, cloud shadows, dawn/dusk mist, pet footprints, landing dust, passive elemental sparks, house chimney smoke & warm night windows, lamp radial halos, and harvest-ready plant sparkles.
+- **Anime Farm Duel FX** - Added Pokéball entry, Protect shield on dodge, contextual battle bubbles, and arcing gold coins to the winner in `startFarmFallbackDuel`.
+- **Pure Go + Ebitengine Native Arena (`arena-native/`)** - Upgraded to a single-file 60 FPS transparent, click-through, non-focus-stealing desktop overlay with 30% center / 70% random spawn, Pac-Man curved routing, `flipX` facing, elemental beams/Ultimates, and X11/Win32 focus preservation.
+
+## [v1.8.1] - Live Native Arena Indicator in Farm HUD
+
+- **Native Arena Status Pill (`🟢 Native` / `🌿 Farm`)** - Added a compact status indicator in the garden HUD showing whether duels are routed to the Native Arena binary (`127.0.0.1:47840`) or running inside the Farm fallback, with one-click setup when offline.
+
 ## [v1.8.0] - Non-Intrusive Terminal, Native Arena Binary, Minimalist HUD & 18-Type Combat
 
 - **Zero Terminal Interruption** - Removed the bottom `pokemon-pets-panel` view and `revealArenaPanel()` focus steals so duels never switch away from your active Terminal.
