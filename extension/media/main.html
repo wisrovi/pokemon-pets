@@ -244,11 +244,14 @@
 
         </div>
 
-        <!-- Quick Pet Inspect HUD (appears at bottom when clicking a Pokémon) -->
+        <!-- Hover quick-info pill (auto-hides after 1s) -->
+        <div id="hoverInfoPill" hidden></div>
+
+        <!-- Quick Pet / House Context HUD (icon-only bar with tooltips on right-click) -->
         <div id="petInspectHud" hidden>
             <div class="petHudHeader">
                 <span id="petHudName" class="petHudName"></span>
-                <button type="button" id="petHudRenameBtn" class="petHudBtn" title="Rename Pokémon">✎</button>
+                <button type="button" id="petHudRenameBtn" class="petHudBtn" title="Rename Pokémon" hidden>✎</button>
                 <button type="button" id="petHudCloseBtn" class="petHudBtn" title="Close">✕</button>
             </div>
             <div id="petHudRenameRow" class="petHudRenameRow" hidden>
@@ -261,15 +264,13 @@
             </div>
             <div id="petHudMeta" class="petHudMeta"></div>
             <div class="petHudActions">
-                <button type="button" id="petHudPetBtn" class="petHudActionBtn">♥ Pet</button>
-                <button type="button" id="petHudTalkBtn" class="petHudActionBtn">💬 Talk</button>
-                <button type="button" id="petHudSparBtn" class="petHudActionBtn">⚔ Spar</button>
-                <button type="button" id="petHudCaptureBtn" class="petHudActionBtn">Poké Ball</button>
-                <button type="button" id="petHudHouseBtn" class="petHudActionBtn">House</button>
-                <button type="button" id="petHudLeaderBtn" class="petHudActionBtn">★ Leader</button>
-                <button type="button" id="petHudRaiderBtn" class="petHudActionBtn">⚔ Raider</button>
-                <button type="button" id="petHudForceRaidBtn" class="petHudActionBtn">⚔ Visit Farm</button>
-                <button type="button" id="petHudUnequipBtn" class="petHudActionBtn" hidden>Remove Stone</button>
+                <button type="button" id="petHudHouseBtn" class="petHudActionBtn petIconBtn" title="House (send home to rest)">🏠</button>
+                <button type="button" id="petHudLeaderBtn" class="petHudActionBtn petIconBtn" title="Set as Leader & Raider">★</button>
+                <button type="button" id="petHudForceRaidBtn" class="petHudActionBtn petIconBtn" title="Visit Farm (send to battle)">⚔</button>
+                <button type="button" id="petHudCaptureBtn" class="petHudActionBtn petIconBtn" title="Store in Poké Ball">⚾</button>
+                <button type="button" id="petHudTalkBtn" class="petHudActionBtn petIconBtn" title="Talk to Pokémon" hidden>💬</button>
+                <button type="button" id="petHudSparBtn" class="petHudActionBtn petIconBtn" title="Local Spar" hidden>🥊</button>
+                <button type="button" id="petHudUnequipBtn" class="petHudActionBtn petIconBtn" title="Remove Stone" hidden>🪨</button>
             </div>
         </div>
 
