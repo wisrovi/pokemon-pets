@@ -12,6 +12,7 @@ extension/dist/
 *.vsix
 extension/*.vsix
 docs/save-recovery/
+worker/.wrangler/
 
 # Coverage reports
 coverage/
