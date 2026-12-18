@@ -16,19 +16,35 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
     it('wires all Phase 2 UI controls between main.html and main.js', () => {
         const html = readFileSync(join(ROOT, 'media', 'main.html'), 'utf8');
         const js = readFileSync(join(ROOT, 'media', 'main.js'), 'utf8');
+        const pkg = readFileSync(join(ROOT, 'package.json'), 'utf8');
 
         const requiredIds = [
-            'actionsSeasonBtn',
-            'actionsTimeBtn',
+            'actionsDecorBtn',
             'actionsTournamentBtn',
             'actionsFullscreenBtn',
             'actionsTrainerCardBtn',
-            'actionsMusicBtn',
+            'actionsEggBtn',
+            'actionsWaterBtn',
+            'actionsFocusBtn',
             'petHudLeaderBtn',
         ];
         for (const id of requiredIds) {
             expect(html).toContain(`id="${id}"`);
             expect(js).toContain(id);
+        }
+
+        const settingsProps = [
+            'defaultBallTier',
+            'weather',
+            'season',
+            'timeOfDayMode',
+            'gameSpeed',
+            'soundSfx',
+            'loFiBgm',
+        ];
+        for (const prop of settingsProps) {
+            expect(pkg).toContain(`"pokemon-pets.${prop}"`);
+            expect(js).toContain(prop);
         }
     });
 
