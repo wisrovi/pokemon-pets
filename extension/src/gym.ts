@@ -12,7 +12,7 @@ const NPC_CHALLENGERS = [
     'Veteran Kai',
     'Rival Iris',
     'Blackbelt Takeshi',
-    'Hex ManiacLuna',
+    'Hex Maniac Luna',
     'Dragon Tamer Axel',
 ];
 
