@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.8.2",
+    "version": "1.8.3",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -313,6 +313,73 @@
                     "enum": ["full", "bottom"],
                     "default": "bottom",
                     "description": "Where Native Arena duels roam: 'bottom' (lower half only, default stealth) or 'full' (whole primary monitor)."
+                },
+                "pokemon-pets.autoDuelCommitThreshold": {
+                    "type": "number",
+                    "default": 200,
+                    "minimum": 0,
+                    "maximum": 5000,
+                    "description": "Automatically launch an Arena duel every N Git commits (default 200; 0 = disabled)."
+                },
+                "pokemon-pets.autoDuelAiTokensThreshold": {
+                    "type": "number",
+                    "default": 50000,
+                    "minimum": 0,
+                    "maximum": 2000000,
+                    "description": "Estimated local AI agent tokens per milestone to auto-launch an Arena duel and grant +1% Crit (default 50000; 0 = disabled)."
+                },
+                "pokemon-pets.aiCritBonusCapPct": {
+                    "type": "number",
+                    "default": 10,
+                    "minimum": 0,
+                    "maximum": 30,
+                    "description": "Maximum cumulative AI token Crit bonus percentage in Arena duels (default 10%)."
+                },
+                "pokemon-pets.defaultBallTier": {
+                    "type": "string",
+                    "enum": ["poke", "great", "ultra", "master"],
+                    "default": "poke",
+                    "description": "Default Poké Ball tier used when throwing Poké Balls in the garden."
+                },
+                "pokemon-pets.weather": {
+                    "type": "string",
+                    "enum": ["auto", "clear", "rain", "snow", "blossom"],
+                    "default": "auto",
+                    "description": "Garden weather mode (auto rotates weather naturally)."
+                },
+                "pokemon-pets.season": {
+                    "type": "string",
+                    "enum": ["auto", "spring", "summer", "autumn", "winter"],
+                    "default": "auto",
+                    "description": "Garden season visual effect (auto follows the current month)."
+                },
+                "pokemon-pets.timeOfDayMode": {
+                    "type": "string",
+                    "enum": ["auto", "day", "night"],
+                    "default": "auto",
+                    "description": "Garden day/night lighting override (auto follows the clock)."
+                },
+                "pokemon-pets.gameSpeed": {
+                    "type": "number",
+                    "enum": [1, 2, 4],
+                    "default": 1,
+                    "description": "Garden simulation speed multiplier (1x, 2x, or 4x)."
+                },
+                "pokemon-pets.soundSfx": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable retro chiptune sound effects in the garden."
+                },
+                "pokemon-pets.loFiBgm": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable ambient lo-fi background music in the garden."
+                },
+                "pokemon-pets.graphicsQuality": {
+                    "type": "string",
+                    "enum": ["high", "eco"],
+                    "default": "high",
+                    "description": "Garden graphics renderer quality: 'high' enables WebGL2 shaders, dynamic lighting & parallax sky; 'eco' uses lightweight Canvas 2D."
                 }
             }
         },
@@ -356,6 +423,11 @@
                     "light": "media/icons/light/wallet.svg",
                     "dark": "media/icons/dark/wallet.svg"
                 }
+            },
+            {
+                "command": "pokemon-pets.buildMode",
+                "title": "Build Mode",
+                "icon": "$(tools)"
             },
             {
                 "command": "pokemon-pets.actions",
@@ -421,6 +493,10 @@
             {
                 "command": "pokemon-pets.hideArena",
                 "title": "wPokemon: Hide / Boss Stealth Arena"
+            },
+            {
+                "command": "pokemon-pets.importLegacySave",
+                "title": "wPokemon: Import Farm from Pokemon-Pets (Anasfiguigui)"
             }
         ],
         "menus": {
@@ -451,14 +527,19 @@
                     "group": "navigation@3"
                 },
                 {
-                    "command": "pokemon-pets.actions",
+                    "command": "pokemon-pets.buildMode",
                     "when": "view == pokemon-pets",
                     "group": "navigation@4"
                 },
                 {
-                    "command": "pokemon-pets.settings",
+                    "command": "pokemon-pets.actions",
                     "when": "view == pokemon-pets",
                     "group": "navigation@5"
+                },
+                {
+                    "command": "pokemon-pets.settings",
+                    "when": "view == pokemon-pets",
+                    "group": "navigation@6"
                 }
             ]
         },
