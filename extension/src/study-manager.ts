@@ -157,6 +157,7 @@ const KEY_CONSENT = 'wpokemon.study.consent';
 const KEY_REMOTE_STATE = 'wpokemon.study.remoteState';
 const KEY_PENDING_DAY = 'wpokemon.study.pendingDay';
 const KEY_PENDING_DELTA = 'wpokemon.study.pendingDelta';
+const KEY_PENDING_ARCHIVE = 'wpokemon.study.pendingArchive';
 
 export const ALLOWED_REMOTE_DEFAULT_KEYS = new Set([
     'autoDuelCommitThreshold',
@@ -181,6 +182,7 @@ export class StudyManager {
     private remoteState: StudyRemoteState;
     private pendingDay: string;
     private pendingDelta: StudyDelta;
+    private pendingArchive: Array<{ day: string; mode: StudyMode; delta: StudyDelta }>;
     private flushing = false;
 
     constructor(
@@ -208,6 +210,7 @@ export class StudyManager {
             ...emptyStudyDelta(),
             ...this.store.get<Partial<StudyDelta>>(KEY_PENDING_DELTA, {}),
         };
+        this.pendingArchive = this.store.get<Array<{ day: string; mode: StudyMode; delta: StudyDelta }>>(KEY_PENDING_ARCHIVE, []);
     }
 
     public static todayKey(nowMs: number = Date.now()): string {
@@ -388,7 +391,17 @@ export class StudyManager {
     private ensureDayRollover(nowMs: number = Date.now()): void {
         const today = StudyManager.todayKey(nowMs);
         if (this.pendingDay !== today) {
-            // Reset pending bucket for the new day (prior day should have been flushed)
+            if (hasNonZeroDelta(this.pendingDelta)) {
+                this.pendingArchive.push({
+                    day: this.pendingDay,
+                    mode: this.getEffectiveMode(),
+                    delta: { ...this.pendingDelta },
+                });
+                if (this.pendingArchive.length > 30) {
+                    this.pendingArchive = this.pendingArchive.slice(-30);
+                }
+                void this.store.update(KEY_PENDING_ARCHIVE, this.pendingArchive);
+            }
             this.pendingDay = today;
             this.pendingDelta = emptyStudyDelta();
             void this.store.update(KEY_PENDING_DAY, this.pendingDay);
@@ -477,14 +490,36 @@ export class StudyManager {
 
     public async flushDelta(): Promise<StudySyncResult | null> {
         if (!this.isParticipating() || this.flushing) { return null; }
-        if (!hasNonZeroDelta(this.pendingDelta)) { return null; }
+        if (this.pendingArchive.length === 0 && !hasNonZeroDelta(this.pendingDelta)) { return null; }
 
         this.flushing = true;
-        const snapshotDay = this.pendingDay;
-        const snapshotDelta = { ...this.pendingDelta };
-        const mode = this.getEffectiveMode();
-
+        let lastResult: StudySyncResult | null = null;
         try {
+            // Flush any archived prior-day buckets first so midnight rollover never loses data
+            while (this.pendingArchive.length > 0) {
+                const entry = this.pendingArchive[0];
+                const archRes = await this.fetchFn(`${this.workerUrl}/api/study/sync`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        participantId: this.getParticipantId(),
+                        deviceId: this.getDeviceId(),
+                        dayKey: entry.day,
+                        studyMode: entry.mode,
+                        delta: entry.delta,
+                    }),
+                    timeoutMs: 4000,
+                });
+                if (!archRes.ok) { break; }
+                this.pendingArchive.shift();
+                void this.store.update(KEY_PENDING_ARCHIVE, this.pendingArchive);
+            }
+
+            if (!hasNonZeroDelta(this.pendingDelta)) { return lastResult; }
+            const snapshotDay = this.pendingDay;
+            const snapshotDelta = { ...this.pendingDelta };
+            const mode = this.getEffectiveMode();
+
             const res = await this.fetchFn(`${this.workerUrl}/api/study/sync`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -500,21 +535,23 @@ export class StudyManager {
             if (!res.ok) { return null; }
             const data = await res.json();
 
-            // Subtract flushed delta (preserving any new events recorded mid-flight)
-            this.pendingDelta.commitsTotal = Math.max(0, this.pendingDelta.commitsTotal - snapshotDelta.commitsTotal);
-            this.pendingDelta.conventionalCommits = Math.max(0, this.pendingDelta.conventionalCommits - snapshotDelta.conventionalCommits);
-            this.pendingDelta.pushesTotal = Math.max(0, this.pendingDelta.pushesTotal - snapshotDelta.pushesTotal);
-            this.pendingDelta.savesCount = Math.max(0, this.pendingDelta.savesCount - snapshotDelta.savesCount);
-            this.pendingDelta.filesChanged = Math.max(0, this.pendingDelta.filesChanged - snapshotDelta.filesChanged);
-            this.pendingDelta.linesChanged = Math.max(0, this.pendingDelta.linesChanged - snapshotDelta.linesChanged);
-            this.pendingDelta.tasksPassed = Math.max(0, this.pendingDelta.tasksPassed - snapshotDelta.tasksPassed);
-            this.pendingDelta.tasksFailed = Math.max(0, this.pendingDelta.tasksFailed - snapshotDelta.tasksFailed);
-            this.pendingDelta.errorsCleared = Math.max(0, this.pendingDelta.errorsCleared - snapshotDelta.errorsCleared);
-            this.pendingDelta.flowTicks = Math.max(0, this.pendingDelta.flowTicks - snapshotDelta.flowTicks);
-            this.pendingDelta.activeTicks = Math.max(0, this.pendingDelta.activeTicks - snapshotDelta.activeTicks);
-            this.pendingDelta.shadowDuels = Math.max(0, this.pendingDelta.shadowDuels - snapshotDelta.shadowDuels);
-            this.pendingDelta.webviewOpenSeconds = Math.max(0, this.pendingDelta.webviewOpenSeconds - snapshotDelta.webviewOpenSeconds);
-            this.persistDelta();
+            // Only subtract from current pendingDelta if day did not roll over mid-flight
+            if (this.pendingDay === snapshotDay) {
+                this.pendingDelta.commitsTotal = Math.max(0, this.pendingDelta.commitsTotal - snapshotDelta.commitsTotal);
+                this.pendingDelta.conventionalCommits = Math.max(0, this.pendingDelta.conventionalCommits - snapshotDelta.conventionalCommits);
+                this.pendingDelta.pushesTotal = Math.max(0, this.pendingDelta.pushesTotal - snapshotDelta.pushesTotal);
+                this.pendingDelta.savesCount = Math.max(0, this.pendingDelta.savesCount - snapshotDelta.savesCount);
+                this.pendingDelta.filesChanged = Math.max(0, this.pendingDelta.filesChanged - snapshotDelta.filesChanged);
+                this.pendingDelta.linesChanged = Math.max(0, this.pendingDelta.linesChanged - snapshotDelta.linesChanged);
+                this.pendingDelta.tasksPassed = Math.max(0, this.pendingDelta.tasksPassed - snapshotDelta.tasksPassed);
+                this.pendingDelta.tasksFailed = Math.max(0, this.pendingDelta.tasksFailed - snapshotDelta.tasksFailed);
+                this.pendingDelta.errorsCleared = Math.max(0, this.pendingDelta.errorsCleared - snapshotDelta.errorsCleared);
+                this.pendingDelta.flowTicks = Math.max(0, this.pendingDelta.flowTicks - snapshotDelta.flowTicks);
+                this.pendingDelta.activeTicks = Math.max(0, this.pendingDelta.activeTicks - snapshotDelta.activeTicks);
+                this.pendingDelta.shadowDuels = Math.max(0, this.pendingDelta.shadowDuels - snapshotDelta.shadowDuels);
+                this.pendingDelta.webviewOpenSeconds = Math.max(0, this.pendingDelta.webviewOpenSeconds - snapshotDelta.webviewOpenSeconds);
+                this.persistDelta();
+            }
 
             this.remoteState = {
                 ...this.remoteState,
@@ -527,7 +564,7 @@ export class StudyManager {
             };
             await this.store.update(KEY_REMOTE_STATE, this.remoteState);
 
-            return {
+            lastResult = {
                 ok: true,
                 studyMode: this.remoteState.studyMode,
                 phase: this.remoteState.phase,
@@ -538,6 +575,7 @@ export class StudyManager {
                 justCompleted: Boolean(data.justCompleted),
                 completed: this.remoteState.completed,
             };
+            return lastResult;
         } catch {
             return null;
         } finally {
