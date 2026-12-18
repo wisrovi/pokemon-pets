@@ -1,0 +1,5 @@
+paper_id,title,domain,status,en_pdf,es_pdf
+paper_1_passive_gamification,"Zero-Focus-Steal Passive Gamification in IDEs: Architecture and Telemetry-Driven Feedback in wPokemon",HCI / Software Engineering,APPROVED,en/main.pdf,es/main.pdf
+paper_2_multiwindow_lan_edge_sync,"Deterministic Leader-Follower State Locking and Hybrid LAN-Edge Synchronization for Multi-Instance IDE Extensions",Distributed Systems / Edge,APPROVED,en/main.pdf,es/main.pdf
+paper_3_hybrid_webgl2_native_offload,"Offloading Particle Physics from IDE Webviews: A Hybrid WebGL2 and Native Daemon Architecture with Real-Time Stealth Degradation",Computer Graphics / Systems,APPROVED,en/main.pdf,es/main.pdf
+paper_4_longitudinal_empirical_study,"Impact of Passive RPG Telemetry and AI-Token Milestones on Developer Commit Cadence: A Controlled Longitudinal Study Protocol",Empirical Software Engineering,PROTOCOL_READY,en/main.pdf,es/main.pdf
