@@ -474,6 +474,10 @@
                 "title": "Pokemon Pets: Show stats"
             },
             {
+                "command": "pokemon-pets.studyStatus",
+                "title": "wPokemon: Study Status / Opt-in"
+            },
+            {
                 "command": "pokemon-pets.renamePet",
                 "title": "Pokemon Pets: Rename Pokémon"
             },
