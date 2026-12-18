@@ -1,0 +1,85 @@
+{
+  "environment": {
+    "node": "v22.20.0",
+    "cpus": 8
+  },
+  "native_arena_daemon": {
+    "baseUrl": "http://127.0.0.1:47840",
+    "healthy": true,
+    "rss_kb": 6224,
+    "rss_mb": 6.08,
+    "health_check_latency": {
+      "n": 40,
+      "mean_ms": 0.611,
+      "p50_ms": 0.294,
+      "p95_ms": 1.227,
+      "p99_ms": 9.666
+    }
+  },
+  "renderer_ablation_chrome": {
+    "light_20e_50p": {
+      "canvas2d": {
+        "n": 120,
+        "mean_ms": 0.031,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.1
+      },
+      "webgl2": {
+        "n": 120,
+        "mean_ms": 0.016,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.2
+      }
+    },
+    "medium_60e_200p": {
+      "canvas2d": {
+        "n": 120,
+        "mean_ms": 0.046,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.2
+      },
+      "webgl2": {
+        "n": 120,
+        "mean_ms": 0.016,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.1
+      }
+    },
+    "heavy_150e_500p": {
+      "canvas2d": {
+        "n": 120,
+        "mean_ms": 0.144,
+        "p50_ms": 0.1,
+        "p95_ms": 0.2,
+        "p99_ms": 0.6
+      },
+      "webgl2": {
+        "n": 120,
+        "mean_ms": 0.029,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.3
+      }
+    },
+    "stealth_20e_0p": {
+      "canvas2d": {
+        "n": 120,
+        "mean_ms": 0.011,
+        "p50_ms": 0,
+        "p95_ms": 0.1,
+        "p99_ms": 0.1
+      },
+      "webgl2": {
+        "n": 120,
+        "mean_ms": 0.004,
+        "p50_ms": 0,
+        "p95_ms": 0,
+        "p99_ms": 0.1
+      }
+    }
+  }
+}
