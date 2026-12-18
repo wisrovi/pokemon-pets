@@ -98,7 +98,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         }
         const panel = vscode.window.createWebviewPanel(
             'pokemonPetsPanel',
-            'Pokemon Pets Garden',
+            'wPokemon',
             vscode.ViewColumn.One,
             {
                 enableScripts: true,
