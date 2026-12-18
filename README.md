@@ -220,6 +220,29 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## Scientific Research & Technical Whitepapers
+
+The engineering architecture behind **wPokemon** is documented in four IEEE-formatted technical papers (available in both **English** and **Spanish**, with reproducible benchmarks in `papers/*/evidencias/`):
+
+| Paper | Focus | English | Spanish |
+|---|---|---|---|
+| **1. Zero-Focus-Steal Passive Gamification** | Event-driven IDE hooks (`0.93 us`/save, `12x` less CPU than polling) & zero-loss legacy migration | [PDF](papers/paper_1_passive_gamification/en/main.pdf) · [MD](papers/paper_1_passive_gamification/en/main.md) | [PDF](papers/paper_1_passive_gamification/es/main.pdf) · [MD](papers/paper_1_passive_gamification/es/main.md) |
+| **2. Multi-Instance Locking & LAN-Edge Sync** | POSIX `SaveLock` (`0%` lost updates across 8 procs), Delta Cloud Save (`-99.45%` payload) & LAN P2P | [PDF](papers/paper_2_multiwindow_lan_edge_sync/en/main.pdf) · [MD](papers/paper_2_multiwindow_lan_edge_sync/en/main.md) | [PDF](papers/paper_2_multiwindow_lan_edge_sync/es/main.pdf) · [MD](papers/paper_2_multiwindow_lan_edge_sync/es/main.md) |
+| **3. Hybrid WebGL2 & Native Daemon Offloading** | WebGL2 (`4.97x` faster under heavy load), `6.08 MiB` `wpokemon-arena` daemon & Stealth Mode | [PDF](papers/paper_3_hybrid_webgl2_native_offload/en/main.pdf) · [MD](papers/paper_3_hybrid_webgl2_native_offload/en/main.md) | [PDF](papers/paper_3_hybrid_webgl2_native_offload/es/main.pdf) · [MD](papers/paper_3_hybrid_webgl2_native_offload/es/main.md) |
+| **4. Longitudinal Empirical Study Protocol** | Pre-registered 4-week crossover protocol (Git cadence, SUS & NASA-TLX) | [PDF](papers/paper_4_longitudinal_empirical_study/en/main.pdf) · [MD](papers/paper_4_longitudinal_empirical_study/en/main.md) | [PDF](papers/paper_4_longitudinal_empirical_study/es/main.pdf) · [MD](papers/paper_4_longitudinal_empirical_study/es/main.md) |
+
+## Controlled Productivity Study (Opt-In)
+
+wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-manager.ts`) backed by Cloudflare D1 (`study_assignments` and `study_daily_metrics` in `worker/schema.sql`):
+
+- **Zero-disruption opt-in:** Users are invited once (`wPokemon: Study Status / Opt-in`) and can opt out at any time. Declining keeps normal mode permanently.
+- **Active-day phase switching:** Cohorts (`AB` / `BA`) automatically switch between `baseline` (minimal static card, no duels/toasts, shadow duel counting) and `normal` after 10 active coding days per phase, avoiding holiday/vacation distortion.
+- **Statistical analysis:** Export anonymized D1 metrics and compute paired Wilcoxon signed-rank tests + 95% Bootstrap CIs via:
+  ```bash
+  npx wrangler d1 execute wpokemon_team_db --remote --command "SELECT * FROM study_daily_metrics;" --json > study_export.json
+  python3 scripts/analyze_study.py study_export.json --min-days 5
+  ```
+
 ## Thanks & Credits
 
 - **[BOTPanzer](https://github.com/BOTPanzer)** - This project was inspired by their [Stardew Pets](https://marketplace.visualstudio.com/items?itemName=botpa.stardew-pets) extension for VS Code. Thank you for the amazing work and inspiration!
