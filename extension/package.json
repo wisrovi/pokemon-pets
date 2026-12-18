@@ -230,7 +230,7 @@
                 },
                 "pokemon-pets.teamCode": {
                     "type": "string",
-                    "default": "",
+                    "default": "TEAM1",
                     "description": "Team code shared with teammates for automatic Raider battles, Boss Raids, and Missions."
                 },
                 "pokemon-pets.arenaBattleMinSeconds": {
