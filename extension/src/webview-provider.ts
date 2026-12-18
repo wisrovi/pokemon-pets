@@ -35,6 +35,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
     /** Listeners tied to the currently resolved view; disposed on re-resolve. */
     private viewDisposables: vscode.Disposable[] = [];
+    private bottomDisposables: vscode.Disposable[] = [];
     private panelDisposables: vscode.Disposable[] = [];
 
     constructor(private readonly context: vscode.ExtensionContext) {}
@@ -90,6 +91,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         const wv = this.view?.webview ?? this.panel?.webview;
         if (!wv) { return undefined; }
         const safe = spriteKey.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!safe) { return undefined; }
         return wv.asWebviewUri(vscode.Uri.joinPath(this.context.globalStorageUri, 'sprites', `${safe}.png`)).toString();
     }
 
@@ -135,6 +137,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
     public dispose(): void {
         this.disposeViewListeners();
+        this.disposeBottomListeners();
         for (const d of this.panelDisposables) { d.dispose(); }
         this.panelDisposables = [];
         this.panel?.dispose();
@@ -146,12 +149,18 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         this.viewDisposables = [];
     }
 
+    private disposeBottomListeners(): void {
+        for (const disposable of this.bottomDisposables) { disposable.dispose(); }
+        this.bottomDisposables = [];
+    }
+
     public async resolveWebviewView(
         webviewView: vscode.WebviewView,
         _context: vscode.WebviewViewResolveContext,
         _token: vscode.CancellationToken,
     ): Promise<void> {
         if (webviewView.viewType === WebViewProvider.panelViewType) {
+            this.disposeBottomListeners();
             this.bottomView = webviewView;
             this.bottomReady = false;
             webviewView.webview.options = {
@@ -162,31 +171,31 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
                 ],
             };
             webviewView.webview.html = await this.getHtmlContent(webviewView.webview, true);
-            const d1 = webviewView.webview.onDidReceiveMessage(message => {
-                const mType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
-                if (mType === 'ready' || mType === 'init') {
-                    this.bottomReady = true;
-                    webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
-                    if (this.pendingArenaMessage) {
-                        webviewView.webview.postMessage(this.pendingArenaMessage);
-                        this.pendingArenaMessage = undefined;
+            this.bottomDisposables.push(
+                webviewView.webview.onDidReceiveMessage(message => {
+                    const mType = message && typeof message === 'object' ? (message as { type?: string }).type : '';
+                    if (mType === 'ready' || mType === 'init') {
+                        this.bottomReady = true;
+                        webviewView.webview.postMessage({ type: 'view_mode', mode: 'terminal_arena' });
+                        if (this.pendingArenaMessage) {
+                            webviewView.webview.postMessage(this.pendingArenaMessage);
+                            this.pendingArenaMessage = undefined;
+                        }
+                        return;
                     }
-                    return;
-                }
-                this.messageHandler?.(message);
-            });
-            const d2 = webviewView.onDidChangeVisibility(() => {
-                if (webviewView.visible) { this.visibilityHandler?.(); }
-            });
-            const d3 = webviewView.onDidDispose(() => {
-                if (this.bottomView === webviewView) {
-                    this.bottomView = undefined;
-                    this.bottomReady = false;
-                }
-                d1.dispose();
-                d2.dispose();
-                d3.dispose();
-            });
+                    this.messageHandler?.(message);
+                }),
+                webviewView.onDidChangeVisibility(() => {
+                    if (webviewView.visible) { this.visibilityHandler?.(); }
+                }),
+                webviewView.onDidDispose(() => {
+                    if (this.bottomView === webviewView) {
+                        this.bottomView = undefined;
+                        this.bottomReady = false;
+                        this.disposeBottomListeners();
+                    }
+                }),
+            );
             return;
         }
         // The view can be re-created (collapse/expand, moving between
