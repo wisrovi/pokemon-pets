@@ -1,0 +1,122 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Offloading Particle Physics from IDE Webviews: A Hybrid WebGL2 and Native Daemon Architecture with Real-Time Stealth Degradation\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Sandboxed IDE Webviews execute inside Electron renderer processes alongside syntax highlighting, language servers, and terminal buffers. Rendering particle-heavy animations or real-time battle physics inside a Canvas 2D Webview steals frame budget and induces editor stutter. We present a hybrid rendering architecture for wPokemon that splits the ambient WebGL2 garden from a lightweight native battle daemon (\texttt{wpokemon-arena}), while supporting instant visual degradation (\texttt{Stealth Mode}) for office and screen-sharing environments. In headless Chromium benchmarks ($N=120$ frames per load), WebGL2 reduces mean frame time under heavy load ($150$ entities, $500$ particles) from $0.144\,\text{ms}$ (Canvas 2D) to $0.029\,\text{ms}$ ($4.97\times$ speedup), while Stealth Mode drops frame time to $0.004\,\text{ms}$. Meanwhile, the native \texttt{wpokemon-arena} daemon occupies $6.08\,\text{MiB}$ RSS and responds to health probes in $0.294\,\text{ms}$ at the median ($p_{95}=1.227\,\text{ms}$), gracefully falling back to in-garden duels when absent.
+\end{abstract}
+
+\begin{IEEEkeywords}
+WebGL2, Canvas 2D, Native Offloading, IDE Webviews, Stealth Interfaces, Frame Time Profiling.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Visual Studio Code extensions render custom graphical interfaces inside isolated iframe Webviews. Because those Webviews share GPU/compositor budgets with the main Electron renderer, naive Canvas 2D loops with hundreds of alpha-blended particles cause frame drops when users scroll source files or inspect diffs.
+
+A second practical constraint arises in corporate engineering teams: developers frequently switch contexts \cite{meyer2014perceptions}, incur measurable resumption lag after interruptions \cite{parnin2011resumption}, and share screens during stand-ups and pair programming. Bright battle effects or floating labels inside an IDE sidebar become an immediate visual distraction \cite{mark2008cost,mankoff2003heuristic}.
+
+We resolve both problems in wPokemon through two mechanisms:
+\begin{enumerate}
+    \item \textbf{Hybrid Offloading:} Ambient garden rendering runs on a WebGL2 quad pipeline, while intensive arena battles route via \texttt{ArenaBridge} over loopback HTTP to a native daemon (\texttt{wpokemon-arena}), with automatic in-garden fallback when no binary is installed.
+    \item \textbf{Real-Time Stealth Degradation:} A single click on a combatant or toolbar toggle dims and fades visual effects, shrinks sprites, and drops particle emission to zero.
+\end{enumerate}
+
+\section{Related Work}
+Horak et al.\ compared SVG, HTML5 Canvas, and WebGL across large graph workloads, demonstrating that Canvas 2D scales poorly as primitive counts climb whereas WebGL sustains interactive frame rates \cite{horak2018comparing}. Mobeen and Feng similarly established WebGL as a viable hardware-accelerated layer inside browser sandboxes \cite{mobeen2012high}. In the HCI domain, Mankoff et al.\ emphasized peripheral unobtrusiveness for ambient displays \cite{mankoff2003heuristic}. Prior IDE gamification extensions \cite{pedreira2015gamification,deterding2011game} rely exclusively on DOM or Canvas 2D loops inside the Webview; wPokemon is the first to combine WebGL2 ambient rendering with optional native-daemon offloading and real-time stealth degradation.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p3_arch} depicts the routing topology managed by \texttt{ArenaBridge} (\texttt{extension/src/arena-bridge.ts}).
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_hybrid_arch.pdf}}
+\caption{Hybrid rendering architecture: \texttt{ArenaBridge} routes battles to \texttt{wpokemon-arena} ($6.08\,\text{MiB}$ RSS) when healthy, or falls back to the WebGL2 garden.}
+\label{fig:p3_arch}
+\end{figure}
+
+\subsection{WebGL2 Garden and Stealth Degradation}
+The sidebar garden batches entity sprites, day-night color grading uniforms, and water reflection shaders into dynamic vertex buffers (\texttt{GL\_DYNAMIC\_DRAW}), minimizing Webview draw calls across tile layers and animated companions. When \texttt{Stealth Mode} is engaged, particle emitters halt ($P = 0$), nameplates become translucent, sprite scale contracts, and battle visual intensity fades immediately without interrupting the underlying simulation state or reward timers.
+
+\subsection{Native Daemon Routing and Graceful Fallback}
+Before dispatching a battle payload, \texttt{checkNativeArenaHealth} probes the configured loopback HTTP endpoint (\texttt{/health}) with a bounded short timeout. When the standalone Go/Ebitengine daemon (\texttt{wpokemon-arena}) responds healthy, \texttt{routeDuel} serializes the combatant roster, AI critical-hit modifiers, and stealth flags into a JSON payload and offloads physics and rendering outside Electron. If the daemon is absent or unreachable---such as inside headless \texttt{code-server} containers without local binaries---the router falls back deterministically to the in-garden WebGL2 duel loop so battle progression never stalls.
+
+\section{Experimental Setup and Implementation}
+We evaluated both subsystems on an 8-core Intel Core i7-9700F Linux host. First, we measured loopback health-check latency ($N=40$ probes) and resident set size (\texttt{RSS}) of the live \texttt{wpokemon-arena} binary on port \texttt{47840}. Second, we built a reproducible Chromium headless benchmark (ANGLE SwiftShader WebGL2 backend, $960\times 540$ viewport, $N=120$ frames per scenario) comparing Canvas 2D against WebGL2 across four entity/particle loads: Stealth ($20\text{e}, 0\text{p}$), Light ($20\text{e}, 50\text{p}$), Medium ($60\text{e}, 200\text{p}$), and Heavy ($150\text{e}, 500\text{p}$).
+
+\section{Results and Discussion}
+\subsection{Native Daemon Footprint and IPC Latency}
+The live \texttt{wpokemon-arena} process consumed only $6{,}224\,\text{KiB}$ ($6.08\,\text{MiB}$) of RSS memory. Across $40$ health probes, \texttt{checkNativeArenaHealth} achieved $p_{50}=0.294\,\text{ms}$, $mean=0.611\,\text{ms}$, $p_{95}=1.227\,\text{ms}$, and $p_{99}=9.666\,\text{ms}$, confirming sub-millisecond median routing overhead prior to battle dispatch.
+
+\subsection{Ablation Study: Canvas 2D vs.\ WebGL2 vs.\ Stealth}
+\Cref{tab:p3_render} and \Cref{fig:p3_ablation} show frame-time scaling across workloads. Under heavy particle load ($150$ entities, $500$ particles), Canvas 2D mean frame time climbs to $0.144\,\text{ms}$ ($p_{99}=0.600\,\text{ms}$), whereas WebGL2 stays at $0.029\,\text{ms}$ ($4.97\times$ faster). Engaging Stealth Mode ($0$ particles) cuts WebGL2 mean frame time to $0.004\,\text{ms}$ ($7.25\times$ below heavy WebGL2 and $36\times$ below heavy Canvas 2D).
+
+\begin{table}[htbp]
+\caption{Webview Frame Time Ablation ($N = 120$ Frames)}
+\label{tab:p3_render}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Scenario & C2D Mean & C2D $p_{99}$ & WebGL2 Mean & WebGL2 $p_{99}$ \\
+\midrule
+Stealth (20e, 0p)  & 0.011\,ms & 0.100\,ms & 0.004\,ms & 0.100\,ms \\
+Light (20e, 50p)   & 0.031\,ms & 0.100\,ms & 0.016\,ms & 0.200\,ms \\
+Medium (60e, 200p) & 0.046\,ms & 0.200\,ms & 0.016\,ms & 0.100\,ms \\
+Heavy (150e, 500p) & 0.144\,ms & 0.600\,ms & 0.029\,ms & 0.300\,ms \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Threats to Validity and Limitations}
+Our Webview microbenchmark evaluates a synthetic \texttt{GL\_POINTS} particle proxy under ANGLE SwiftShader rather than full textured sprite atlases on discrete GPUs, and Chromium's \texttt{performance.now()} timer rounds to $0.1\,\text{ms}$ granularity (yielding $p_{50}=0\,\text{ms}$ on sub-tenth-millisecond frames). Consequently, relative speedup ratios between Canvas 2D and WebGL2 hold under software rasterization, while absolute frame times on hardware GPUs may be even lower.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_render_ablation.pdf}}
+\caption{Mean frame time (ms) across Stealth, Light, Medium, and Heavy entity/particle workloads comparing Canvas 2D and WebGL2.}
+\label{fig:p3_ablation}
+\end{figure}
+
+\section{Data and Code Availability Statement}
+All source code, bridge modules, and the Chromium benchmark (\texttt{evidencias/bench\_paper3.js}) are published at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics Statement}
+Offloading heavy battle graphics and offering instant Stealth Mode lets developers use motivational tooling in professional workplaces without risking embarrassment during screen shares or draining laptop battery through unthrottled Canvas 2D loops.
+
+\section{Conclusion and Future Work}
+Pairing a WebGL2 sidebar renderer with an optional $6.08\,\text{MiB}$ native arena daemon and real-time Stealth degradation keeps IDE frame times sub-millisecond even under $500$-particle loads. Future work will evaluate WebGPU compute shaders for terrain water simulation.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for test infrastructure.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
