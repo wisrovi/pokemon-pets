@@ -2400,6 +2400,10 @@ function handleGameMessage(message) {
 
         case 'money':
             Game.setMoney(message.value);
+            {
+                const hudMoneyEl = document.getElementById('hudMoneyText');
+                if (hudMoneyEl) { hudMoneyEl.innerText = Util.formatNumber(Math.max(0, Number(message.value) || 0)); }
+            }
             // Show reward message if amount is included (e.g. wild catch)
             if (typeof message.reward === 'number' && message.reward !== 0) {
                 const formatted = Util.formatNumber(Math.abs(message.reward));
@@ -3596,6 +3600,9 @@ function toggleFocusTimer() {
         Menus.close();
         vscode.postMessage({ type: 'request_team_sync' });
     });
+    on('hudWalletBtn', () => {
+        setTopBarVisible(!topBarVisible);
+    });
     on('actionsForceRaidBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'force_raid' });
@@ -4386,7 +4393,9 @@ function openTeamSyncModal(data) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.classList.add('menuButton');
-                btn.innerText = `⚔ Raid ${p.displayName} (:${p.port})`;
+                const peerTag = p.trainerId ? ` [${p.trainerId}]` : '';
+                const peerPet = p.raider?.specie ? ` · ${p.raider.specie}` : '';
+                btn.innerText = `⚔ ${p.displayName}${peerTag}${peerPet} (${p.host || 'lan'}:${p.port})`;
                 btn.onclick = () => {
                     Menus.close();
                     vscode.postMessage({ type: 'force_raid', targetId: p.instanceId });
