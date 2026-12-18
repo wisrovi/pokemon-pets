@@ -232,12 +232,13 @@
       </a>
       <div class="nav-right">
         <nav class="tabs-nav" aria-label="Sections">
-          <button class="tab-btn active" data-tab="overview">Overview</button>
-          <button class="tab-btn" data-tab="garden">WebGL2 Garden</button>
-          <button class="tab-btn" data-tab="arena">Native Arena &amp; LAN</button>
-          <button class="tab-btn" data-tab="productivity">Productivity &amp; AI</button>
-          <button class="tab-btn" data-tab="install">Install &amp; Config</button>
+          <button class="tab-btn active" data-tab="overview" data-i18n="t_over">Overview</button>
+          <button class="tab-btn" data-tab="garden" data-i18n="t_garden">WebGL2 Garden</button>
+          <button class="tab-btn" data-tab="arena" data-i18n="t_arena">Native Arena &amp; LAN</button>
+          <button class="tab-btn" data-tab="productivity" data-i18n="t_prod">Productivity &amp; AI</button>
+          <button class="tab-btn" data-tab="install" data-i18n="t_inst">Install &amp; Config</button>
         </nav>
+        <button class="theme-btn" id="langToggle" title="Switch EN / ES" style="font-weight:700;">EN</button>
         <button class="theme-btn" id="themeToggle" title="Toggle light/dark theme">🌓</button>
         <a class="cta-btn" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener">Install Free</a>
       </div>
@@ -250,13 +251,13 @@
       <div class="hero">
         <div>
           <div class="eyebrow">VS Code · code-server · 60 FPS Go Desktop Arena</div>
-          <h1>Code. Level Up. <span class="grad">Battle in 60 FPS</span> Right From VS Code.</h1>
-          <p>
+          <h1 data-i18n="hero_h1">Code. Level Up. <span class="grad">Battle in 60 FPS</span> Right From VS Code.</h1>
+          <p data-i18n="hero_p">
             Every Git commit, fixed diagnostic, and AI coding milestone powers a living <strong>PixiJS WebGL2 2.5D Pokémon garden</strong> inside your editor—and launches <strong>transparent 60 FPS desktop duels</strong> with coworkers over zero-setup Office LAN P2P.
           </p>
           <div class="hero-actions">
-            <a class="cta-btn" style="padding:0.78rem 1.4rem; font-size:0.94rem;" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener">Install on VS Code Marketplace</a>
-            <a class="ghost-btn" href="https://github.com/wisrovi/pokemon-pets" target="_blank" rel="noopener">View Source on GitHub</a>
+            <a class="cta-btn" style="padding:0.78rem 1.4rem; font-size:0.94rem;" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener" data-i18n="cta_mp">Install on VS Code Marketplace</a>
+            <a class="ghost-btn" href="https://github.com/wisrovi/pokemon-pets" target="_blank" rel="noopener" data-i18n="cta_gh">View Source on GitHub</a>
           </div>
           <div class="pill-row">
             <span class="pill">PixiJS v8 WebGL2</span>
@@ -528,6 +529,38 @@
           if (scCap) { scCap.textContent = sb.getAttribute('data-cap'); }
         });
       });
+
+      const i18n = {
+        en: {
+          t_over: 'Overview', t_garden: 'WebGL2 Garden', t_arena: 'Native Arena & LAN', t_prod: 'Productivity & AI', t_inst: 'Install & Config',
+          hero_h1: 'Code. Level Up. <span class="grad">Battle in 60 FPS</span> Right From VS Code.',
+          hero_p: 'Every Git commit, fixed diagnostic, and AI coding milestone powers a living <strong>PixiJS WebGL2 2.5D Pokémon garden</strong> inside your editor—and launches <strong>transparent 60 FPS desktop duels</strong> with coworkers over zero-setup Office LAN P2P.',
+          cta_mp: 'Install on VS Code Marketplace', cta_gh: 'View Source on GitHub'
+        },
+        es: {
+          t_over: 'Resumen', t_garden: 'Jardín WebGL2', t_arena: 'Arena Nativa y LAN', t_prod: 'Productividad e IA', t_inst: 'Instalación y Config',
+          hero_h1: 'Programa. Sube de Nivel. <span class="grad">Combate a 60 FPS</span> en tu Escritorio.',
+          hero_p: 'Cada commit, error corregido e hito de tokens IA hace crecer un <strong>jardín Pokémon 2.5D en PixiJS WebGL2</strong> dentro de VS Code y lanza <strong>duelos transparentes a 60 FPS</strong> en red local sin configuración.',
+          cta_mp: 'Instalar en VS Code Marketplace', cta_gh: 'Ver Código en GitHub'
+        }
+      };
+      let lang = localStorage.getItem('wpokemon-docs-lang') === 'es' ? 'es' : 'en';
+      const langBtn = document.getElementById('langToggle');
+      function applyLang(l) {
+        lang = l;
+        document.documentElement.lang = l;
+        if (langBtn) { langBtn.textContent = l.toUpperCase(); }
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const k = el.getAttribute('data-i18n');
+          if (i18n[l][k]) { el.innerHTML = i18n[l][k]; }
+        });
+      }
+      langBtn?.addEventListener('click', () => {
+        const next = lang === 'en' ? 'es' : 'en';
+        localStorage.setItem('wpokemon-docs-lang', next);
+        applyLang(next);
+      });
+      applyLang(lang);
     })();
   </script>
 </body>
