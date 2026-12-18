@@ -80,3 +80,48 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     last_raid_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (trainer_id, day_key)
 );
+
+-- Controlled Longitudinal Productivity Study (Opt-in, Anonymized)
+CREATE TABLE IF NOT EXISTS study_assignments (
+    participant_id TEXT PRIMARY KEY,
+    cohort TEXT NOT NULL DEFAULT 'AB',
+    study_mode TEXT NOT NULL DEFAULT 'normal',
+    phase INTEGER NOT NULL DEFAULT 1,
+    target_active_days INTEGER NOT NULL DEFAULT 10,
+    active_days_phase1 INTEGER NOT NULL DEFAULT 0,
+    active_days_phase2 INTEGER NOT NULL DEFAULT 0,
+    is_existing_user INTEGER NOT NULL DEFAULT 0,
+    opted_out INTEGER NOT NULL DEFAULT 0,
+    default_config_json TEXT NOT NULL DEFAULT '{}',
+    enrolled_at INTEGER NOT NULL,
+    switched_at INTEGER,
+    completed_at INTEGER,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS study_daily_metrics (
+    participant_id TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    day_key TEXT NOT NULL,
+    study_mode TEXT NOT NULL,
+    cohort TEXT NOT NULL,
+    commits_total INTEGER NOT NULL DEFAULT 0,
+    conventional_commits INTEGER NOT NULL DEFAULT 0,
+    pushes_total INTEGER NOT NULL DEFAULT 0,
+    saves_count INTEGER NOT NULL DEFAULT 0,
+    files_changed INTEGER NOT NULL DEFAULT 0,
+    lines_changed INTEGER NOT NULL DEFAULT 0,
+    tasks_passed INTEGER NOT NULL DEFAULT 0,
+    tasks_failed INTEGER NOT NULL DEFAULT 0,
+    errors_cleared INTEGER NOT NULL DEFAULT 0,
+    flow_ticks INTEGER NOT NULL DEFAULT 0,
+    active_ticks INTEGER NOT NULL DEFAULT 0,
+    ai_estimated_tokens INTEGER NOT NULL DEFAULT 0,
+    shadow_duels INTEGER NOT NULL DEFAULT 0,
+    webview_open_seconds INTEGER NOT NULL DEFAULT 0,
+    is_active_day INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (participant_id, device_id, day_key, study_mode)
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_metrics_day ON study_daily_metrics(day_key, study_mode);
