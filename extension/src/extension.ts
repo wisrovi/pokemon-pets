@@ -3338,7 +3338,11 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     upgrade_gym: handleUpgradeGym,
     remove_gym: handleRemoveGym,
     toggle_raider: handleToggleRaider,
-    force_raid: () => {
+    force_raid: (msg?: any) => {
+        if (typeof msg?.targetId === 'string' && msg.targetId.trim().length > 0) {
+            void handleForceRaid(msg);
+            return;
+        }
         const cur = arenaCharge?.getCharge() ?? 0;
         const need = getArenaChargeThreshold(getActiveRaiderRarity());
         webview.postMessage({
@@ -3380,7 +3384,7 @@ async function handleWebviewMessage(message: any): Promise<void> {
     if (typeof message?.type !== 'string') { return; }
     const msgType = message.type.toLowerCase();
     const userActionTypes = new Set(['request_team_sync', 'save_cloud_setup', 'create_team', 'join_team', 'search_teams', 'toggle_raider']);
-    if (!canEditGame() && userActionTypes.has(msgType)) {
+    if (!canEditGame() && (userActionTypes.has(msgType) || (msgType === 'force_raid' && typeof message?.targetId === 'string'))) {
         gameSession?.setFocused(true);
     }
     if (!canEditGame() && msgType !== 'init' && msgType !== 'request_team_sync') {
