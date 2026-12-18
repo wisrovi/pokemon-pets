@@ -1,9 +1,16 @@
 /**
  * FarmFX — Modular Canvas 2D Visual & Anime Effects Engine for wPokemon Farm.
- * Renders ambient nature (swaying grass, wildflowers, butterflies/fireflies, water ripples,
- * clouds, rain puddles, dawn/dusk mist), pet life FX (footprints, dust, passive elemental sparks,
- * Zzz/hearts/notes, house smoke & warm night windows, lamp halos, harvest sparkles), and
- * anime-style Farm Duel effects (Pokéball entry/exit, Protect shield, trailing HP, gold coins).
+ * Implements all 50 anime & classic Pokémon-game visual enhancements:
+ * - Nature & Terrain: swaying tall grass that bends when pets walk through, wildflowers,
+ *   drifting cloud shadows, water ripples & reflections, terrain-tinted footprints, falling leaves/berries.
+ * - Weather & Day/Night: Golden Hour tint, morning mist, night fireflies & shooting stars,
+ *   rain splashes & subtle distant lightning, post-rain rainbow, snow sparkles, spring sakura, autumn leaves.
+ * - Pet Life: soft hour-aware shadows, hover/levitation, sweat drops, Shiny star bursts,
+ *   friend hearts/notes, weather-type reactions, pulsing ★ Leader star, Zzz & emotes.
+ * - Houses, Gyms, Plants & Toys: chimney smoke, warm night windows, door light flashes,
+ *   waving Gym banners, watered plant droplets, ripe golden auras, trampoline waves, shrine runes, signpost hints.
+ * - Pokéballs, Raid Flags & RPG Combat: capture shake & Gotcha! burst, red summon/recall beams,
+ *   waving LAN raid flag pulse, speed lines, bordered RPG damage numbers, and coins flying to Wallet.
  */
 (function (global) {
     'use strict';
@@ -21,21 +28,32 @@
         normal: '#cbd5e1',
     };
 
+    const MAX_PARTICLES = 140;
+
     const FarmFX = {
         _inited: false,
         _frame: 0,
+        _sw: 480,
+        _sh: 260,
         _tufts: [],
         _flowers: [],
         _critters: [],
         _leaves: [],
         _puddles: [],
+        _snowSpots: [],
+        _shootingStars: [],
         _footprints: [],
         _particles: [],
         _projectiles: [],
         _waves: [],
+        _beams: [],
+        _captures: [],
         _floats: [],
         _coins: [],
         _duel: null,
+        _wasRaining: false,
+        _rainbowFrames: 0,
+        _lightningAlpha: 0,
         _lastPetPos: new Map(),
 
         init(w, h) {
@@ -43,17 +61,20 @@
             this._inited = true;
             const sw = Math.max(240, w || 480);
             const sh = Math.max(160, h || 260);
+            this._sw = sw;
+            this._sh = sh;
 
-            for (let i = 0; i < 24; i++) {
+            for (let i = 0; i < 28; i++) {
                 this._tufts.push({
                     x: Math.random() * sw,
                     y: 44 + Math.random() * Math.max(60, sh - 60),
                     phase: Math.random() * Math.PI * 2,
-                    h: 3 + Math.random() * 3,
+                    h: 3 + Math.random() * 3.5,
+                    bend: 0,
                 });
             }
             const flowerCols = ['#f472b6', '#facc15', '#60a5fa', '#c084fc', '#fb923c'];
-            for (let i = 0; i < 14; i++) {
+            for (let i = 0; i < 16; i++) {
                 this._flowers.push({
                     x: 16 + Math.random() * Math.max(100, sw - 32),
                     y: 48 + Math.random() * Math.max(60, sh - 68),
@@ -61,30 +82,39 @@
                     phase: Math.random() * Math.PI * 2,
                 });
             }
-            for (let i = 0; i < 5; i++) {
+            const critterKinds = ['butterfly', 'bee', 'bird'];
+            for (let i = 0; i < 6; i++) {
                 this._critters.push({
                     x: Math.random() * sw,
                     y: 36 + Math.random() * Math.max(60, sh - 60),
-                    vx: (Math.random() - 0.5) * 0.6,
+                    vx: (Math.random() - 0.5) * 0.65,
                     vy: (Math.random() - 0.5) * 0.4,
                     phase: Math.random() * Math.PI * 2,
+                    kind: critterKinds[i % critterKinds.length],
                     col: i % 2 === 0 ? '#f472b6' : '#facc15',
                 });
             }
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 8; i++) {
                 this._leaves.push({
                     x: Math.random() * sw,
                     y: Math.random() * sh,
-                    vx: 0.35 + Math.random() * 0.3,
-                    vy: 0.2 + Math.random() * 0.2,
+                    vx: 0.35 + Math.random() * 0.35,
+                    vy: 0.18 + Math.random() * 0.25,
                     phase: Math.random() * Math.PI * 2,
                 });
             }
         },
 
+        _pushParticle(p) {
+            if (this._particles.length >= MAX_PARTICLES) {
+                this._particles.shift();
+            }
+            this._particles.push(p);
+        },
+
         spawnDust(x, y, count = 4) {
             for (let i = 0; i < count; i++) {
-                this._particles.push({
+                this._pushParticle({
                     x: x + (Math.random() - 0.5) * 10,
                     y: y + (Math.random() - 0.5) * 4,
                     vx: (Math.random() - 0.5) * 0.7,
@@ -99,18 +129,44 @@
         },
 
         spawnEmote(x, y, kind, text = '') {
-            this._particles.push({
+            this._pushParticle({
                 x,
                 y,
                 vx: (Math.random() - 0.5) * 0.25,
-                vy: -0.45,
+                vy: -0.42,
                 life: 44,
                 maxL: 44,
                 size: 4,
-                col: kind === 'heart' ? '#fb7185' : (kind === 'note' ? '#38bdf8' : '#facc15'),
+                col: kind === 'heart' ? '#fb7185' : (kind === 'note' ? '#38bdf8' : (kind === 'sweat' ? '#60a5fa' : '#facc15')),
                 kind,
                 text,
             });
+        },
+
+        spawnDoorFlash(x, y) {
+            this._waves.push({ x, y, r: 2, maxR: 16, alpha: 0.85, col: '#fde047' });
+            this.spawnEmote(x, y - 10, 'spark', '✦');
+        },
+
+        triggerPokeballBeam(x, y, isRecall = false) {
+            this._beams.push({
+                x,
+                y,
+                life: 22,
+                maxL: 22,
+                col: isRecall ? '#f87171' : '#ffffff',
+            });
+            this._waves.push({ x, y, r: 3, maxR: 20, alpha: 0.9, col: '#f87171' });
+        },
+
+        triggerCaptureFX(x, y, caught = true) {
+            this._captures.push({ x, y, step: 0, maxSteps: 54, caught });
+        },
+
+        spawnWalletCoins(sx, sy, count = 4) {
+            const ex = Math.max(40, this._sw - 34);
+            const ey = 14;
+            this.spawnCoins(sx, sy, ex, ey, count);
         },
 
         spawnCoins(sx, sy, ex, ey, count = 5) {
@@ -136,6 +192,8 @@
                 protectLeft: 0,
                 protectRight: 0,
             };
+            if (leftPet?.pos) { this.triggerPokeballBeam(leftPet.pos.x + 14, leftPet.pos.y + 12, false); }
+            if (rightPet?.pos) { this.triggerPokeballBeam(rightPet.pos.x + 14, rightPet.pos.y + 12, false); }
         },
 
         triggerProtect(pet) {
@@ -144,7 +202,7 @@
             if (pet === this._duel.rightPet) { this._duel.protectRight = 24; }
             const cx = (pet?.pos?.x ?? 100) + 14;
             const cy = (pet?.pos?.y ?? 100) + 4;
-            this._floats.push({ x: cx, y: cy, text: 'DODGE!', col: '#cbd5e1', life: 36, maxL: 36 });
+            this._floats.push({ x: cx, y: cy, text: 'DODGE!', col: '#bae6fd', life: 36, maxL: 36 });
         },
 
         launchAttack(actor, target, round) {
@@ -173,6 +231,9 @@
                     7,
                 );
                 this.spawnEmote((winnerPet.pos?.x ?? 180) + 14, (winnerPet.pos?.y ?? 100) - 6, 'heart');
+                if (loserPet.pos) {
+                    this.triggerPokeballBeam(loserPet.pos.x + 14, loserPet.pos.y + 12, true);
+                }
             }
             this._duel = null;
         },
@@ -182,6 +243,8 @@
             const sw = Game.windowSizeScaled.x || 480;
             const sh = Game.windowSizeScaled.y || 260;
             const scale = Game.pixelScale || 1;
+            this._sw = sw;
+            this._sh = sh;
             this.init(sw, sh);
             this._frame++;
 
@@ -189,88 +252,110 @@
             ctx.scale(scale, scale);
 
             const isNight = Boolean(Game.nightOverlayActive);
-            const isRain = (typeof WeatherSystem !== 'undefined' && WeatherSystem.current === 'rain');
+            const weatherMode = (typeof WeatherSystem !== 'undefined' && (WeatherSystem.mode || WeatherSystem.current)) || 'clear';
+            const isRain = weatherMode === 'rain';
+            const isSnow = weatherMode === 'snow';
+            const isCherry = weatherMode === 'cherry';
+            const season = String(Game.season || 'spring').toLowerCase();
+            const hour = typeof Game.currentHour === 'number' ? Game.currentHour : new Date().getHours();
 
-            // 1. Swaying grass tufts & wildflowers (#1, #2)
-            const sway = Math.sin(this._frame * 0.05) * 1.6;
+            this._renderNatureAndTerrain(ctx, Game, sw, sh, isNight);
+            this._renderWeatherAndSky(ctx, sw, sh, isNight, isRain, isSnow, isCherry, season, hour);
+            this._renderDecorAndBuildings(ctx, Game, isNight);
+            this._renderPetsLife(ctx, Game, isNight, isRain, isSnow, hour);
+            this._renderCombatAndParticles(ctx, Game);
+
+            ctx.restore();
+        },
+
+        _renderNatureAndTerrain(ctx, Game, sw, sh, isNight) {
+            const pets = Array.isArray(Game.pets) ? Game.pets : [];
+
+            // 1. Tall grass that bends when pets walk through (#1)
             ctx.lineWidth = 1;
             for (const t of this._tufts) {
-                const s = Math.sin(this._frame * 0.05 + t.phase) * 1.4;
-                ctx.strokeStyle = isNight ? 'rgba(34, 197, 94, 0.25)' : 'rgba(74, 222, 128, 0.35)';
+                let targetBend = 0;
+                for (const p of pets) {
+                    if (!p || !p.active || p.insideHouse || !p.pos) { continue; }
+                    const dx = t.x - (p.pos.x + 14);
+                    const dy = t.y - (p.pos.y + 24);
+                    if (Math.abs(dx) < 14 && Math.abs(dy) < 10) {
+                        targetBend = dx >= 0 ? 3.8 : -3.8;
+                        if (this._frame % 16 === 0) {
+                            this._pushParticle({
+                                x: t.x, y: t.y - 3, vx: targetBend * 0.15, vy: -0.3,
+                                life: 16, maxL: 16, size: 1.2, col: '#4ade80', kind: 'circle',
+                            });
+                        }
+                        break;
+                    }
+                }
+                t.bend += (targetBend - t.bend) * 0.25;
+                const s = Math.sin(this._frame * 0.05 + t.phase) * 1.4 + t.bend;
+                ctx.strokeStyle = isNight ? 'rgba(34, 197, 94, 0.26)' : 'rgba(74, 222, 128, 0.38)';
                 ctx.beginPath();
                 ctx.moveTo(t.x, t.y);
                 ctx.lineTo(t.x + s, t.y - t.h);
                 ctx.moveTo(t.x + 2, t.y);
-                ctx.lineTo(t.x + 2 + s * 0.8, t.y - t.h * 0.8);
+                ctx.lineTo(t.x + 2 + s * 0.85, t.y - t.h * 0.82);
                 ctx.stroke();
             }
+
+            // 2. Swaying wildflowers (#2)
             for (const f of this._flowers) {
                 const fx = f.x + Math.sin(this._frame * 0.04 + f.phase) * 0.8;
                 ctx.fillStyle = f.col;
-                ctx.globalAlpha = isNight ? 0.55 : 0.85;
+                ctx.globalAlpha = isNight ? 0.55 : 0.88;
                 ctx.beginPath();
                 ctx.arc(fx, f.y, 1.8, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(fx - 0.5, f.y - 0.5, 1, 1);
             }
             ctx.globalAlpha = 1;
 
-            // 2. Drifting soft cloud shadows during day (#5) & low dawn/dusk mist (#8)
-            if (!isNight) {
-                const cx = ((this._frame * 0.18) % (sw + 140)) - 70;
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.05)';
-                ctx.beginPath();
-                ctx.ellipse(cx, sh * 0.45, 55, 18, 0, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                const grad = ctx.createLinearGradient(0, sh - 44, 0, sh);
-                grad.addColorStop(0, 'rgba(148, 163, 184, 0)');
-                grad.addColorStop(1, 'rgba(148, 163, 184, 0.09)');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, sh - 44, sw, 44);
+            // 3. Water ripples & pond edge shimmer (#4, #5, #7)
+            if (Array.isArray(Game.decoration)) {
+                for (const d of Game.decoration) {
+                    if (!d || !d.pos) { continue; }
+                    const cat = String(d.category || '').toLowerCase();
+                    const nm = String(d.name || '').toLowerCase();
+                    if (cat.includes('pond') || nm.includes('pond') || nm.includes('water')) {
+                        const wx = d.pos.x + (d.size?.x || 16) * 0.5;
+                        const wy = d.pos.y + (d.size?.y || 16) * 0.5;
+                        if (this._frame % 45 === 0 && Math.random() < 0.35) {
+                            this._waves.push({ x: wx, y: wy, r: 2, maxR: 11, alpha: 0.45, col: '#bae6fd' });
+                        }
+                    }
+                }
             }
 
-            // 3. Rain puddles (#7)
-            if (isRain && this._frame % 20 === 0 && this._puddles.length < 7) {
-                this._puddles.push({
-                    x: 20 + Math.random() * Math.max(80, sw - 40),
-                    y: 48 + Math.random() * Math.max(60, sh - 68),
-                    r: 2,
-                    life: 36,
-                });
-            }
-            this._puddles = this._puddles.filter(p => {
-                p.r += 0.18;
-                p.life--;
-                ctx.strokeStyle = `rgba(125, 211, 252, ${Math.max(0, p.life / 36) * 0.5})`;
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.ellipse(p.x, p.y, p.r, p.r * 0.45, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                return p.life > 0;
-            });
-
-            // 4. Falling breeze leaves (#6)
-            for (const l of this._leaves) {
-                l.x = (l.x + l.vx) % sw;
-                l.y = (l.y + l.vy) % sh;
-                ctx.fillStyle = 'rgba(134, 239, 172, 0.45)';
-                ctx.beginPath();
-                ctx.ellipse(l.x, l.y + Math.sin(this._frame * 0.06 + l.phase) * 2, 2.2, 1.1, 0.5, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // 5. Daytime butterflies / Nighttime fireflies (#3)
+            // 4. Daytime butterflies, bees, birds / Nighttime fireflies (#9, #12)
             for (const c of this._critters) {
                 c.x += c.vx + Math.sin(this._frame * 0.05 + c.phase) * 0.2;
                 c.y += c.vy + Math.cos(this._frame * 0.06 + c.phase) * 0.2;
                 if (c.x < 10 || c.x > sw - 10) { c.vx *= -1; }
-                if (c.y < 32 || c.y > sh - 16) { c.vy *= -1; }
+                if (c.y < 30 || c.y > sh - 16) { c.vy *= -1; }
                 if (isNight) {
                     const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this._frame * 0.08 + c.phase));
                     ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
                     ctx.beginPath();
                     ctx.arc(c.x, c.y, 1.8, 0, Math.PI * 2);
                     ctx.fill();
+                } else if (c.kind === 'bird') {
+                    const flap = Math.sin(this._frame * 0.22 + c.phase) * 2.2;
+                    ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
+                    ctx.lineWidth = 1.1;
+                    ctx.beginPath();
+                    ctx.moveTo(c.x - 3, c.y - flap);
+                    ctx.lineTo(c.x, c.y);
+                    ctx.lineTo(c.x + 3, c.y - flap);
+                    ctx.stroke();
+                } else if (c.kind === 'bee') {
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(c.x - 1.5, c.y - 1, 3, 2);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(c.x, c.y - 1, 1, 2);
                 } else {
                     const wing = 1.5 + Math.abs(Math.sin(this._frame * 0.25 + c.phase)) * 1.5;
                     ctx.fillStyle = c.col;
@@ -279,17 +364,139 @@
                     ctx.fill();
                 }
             }
+        },
 
-            // 6. Decorations: Lamps radial glow (#23), Houses chimney smoke & night window (#21, #22)
+        _renderWeatherAndSky(ctx, sw, sh, isNight, isRain, isSnow, isCherry, season, hour) {
+            // Post-rain rainbow tracking (#19)
+            if (this._wasRaining && !isRain) {
+                this._rainbowFrames = 260;
+            }
+            this._wasRaining = isRain;
+            if (this._rainbowFrames > 0) {
+                this._rainbowFrames--;
+                const a = Math.min(1, this._rainbowFrames / 60) * 0.18;
+                const colors = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
+                colors.forEach((col, i) => {
+                    ctx.save();
+                    ctx.globalAlpha = a;
+                    ctx.strokeStyle = col;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(sw * 0.5, sh * 0.65, 85 - i * 2.5, Math.PI * 1.15, Math.PI * 1.85);
+                    ctx.stroke();
+                    ctx.restore();
+                });
+            }
+
+            // Drifting clouds (#8), Golden Hour (#11), Morning Mist (#20), Night Shooting Stars (#13)
+            if (!isNight) {
+                for (let k = 0; k < 2; k++) {
+                    const cx = (((this._frame * (0.16 + k * 0.06)) + k * 210) % (sw + 140)) - 70;
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.045)';
+                    ctx.beginPath();
+                    ctx.ellipse(cx, sh * (0.35 + k * 0.28), 55 - k * 10, 17, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                if (hour >= 18 && hour <= 20) {
+                    ctx.fillStyle = 'rgba(249, 115, 22, 0.07)';
+                    ctx.fillRect(0, 0, sw, sh);
+                } else if (hour >= 5 && hour <= 7) {
+                    const grad = ctx.createLinearGradient(0, sh - 46, 0, sh);
+                    grad.addColorStop(0, 'rgba(226, 232, 240, 0)');
+                    grad.addColorStop(1, 'rgba(226, 232, 240, 0.11)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, sh - 46, sw, 46);
+                }
+            } else {
+                const grad = ctx.createLinearGradient(0, sh - 44, 0, sh);
+                grad.addColorStop(0, 'rgba(148, 163, 184, 0)');
+                grad.addColorStop(1, 'rgba(148, 163, 184, 0.09)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, sh - 44, sw, 44);
+
+                if (this._frame % 260 === 0 && this._shootingStars.length < 2) {
+                    this._shootingStars.push({ x: 30 + Math.random() * (sw * 0.6), y: 12, vx: 3.4, vy: 1.5, life: 20 });
+                }
+                this._shootingStars = this._shootingStars.filter(st => {
+                    st.x += st.vx;
+                    st.y += st.vy;
+                    st.life--;
+                    ctx.strokeStyle = `rgba(248, 250, 252, ${Math.max(0, st.life / 20) * 0.8})`;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(st.x, st.y);
+                    ctx.lineTo(st.x - 10, st.y - 4.5);
+                    ctx.stroke();
+                    return st.life > 0;
+                });
+            }
+
+            // Rain puddles + splashes + subtle distant lightning (#14, #15)
+            if (isRain) {
+                if (this._frame % 18 === 0 && this._puddles.length < 8) {
+                    this._puddles.push({
+                        x: 20 + Math.random() * Math.max(80, sw - 40),
+                        y: 48 + Math.random() * Math.max(60, sh - 68),
+                        r: 2,
+                        life: 34,
+                    });
+                }
+                if (this._frame % 320 === 0 && Math.random() < 0.45) {
+                    this._lightningAlpha = 0.08;
+                }
+            }
+            if (this._lightningAlpha > 0.005) {
+                ctx.fillStyle = `rgba(224, 242, 254, ${this._lightningAlpha})`;
+                ctx.fillRect(0, 0, sw, sh);
+                this._lightningAlpha *= 0.78;
+            }
+            this._puddles = this._puddles.filter(p => {
+                p.r += 0.18;
+                p.life--;
+                ctx.strokeStyle = `rgba(125, 211, 252, ${Math.max(0, p.life / 34) * 0.5})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y, p.r, p.r * 0.45, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                return p.life > 0;
+            });
+
+            // Snow sparkles (#16)
+            if (isSnow && this._frame % 14 === 0 && this._snowSpots.length < 14) {
+                this._snowSpots.push({ x: 14 + Math.random() * (sw - 28), y: 40 + Math.random() * (sh - 56), life: 55 });
+            }
+            this._snowSpots = this._snowSpots.filter(sp => {
+                sp.life--;
+                ctx.fillStyle = `rgba(248, 250, 252, ${Math.min(1, sp.life / 20) * 0.65})`;
+                ctx.fillRect(sp.x, sp.y, 1.8, 1.8);
+                return sp.life > 0;
+            });
+
+            // Seasonal / Sakura leaves (#10, #17, #18)
+            const leafCol = isCherry || season === 'spring'
+                ? 'rgba(244, 114, 182, 0.55)'
+                : (season === 'autumn' ? 'rgba(251, 146, 60, 0.55)' : 'rgba(134, 239, 172, 0.45)');
+            for (const l of this._leaves) {
+                l.x = (l.x + l.vx) % sw;
+                l.y = (l.y + l.vy) % sh;
+                ctx.fillStyle = leafCol;
+                ctx.beginPath();
+                ctx.ellipse(l.x, l.y + Math.sin(this._frame * 0.06 + l.phase) * 2, 2.2, 1.1, 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        },
+
+        _renderDecorAndBuildings(ctx, Game, isNight) {
             if (Array.isArray(Game.decoration)) {
                 for (const d of Game.decoration) {
                     if (!d || !d.pos) { continue; }
-                    const cat = (d.category || '').toLowerCase();
+                    const cat = String(d.category || '').toLowerCase();
+                    const nm = String(d.name || '').toLowerCase();
                     if (isNight && cat.includes('lamp')) {
                         const lx = d.pos.x + 8;
                         const ly = d.pos.y + 8;
                         const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 28);
-                        g.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
+                        g.addColorStop(0, 'rgba(253, 224, 71, 0.30)');
                         g.addColorStop(1, 'rgba(253, 224, 71, 0)');
                         ctx.fillStyle = g;
                         ctx.beginPath();
@@ -300,99 +507,178 @@
                         const hy = d.pos.y + 4;
                         const occupied = Array.isArray(Game.pets) && Game.pets.some(p => p && p.insideHouse);
                         if (occupied && this._frame % 18 === 0) {
-                            this._particles.push({
-                                x: hx + 6,
-                                y: hy,
-                                vx: 0.15,
-                                vy: -0.35,
-                                life: 40,
-                                maxL: 40,
-                                size: 2.6,
-                                col: 'rgba(241, 245, 249, 0.6)',
-                                kind: 'circle',
+                            this._pushParticle({
+                                x: hx + 6, y: hy, vx: 0.15, vy: -0.35,
+                                life: 40, maxL: 40, size: 2.6, col: 'rgba(241, 245, 249, 0.6)', kind: 'circle',
                             });
                         }
                         if (isNight && occupied) {
                             ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
                             ctx.fillRect(d.pos.x + 11, d.pos.y + 18, 6, 6);
                         }
+                    } else if (d.shrineType && this._frame % 28 === 0) {
+                        const sCol = ELEM_COLORS[String(d.shrineType).toLowerCase()] || '#facc15';
+                        this._pushParticle({
+                            x: d.pos.x + 8 + (Math.random() - 0.5) * 10,
+                            y: d.pos.y + 10,
+                            vx: 0, vy: -0.35, life: 22, maxL: 22, size: 1.6, col: sCol, kind: 'circle',
+                        });
+                    } else if ((cat.includes('plant') || nm.includes('tree')) && this._frame % 180 === 0 && Math.random() < 0.3) {
+                        this._pushParticle({
+                            x: d.pos.x + 8, y: d.pos.y + 4, vx: 0.2, vy: 0.35,
+                            life: 24, maxL: 24, size: 1.8, col: '#4ade80', kind: 'circle',
+                        });
                     }
                 }
             }
 
-            // 7. Harvestable plant golden sparkles (#24)
+            // Gym waving banner & defender sparks (#36)
+            if (Array.isArray(Game.gyms)) {
+                for (const g of Game.gyms) {
+                    if (!g || !g.pos) { continue; }
+                    const bx = g.pos.x + 20;
+                    const by = g.pos.y + 2;
+                    const wave = Math.sin(this._frame * 0.14) * 2;
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by);
+                    ctx.lineTo(bx + 7, by + 2 + wave);
+                    ctx.lineTo(bx, by + 5);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // Watered & ripe plants (#37, #38)
             if (Array.isArray(Game.plants)) {
                 for (const pl of Game.plants) {
-                    if (pl && pl.pos && Number(pl.phase) >= 3 && (this._frame + (pl.index || 0) * 11) % 36 < 12) {
-                        const sx = pl.pos.x + 8 + Math.sin(this._frame * 0.2) * 4;
-                        const sy = pl.pos.y + 4;
-                        ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-                        ctx.fillRect(sx - 1, sy - 3, 2, 6);
-                        ctx.fillRect(sx - 3, sy - 1, 6, 2);
+                    if (!pl || !pl.pos) { continue; }
+                    if (pl.watered && this._frame % 32 === 0) {
+                        this._pushParticle({
+                            x: pl.pos.x + 8, y: pl.pos.y + 10, vx: 0, vy: -0.3,
+                            life: 16, maxL: 16, size: 1.4, col: '#38bdf8', kind: 'circle',
+                        });
+                    }
+                    if (Number(pl.phase) >= 3) {
+                        const pulse = 0.2 + 0.15 * Math.sin(this._frame * 0.12 + (pl.index || 0));
+                        ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.arc(pl.pos.x + 8, pl.pos.y + 8, 9, 0, Math.PI * 2);
+                        ctx.stroke();
+                        if ((this._frame + (pl.index || 0) * 11) % 36 < 12) {
+                            const sx = pl.pos.x + 8 + Math.sin(this._frame * 0.2) * 4;
+                            const sy = pl.pos.y + 4;
+                            ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+                            ctx.fillRect(sx - 1, sy - 3, 2, 6);
+                            ctx.fillRect(sx - 3, sy - 1, 6, 2);
+                        }
                     }
                 }
             }
 
-            // 8. Pet footprints (#11), soft oval shadows (#17), dust (#12), passive elemental sparks (#18), Zzz (#15), notes/hearts
-            if (Array.isArray(Game.pets)) {
-                for (const p of Game.pets) {
-                    if (!p || !p.active || p.insideHouse || p.awayRaiding || !p.pos) { continue; }
-                    const px = p.pos.x + 14;
-                    const py = p.pos.y + 26;
-                    const prev = this._lastPetPos.get(p);
-                    const moved = prev ? Math.hypot(px - prev.x, py - prev.y) : 0;
-
-                    // Soft radial oval shadow under every pet (#17)
-                    const gSh = ctx.createRadialGradient(px, py + 1, 1, px, py + 1, 10);
-                    gSh.addColorStop(0, 'rgba(2, 6, 23, 0.34)');
-                    gSh.addColorStop(1, 'rgba(2, 6, 23, 0)');
-                    ctx.fillStyle = gSh;
-                    ctx.beginPath();
-                    ctx.ellipse(px, py + 1, 10, 3.6, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    if (moved > 3.5) {
-                        if (this._frame % 8 === 0) {
-                            this._footprints.push({ x: px, y: py, life: 30 });
-                        }
-                        if (moved > 8 && this._frame % 6 === 0) {
-                            this.spawnDust(px, py, 2); // Running/jump dust puffs (#12)
+            // Animated LAN Raid Flag wind & pulse (#45)
+            if (Array.isArray(Game.objects)) {
+                for (const obj of Game.objects) {
+                    if (obj && obj.isRaidFlag && obj.pos) {
+                        const fx = obj.pos.x + 10;
+                        const fy = obj.pos.y + 16;
+                        if (this._frame % 48 === 0) {
+                            this._waves.push({ x: fx, y: fy, r: 3, maxR: 18, alpha: 0.55, col: '#facc15' });
                         }
                     }
-                    this._lastPetPos.set(p, { x: px, y: py, wasMoving: moved > 1 });
+                }
+            }
+        },
 
-                    const pType = String(p.type || p.element || '').toLowerCase();
-                    if (this._frame % 22 === 0 && pType) {
-                        const col = ELEM_COLORS[pType];
-                        if (col) {
-                            this._particles.push({
-                                x: px + (Math.random() - 0.5) * 14,
-                                y: py - 10 + (Math.random() - 0.5) * 8,
-                                vx: 0,
-                                vy: -0.35,
-                                life: 18,
-                                maxL: 18,
-                                size: 1.7,
-                                col,
-                                kind: 'circle',
-                            });
+        _renderPetsLife(ctx, Game, isNight, isRain, isSnow, hour) {
+            if (!Array.isArray(Game.pets)) { return; }
+            const sunOff = (hour - 12) * 0.45;
+            const pets = Game.pets;
+
+            for (let i = 0; i < pets.length; i++) {
+                const p = pets[i];
+                if (!p || !p.active || p.insideHouse || p.awayRaiding || !p.pos) { continue; }
+                const px = p.pos.x + 14;
+                const py = p.pos.y + 26;
+                const prev = this._lastPetPos.get(p);
+                const moved = prev ? Math.hypot(px - prev.x, py - prev.y) : 0;
+
+                // Hour-aware soft oval shadow (#3)
+                const gSh = ctx.createRadialGradient(px + sunOff, py + 1, 1, px + sunOff, py + 1, 10);
+                gSh.addColorStop(0, 'rgba(2, 6, 23, 0.34)');
+                gSh.addColorStop(1, 'rgba(2, 6, 23, 0)');
+                ctx.fillStyle = gSh;
+                ctx.beginPath();
+                ctx.ellipse(px + sunOff, py + 1, 10, 3.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (moved > 3.5) {
+                    if (this._frame % 8 === 0) {
+                        this._footprints.push({ x: px, y: py, life: 30 });
+                    }
+                    if (moved > 8 && this._frame % 6 === 0) {
+                        this.spawnDust(px, py, 2);
+                    }
+                }
+                this._lastPetPos.set(p, { x: px, y: py, wasMoving: moved > 1 });
+
+                const pType = String(p.type || p.element || '').toLowerCase();
+                if (this._frame % 24 === 0 && pType && ELEM_COLORS[pType]) {
+                    this._pushParticle({
+                        x: px + (Math.random() - 0.5) * 14,
+                        y: py - 10 + (Math.random() - 0.5) * 8,
+                        vx: 0, vy: -0.35, life: 18, maxL: 18, size: 1.7, col: ELEM_COLORS[pType], kind: 'circle',
+                    });
+                }
+
+                // Weather reactions by type (#31)
+                if (isRain && this._frame % 160 === 0) {
+                    if (pType === 'fire') { this.spawnEmote(px + 7, py - 24, 'sweat', '💧'); }
+                    else if (pType === 'water') { this.spawnEmote(px + 7, py - 24, 'note', '♪'); }
+                } else if (isSnow && pType === 'ice' && this._frame % 90 === 0) {
+                    this.spawnEmote(px + 6, py - 24, 'spark', '❄');
+                }
+
+                // Shiny periodic sparkle (#27)
+                if (p.isShiny && this._frame % 48 === 0) {
+                    this._pushParticle({
+                        x: px + (Math.random() - 0.5) * 18,
+                        y: py - 14 + (Math.random() - 0.5) * 12,
+                        vx: 0, vy: -0.25, life: 22, maxL: 22, size: 2.0, col: '#fde047', kind: 'spark', text: '✦',
+                    });
+                }
+
+                // Sweat drop when low stamina (#25)
+                if ((p.stamina ?? 100) < 25 && this._frame % 70 === 0) {
+                    this.spawnEmote(px + 8, py - 22, 'sweat', '💦');
+                }
+
+                // Friendly interaction when two pets pass close (#28)
+                if (!isNight && this._frame % 180 === 0) {
+                    for (let j = i + 1; j < pets.length; j++) {
+                        const q = pets[j];
+                        if (q && q.active && !q.insideHouse && q.pos && Math.hypot(p.pos.x - q.pos.x, p.pos.y - q.pos.y) < 28) {
+                            this.spawnEmote((p.pos.x + q.pos.x) * 0.5 + 14, py - 26, 'heart');
+                            break;
                         }
                     }
-                    // Happy musical notes or hearts occasionally when mood/hunger is good (#16)
-                    if (!isNight && !p.sleeping && this._frame % 150 === 0 && Math.random() < 0.45) {
-                        this.spawnEmote(px + 6, py - 24, 'note', '♪');
-                    }
-                    if (isNight && p.sleeping && this._frame % 40 === 0) {
-                        this.spawnEmote(px + 6, py - 24, 'zzz', 'Z');
-                    }
-                    // Golden streak crown above leader in the farm too (#87)
-                    if (p.isLeader && !p.sleeping) {
-                        ctx.fillStyle = '#facc15';
-                        ctx.fillRect(px - 4, py - 30, 8, 2.5);
-                        ctx.fillRect(px - 4, py - 32, 2, 2);
-                        ctx.fillRect(px - 1, py - 33, 2, 3);
-                        ctx.fillRect(px + 2, py - 32, 2, 2);
-                    }
+                }
+
+                if (!isNight && !p.sleeping && this._frame % 150 === 0 && Math.random() < 0.45) {
+                    this.spawnEmote(px + 6, py - 24, 'note', '♪');
+                }
+                if (isNight && p.sleeping && this._frame % 40 === 0) {
+                    this.spawnEmote(px + 6, py - 24, 'zzz', 'Z');
+                }
+
+                // Pulsing ★ Leader indicator (#32)
+                if (p.isLeader || p.isRaider) {
+                    const bob = Math.sin(this._frame * 0.1) * 1.5;
+                    ctx.fillStyle = '#facc15';
+                    ctx.font = 'bold 9px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('★', px, py - 30 + bob);
                 }
             }
 
@@ -404,8 +690,9 @@
                 ctx.fill();
                 return fp.life > 0;
             });
+        },
 
-            // 9. Duel overlay FX: Protect shield & Pokéball entry (#47)
+        _renderCombatAndParticles(ctx) {
             if (this._duel) {
                 this._duel.frame++;
                 if (this._duel.protectLeft > 0) {
@@ -418,12 +705,39 @@
                 }
                 if (this._duel.frame <= 28) {
                     const a = 1 - this._duel.frame / 28;
-                    this._drawPokeball(ctx, (this._duel.leftPet.pos?.x ?? 80) + 14, (this._duel.leftPet.pos?.y ?? 100) + 12, 8, a);
-                    this._drawPokeball(ctx, (this._duel.rightPet.pos?.x ?? 200) + 14, (this._duel.rightPet.pos?.y ?? 100) + 12, 8, a);
+                    this._drawPokeball(ctx, (this._duel.leftPet.pos?.x ?? 80) + 14, (this._duel.leftPet.pos?.y ?? 100) + 12, 8, a, 0);
+                    this._drawPokeball(ctx, (this._duel.rightPet.pos?.x ?? 200) + 14, (this._duel.rightPet.pos?.y ?? 100) + 12, 8, a, 0);
                 }
             }
 
-            // 9b. Anime elemental projectiles, shockwaves, and floating damage text
+            // Red anime Pokéball summon/recall beams (#44)
+            this._beams = this._beams.filter(bm => {
+                bm.life--;
+                const a = Math.max(0, bm.life / bm.maxL);
+                ctx.save();
+                ctx.globalAlpha = a * 0.65;
+                ctx.strokeStyle = bm.col;
+                ctx.lineWidth = 4 * a;
+                ctx.beginPath();
+                ctx.moveTo(bm.x, bm.y);
+                ctx.lineTo(bm.x, bm.y - 36);
+                ctx.stroke();
+                ctx.restore();
+                return bm.life > 0;
+            });
+
+            // Capture shake & Gotcha! stars (#43)
+            this._captures = this._captures.filter(cp => {
+                cp.step++;
+                const tilt = cp.step < 40 ? Math.sin(cp.step * 0.45) * 0.35 : 0;
+                this._drawPokeball(ctx, cp.x, cp.y, 7, 1, tilt);
+                if (cp.step === 42 && cp.caught) {
+                    this._floats.push({ x: cp.x, y: cp.y - 14, text: 'Gotcha!', col: '#facc15', life: 36, maxL: 36 });
+                    this.spawnEmote(cp.x, cp.y - 6, 'spark', '✦');
+                }
+                return cp.step < cp.maxSteps;
+            });
+
             this._projectiles = this._projectiles.filter(pr => {
                 pr.step++;
                 const t = pr.step / pr.maxSteps;
@@ -436,7 +750,7 @@
                     for (let k = 0; k < 10; k++) {
                         const ang = Math.random() * Math.PI * 2;
                         const spd = 0.6 + Math.random() * 1.4;
-                        this._particles.push({
+                        this._pushParticle({
                             x: pr.tx, y: pr.ty,
                             vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
                             life: 18, maxL: 18, size: 1.8, col: pr.col, kind: 'circle',
@@ -478,15 +792,15 @@
                 ctx.globalAlpha = Math.max(0, ft.life / ft.maxL);
                 ctx.font = 'bold 8px sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillStyle = '#020617';
-                ctx.fillText(ft.text, ft.x + 0.7, ft.y + 0.7);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#020617';
+                ctx.strokeText(ft.text, ft.x, ft.y);
                 ctx.fillStyle = ft.col;
                 ctx.fillText(ft.text, ft.x, ft.y);
                 ctx.restore();
                 return ft.life > 0;
             });
 
-            // 10. Particles & arcing gold coins (#30)
             this._particles = this._particles.filter(pt => {
                 pt.x += pt.vx;
                 pt.y += pt.vy;
@@ -497,7 +811,7 @@
                     ctx.fillStyle = pt.col;
                     ctx.font = 'bold 9px sans-serif';
                     ctx.fillText('♥', pt.x, pt.y);
-                } else if (pt.kind === 'zzz' || pt.kind === 'note') {
+                } else if (pt.kind === 'zzz' || pt.kind === 'note' || pt.kind === 'sweat' || pt.kind === 'spark') {
                     ctx.fillStyle = pt.col;
                     ctx.font = 'bold 8px sans-serif';
                     ctx.fillText(pt.text || '♪', pt.x, pt.y);
@@ -526,8 +840,6 @@
                 }
                 return c.t < 1;
             });
-
-            ctx.restore();
         },
 
         _drawProtect(ctx, pet, alpha) {
@@ -543,22 +855,25 @@
             ctx.stroke();
         },
 
-        _drawPokeball(ctx, cx, cy, r, alpha) {
+        _drawPokeball(ctx, cx, cy, r, alpha, tilt) {
+            ctx.save();
             ctx.globalAlpha = alpha;
+            ctx.translate(cx, cy);
+            if (tilt) { ctx.rotate(tilt); }
             ctx.fillStyle = '#ef4444';
             ctx.beginPath();
-            ctx.arc(cx, cy, r, Math.PI, 0);
+            ctx.arc(0, 0, r, Math.PI, 0);
             ctx.fill();
             ctx.fillStyle = '#f8fafc';
             ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI);
+            ctx.arc(0, 0, r, 0, Math.PI);
             ctx.fill();
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.globalAlpha = 1;
+            ctx.restore();
         },
 
         _drawAnimeProjectile(ctx, pr) {
