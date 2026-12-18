@@ -15,6 +15,8 @@ description: Coding activity rewards (CodingRewardsTracker), daily streaks, cale
   - `updateHighWaterMarks(save)`, `computeMetrics(save)`, and `evaluateUnlocks(save, nowIso)` unlock badges and milestones.
   - `calendarRewardForDay(day)`, `monthKey(date)`, `daysInMonth(date)` handle monthly calendar rewards.
 
-## Catalog & Telemetry
-- **`src/game-data.ts`**: Master catalog of Pokémon species, items, evolution stones, decorations, and shop prices (`applyCatalog` in `media/main.js`).
-- **`src/telemetry.ts`**: `TelemetryService` handles anonymous/local extension event tracking.
+## Catalog, Passive Arena Charge & Telemetry
+- **`extension/src/game-data.ts` & `extension/media/extended-pokedex.json`**: Master catalog of base Pokémon species (Gen 1–8) plus 480+ extended families generated via `scripts/sync_pokedex.py`.
+- **`extension/src/arena-charge.ts` & `extension/src/sprite-cache.ts`**: 100% passive `ArenaChargeTracker` (`0 -> 100/130/160` with anti-spam cooldowns), rarity-scaled `Sprite Coins` (`+1` to `+3`), and lazy on-demand `SpriteCache` in `globalStorageUri/sprites/`.
+- **`extension/src/study-manager.ts`**: Opt-in 1-month AB/BA longitudinal study manager (`baseline` vs `normal`) synced to Cloudflare D1.
+- **`extension/src/telemetry.ts`**: `TelemetryService` handles anonymous/local extension event tracking.
