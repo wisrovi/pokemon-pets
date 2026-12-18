@@ -26,3 +26,12 @@ Lightweight, quota-protected Cloudflare Worker + D1 backend for automatic team m
    ```bash
    npm run deploy
    ```
+
+## Study Telemetry Endpoints (Opt-In)
+
+The Worker also powers the anonymized 1-month controlled productivity study (`study_assignments` and `study_daily_metrics` tables in `schema.sql`):
+
+- `GET /api/study/config?participantId=...` (ETag-cached remote defaults and authoritative `studyMode`)
+- `POST /api/study/enroll` (50/50 `AB`/`BA` cohort balancing and opt-out support)
+- `POST /api/study/sync` (incremental delta sync + automatic 10-active-day phase transition)
+- `GET /api/study/overview` (cohort progress overview)
