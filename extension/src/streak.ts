@@ -85,6 +85,9 @@ export class StreakService {
     /** Returns the YYYY-MM-DD string for the day before the given date string. */
     private getYesterday(dateStr: string): string {
         const parts = dateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) {
+            return StreakService.today(new Date(Date.now() - 86_400_000));
+        }
         const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
         d.setDate(d.getDate() - 1);
         const y = d.getFullYear();
