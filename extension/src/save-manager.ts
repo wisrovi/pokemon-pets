@@ -156,7 +156,7 @@ export class SaveManager {
         return [
             this.validateMoney(), this.validatePets(), this.validateCapturedBalls(),
             this.validateStoredBalls(), this.validateHouses(), this.validateGyms(), this.validateEggs(),
-            this.validateLayoutSlots(), this.validateDecoration(),
+            this.validateLayoutSlots(), this.validateExtendedEconomy(), this.validateDecoration(),
             this.validatePlants(), this.validateInventory(), this.validateMeta(), this.validateProgress(),
         ].some(Boolean);
     }
@@ -435,6 +435,35 @@ export class SaveManager {
         }
         if (this.save.layoutSlots.length !== 3) { updated = true; }
         this.save.layoutSlots = clean;
+        return updated;
+    }
+
+    private validateExtendedEconomy(): boolean {
+        let updated = false;
+        if (this.save.spriteCoins === undefined) {
+            this.save.spriteCoins = 0;
+        } else {
+            const coins = toNonNegativeInt(this.save.spriteCoins);
+            if (this.save.spriteCoins !== coins) { this.save.spriteCoins = coins; updated = true; }
+        }
+        if (this.save.arenaCharge === undefined) {
+            this.save.arenaCharge = 0;
+        } else {
+            const charge = Math.min(200, toNonNegativeInt(this.save.arenaCharge));
+            if (this.save.arenaCharge !== charge) { this.save.arenaCharge = charge; updated = true; }
+        }
+        if (this.save.unlockedExtendedSpecies === undefined) {
+            this.save.unlockedExtendedSpecies = [];
+        } else if (!Array.isArray(this.save.unlockedExtendedSpecies)) {
+            this.save.unlockedExtendedSpecies = [];
+            updated = true;
+        } else {
+            const clean = this.save.unlockedExtendedSpecies.filter((s): s is string => typeof s === 'string' && s.length > 0);
+            if (clean.length !== this.save.unlockedExtendedSpecies.length) {
+                this.save.unlockedExtendedSpecies = clean;
+                updated = true;
+            }
+        }
         return updated;
     }
 
