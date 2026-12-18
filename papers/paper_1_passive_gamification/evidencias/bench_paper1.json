@@ -1,0 +1,86 @@
+{
+  "environment": {
+    "node": "v22.20.0",
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 8,
+    "cpu_model": "Intel(R) Core(TM) i7-9700F CPU @ 3.00GHz"
+  },
+  "hook_latencies": {
+    "record_save": {
+      "n": 10000,
+      "mean_us": 0.931,
+      "p50_us": 0.679,
+      "p95_us": 1.353,
+      "p99_us": 2.421,
+      "max_us": 132.634
+    },
+    "record_commit": {
+      "n": 10000,
+      "mean_us": 0.556,
+      "p50_us": 0.393,
+      "p95_us": 0.676,
+      "p99_us": 1.535,
+      "max_us": 241.269
+    },
+    "keystroke_flow": {
+      "n": 10000,
+      "mean_us": 0.205,
+      "p50_us": 0.103,
+      "p95_us": 0.197,
+      "p99_us": 2.357,
+      "max_us": 79.976
+    },
+    "ai_focus_eval": {
+      "n": 10000,
+      "mean_us": 17.551,
+      "p50_us": 14.383,
+      "p95_us": 29.34,
+      "p99_us": 51.559,
+      "max_us": 1110.19
+    }
+  },
+  "ablation_passive_vs_polling": [
+    {
+      "mode": "Passive Event-Driven (wPokemon)",
+      "calls_per_hr": 7332,
+      "per_call_us": 0.217,
+      "cpu_ms_per_hr": 1.59,
+      "focus_interruptions_if_modal": 0
+    },
+    {
+      "mode": "Active Polling (50ms)",
+      "calls_per_hr": 72000,
+      "per_call_us": 0.266,
+      "cpu_ms_per_hr": 19.13,
+      "focus_interruptions_if_modal": 60
+    },
+    {
+      "mode": "Active Polling (100ms)",
+      "calls_per_hr": 36000,
+      "per_call_us": 0.222,
+      "cpu_ms_per_hr": 8,
+      "focus_interruptions_if_modal": 30
+    },
+    {
+      "mode": "Active Polling (500ms)",
+      "calls_per_hr": 7200,
+      "per_call_us": 0.234,
+      "cpu_ms_per_hr": 1.68,
+      "focus_interruptions_if_modal": 6
+    }
+  ],
+  "legacy_migration": {
+    "trials": 200,
+    "zero_loss_preserved": 200,
+    "preservation_rate_pct": 100,
+    "latency": {
+      "n": 200,
+      "mean_us": 537.913,
+      "p50_us": 69.182,
+      "p95_us": 135.146,
+      "p99_us": 24777.452,
+      "max_us": 39995.475
+    }
+  }
+}
