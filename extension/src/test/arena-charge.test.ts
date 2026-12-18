@@ -101,6 +101,23 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
             const p2 = await cache.ensureSpriteCached('rayquaza', '0384', fetcher);
             expect(p2).toBe(p1);
             expect(fetcher).toHaveBeenCalledTimes(1);
+
+            // Empty/invalid key or pmdId returns null without invoking fetcher
+            expect(await cache.ensureSpriteCached('...', '0384', fetcher)).toBeNull();
+            expect(await cache.ensureSpriteCached('greninja', '  ', fetcher)).toBeNull();
+            expect(cache.hasCachedSprite('...')).toBe(false);
+            expect(fetcher).toHaveBeenCalledTimes(1);
+
+            // Concurrent calls for the same sprite deduplicate into a single fetch
+            let release!: (buf: Buffer) => void;
+            const slowFetcher = vi.fn(() => new Promise<Buffer>(r => { release = r; }));
+            const c1 = cache.ensureSpriteCached('decidueye', '0724', slowFetcher);
+            const c2 = cache.ensureSpriteCached('decidueye', '0724', slowFetcher);
+            release(Buffer.alloc(128, 2));
+            const [r1, r2] = await Promise.all([c1, c2]);
+            expect(r1).not.toBeNull();
+            expect(r2).toBe(r1);
+            expect(slowFetcher).toHaveBeenCalledTimes(1);
         } finally {
             fs.rmSync(tmpDir, { recursive: true, force: true });
         }
