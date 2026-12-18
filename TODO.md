@@ -22,3 +22,7 @@
   cd .. && python3 scripts/analyze_study.py study_export.json --min-days 5
   ```
 - [ ] Delete temporary `wpokemon-1.9.0-forced-study.vsix` and `wpokemon-1.8.3*.vsix` artifacts once no longer needed.
+
+## LAN P2P & Multi-Instance Connectivity
+- [ ] **Fix isolated container LAN Hub binding (`src/lan-p2p.ts`)**: When Docker `code-server` containers start before local VS Code (or without restarting after VSIX install), `tryStartOrAttachHub()` binds an isolated `0.0.0.0:47835` hub inside each container and never re-probes the host gateway (`172.17.0.1` / container default gateway e.g. `172.24.0.1`). Periodically re-probe host candidates even if a local hub was started, and dynamically include the container's default gateway from `/proc/net/route`.
+- [ ] **Default/Unified LAN Squad**: Ensure `code-server` instances and local VS Code share the same `teamCode` (e.g. `TEAM1`) so neighbors appear immediately without "No LAN connections".
