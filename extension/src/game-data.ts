@@ -250,22 +250,22 @@ export const Pokemons: { [generation: string]: PokemonSpecies[] } = {
         { name: 'Zorua', forms: [{ name: 'Zorua', sprite: 'zorua', spriteSize: 32, candyCost: 0 }, { name: 'Zoroark', sprite: 'zoroark', spriteSize: 48, candyCost: 25 }] },
     ],
 
-    // 'generation 6': [
-    //     { name: 'Chespin', forms: [{ name: 'Chespin', sprite: 'chespin', spriteSize: 32, candyCost: 0 }, { name: 'Quilladin', sprite: 'quilladin', spriteSize: 32, candyCost: 10 }, { name: 'Chesnaught', sprite: 'chesnaught', spriteSize: 32, candyCost: 25 }] },
-    //     { name: 'Fennekin', forms: [{ name: 'Fennekin', sprite: 'fennekin', spriteSize: 32, candyCost: 0 }, { name: 'Braixen', sprite: 'braixen', spriteSize: 32, candyCost: 10 }, { name: 'Delphox', sprite: 'delphox', spriteSize: 32, candyCost: 25 }] },
-    //     { name: 'Froakie', forms: [{ name: 'Froakie', sprite: 'froakie', spriteSize: 32, candyCost: 0 }, { name: 'Frogadier', sprite: 'frogadier', spriteSize: 32, candyCost: 10 }, { name: 'Greninja', sprite: 'greninja', spriteSize: 32, candyCost: 25 }] },
-    // ],
+    'generation 6': [
+        { name: 'Chespin', forms: [{ name: 'Chespin', sprite: 'chespin', spriteSize: 32, candyCost: 0 }, { name: 'Quilladin', sprite: 'quilladin', spriteSize: 32, candyCost: 10 }, { name: 'Chesnaught', sprite: 'chesnaught', spriteSize: 32, candyCost: 25 }] },
+        { name: 'Fennekin', forms: [{ name: 'Fennekin', sprite: 'fennekin', spriteSize: 32, candyCost: 0 }, { name: 'Braixen', sprite: 'braixen', spriteSize: 32, candyCost: 10 }, { name: 'Delphox', sprite: 'delphox', spriteSize: 32, candyCost: 25 }] },
+        { name: 'Froakie', forms: [{ name: 'Froakie', sprite: 'froakie', spriteSize: 32, candyCost: 0 }, { name: 'Frogadier', sprite: 'frogadier', spriteSize: 32, candyCost: 10 }, { name: 'Greninja', sprite: 'greninja', spriteSize: 32, candyCost: 25 }] },
+    ],
 
-    // 'generation 7': [
-    //     { name: 'Rowlet', forms: [{ name: 'Rowlet', sprite: 'rowlet', spriteSize: 32, candyCost: 0 }, { name: 'Dartrix', sprite: 'dartrix', spriteSize: 32, candyCost: 10 }, { name: 'Decidueye', sprite: 'decidueye', spriteSize: 48, candyCost: 25 }] },
-    //     { name: 'Litten', forms: [{ name: 'Litten', sprite: 'litten', spriteSize: 32, candyCost: 0 }, { name: 'Torracat', sprite: 'torracat', spriteSize: 32, candyCost: 10 }, { name: 'Incineroar', sprite: 'incineroar', spriteSize: 48, candyCost: 25 }] },
-    //     { name: 'Popplio', forms: [{ name: 'Popplio', sprite: 'popplio', spriteSize: 32, candyCost: 0 }, { name: 'Brionne', sprite: 'brionne', spriteSize: 32, candyCost: 10 }, { name: 'Primarina', sprite: 'primarina', spriteSize: 48, candyCost: 25 }] },
-    // ],
+    'generation 7': [
+        { name: 'Rowlet', forms: [{ name: 'Rowlet', sprite: 'rowlet', spriteSize: 32, candyCost: 0 }, { name: 'Dartrix', sprite: 'dartrix', spriteSize: 32, candyCost: 10 }, { name: 'Decidueye', sprite: 'decidueye', spriteSize: 48, candyCost: 25 }] },
+        { name: 'Litten', forms: [{ name: 'Litten', sprite: 'litten', spriteSize: 32, candyCost: 0 }, { name: 'Torracat', sprite: 'torracat', spriteSize: 32, candyCost: 10 }, { name: 'Incineroar', sprite: 'incineroar', spriteSize: 48, candyCost: 25 }] },
+        { name: 'Popplio', forms: [{ name: 'Popplio', sprite: 'popplio', spriteSize: 32, candyCost: 0 }, { name: 'Brionne', sprite: 'brionne', spriteSize: 32, candyCost: 10 }, { name: 'Primarina', sprite: 'primarina', spriteSize: 48, candyCost: 25 }] },
+    ],
 
     'generation 8': [
-        // { name: 'Grookey', forms: [{ name: 'Grookey', sprite: 'grookey', spriteSize: 32, candyCost: 0 }, { name: 'Thwackey', sprite: 'thwackey', spriteSize: 32, candyCost: 10 }, { name: 'Rillaboom', sprite: 'rillaboom', spriteSize: 48, candyCost: 25 }] },
-        // { name: 'Scorbunny', forms: [{ name: 'Scorbunny', sprite: 'scorbunny', spriteSize: 32, candyCost: 0 }, { name: 'Raboot', sprite: 'raboot', spriteSize: 32, candyCost: 10 }, { name: 'Cinderace', sprite: 'cinderace', spriteSize: 48, candyCost: 25 }] },
-        // { name: 'Sobble', forms: [{ name: 'Sobble', sprite: 'sobble', spriteSize: 32, candyCost: 0 }, { name: 'Drizzile', sprite: 'drizzile', spriteSize: 32, candyCost: 10 }, { name: 'Inteleon', sprite: 'inteleon', spriteSize: 48, candyCost: 25 }] },
+        { name: 'Grookey', forms: [{ name: 'Grookey', sprite: 'grookey', spriteSize: 32, candyCost: 0 }, { name: 'Thwackey', sprite: 'thwackey', spriteSize: 32, candyCost: 10 }, { name: 'Rillaboom', sprite: 'rillaboom', spriteSize: 48, candyCost: 25 }] },
+        { name: 'Scorbunny', forms: [{ name: 'Scorbunny', sprite: 'scorbunny', spriteSize: 32, candyCost: 0 }, { name: 'Raboot', sprite: 'raboot', spriteSize: 32, candyCost: 10 }, { name: 'Cinderace', sprite: 'cinderace', spriteSize: 48, candyCost: 25 }] },
+        { name: 'Sobble', forms: [{ name: 'Sobble', sprite: 'sobble', spriteSize: 32, candyCost: 0 }, { name: 'Drizzile', sprite: 'drizzile', spriteSize: 32, candyCost: 10 }, { name: 'Inteleon', sprite: 'inteleon', spriteSize: 48, candyCost: 25 }] },
         { name: 'Zorua Hisuian', forms: [{ name: 'Zorua', sprite: 'zorua_hisui', spriteSize: 32, candyCost: 0 }, { name: 'Zoroark', sprite: 'zoroark_hisui', spriteSize: 48, candyCost: 25 }] },
     ],
 };
