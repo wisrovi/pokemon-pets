@@ -1,0 +1,125 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Deterministic Leader-Follower State Locking and Hybrid LAN-Edge Synchronization for Multi-Instance IDE Extensions\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Developers routinely open multiple Visual Studio Code windows or remote \texttt{code-server} containers against shared user storage. Without inter-process coordination, concurrent extension hosts overwrite local JSON saves, duplicate timer rewards, and exhaust serverless database quotas. We present a hybrid synchronization architecture for wPokemon combining atomic POSIX directory locking (\texttt{SaveLock}), deterministic Leader-Follower session arbitration (\texttt{WindowSession}), zero-config LAN peer-to-peer raid discovery (\texttt{LanP2PService}), and delta-encoded edge persistence on Cloudflare Workers and D1. Under an 8-process concurrent write benchmark ($280$ operations), unprotected read-modify-write loses $81.43\%$ of updates ($228/280$) and triggers $88$ JSON read errors, whereas \texttt{SaveLock} achieves $0\%$ lost updates and $0$ read errors with $0.992\,\text{ms}$ mean lock wait. Furthermore, delta payloads reduce edge sync bandwidth by $93.65\%$ to $99.45\%$ ($110\,\text{B}$ vs.\ $20{,}030\,\text{B}$ for 150 pets), while local LAN heartbeats complete in $0.782\,\text{ms}$ at the median.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Distributed State Synchronization, POSIX Directory Locking, Delta State, Peer-to-Peer LAN, Edge Computing, IDE Extensions.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Modern software engineers rarely work inside a single editor window. Multi-repository workflows spawn three to six concurrent VS Code or \texttt{code-server} Extension Host processes sharing a single global storage directory. During early development of wPokemon, concurrent saves produced silent state rollbacks, duplicate timer rewards, and truncated JSON files.
+
+Standard Node.js file writes (\texttt{fs.writeFileSync}) provide neither mutual exclusion nor cross-process ordering. At the team layer, polling full save states against a serverless SQLite backend (Cloudflare D1) rapidly hits free-tier row-write limits.
+
+We resolve both bottlenecks with a two-tier architecture:
+\begin{enumerate}
+    \item \textbf{Local Multi-Process Integrity:} An atomic POSIX directory lock (\texttt{SaveLock}) paired with PID liveness verification (\texttt{process.kill(pid, 0)}) and a \texttt{WindowSession} Leader-Follower protocol.
+    \item \textbf{Hybrid LAN-Edge Sync:} Zero-config LAN P2P hub discovery (\texttt{LanP2PService}) for sub-millisecond team raids, coupled with compact delta payloads for quota-protected Cloudflare D1 persistence.
+\end{enumerate}
+
+\section{Related Work}
+Ordering concurrent state mutations across independent processes is a classical distributed systems problem \cite{lamport1978time}. While Conflict-Free Replicated Data Types (CRDTs) allow optimistic concurrent updates without locks \cite{shapiro2011conflict}, local filesystem JSON blobs require serialized writes to prevent partial-file corruption. Almeida et al.\ introduced Delta State Replicated Data Types ($\delta$-CRDTs) to transmit only incremental state mutations rather than full snapshots \cite{almeida2018delta}, directly inspiring our delta cloud-save protocol.
+
+In IDE tooling, Meyer et al.\ noted frequent context and window switching among developers \cite{meyer2014perceptions}, while Parnin and Rugaber showed that tooling failures disrupt resumption \cite{parnin2011resumption}. Unlike prior IDE gamification plugins \cite{pedreira2015gamification,deterding2011game} or ambient displays \cite{mankoff2003heuristic} that assume single-window execution, wPokemon enforces strict multi-process invariants.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p2_arch} shows how local POSIX locking, LAN P2P discovery, and edge delta synchronization interact across concurrent instances.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_sync_arch.pdf}}
+\caption{Multi-instance synchronization architecture: \texttt{SaveLock} serializes local writes across PIDs while \texttt{WindowSession} routes LAN P2P and Delta Edge updates.}
+\label{fig:p2_arch}
+\end{figure}
+
+\subsection{Atomic POSIX Directory Locking (\texttt{SaveLock})}
+Because Node.js lacks portable advisory \texttt{flock} bindings across platforms, \texttt{SaveLock} exploits the atomicity of \texttt{mkdirSync(dir)} on POSIX filesystems. Once \texttt{mkdirSync} succeeds, the process creates an exclusive marker file (\texttt{wx} flag) encoding its PID and UUID:
+\begin{equation}
+    \text{marker} = \texttt{owner-}\langle\text{pid}\rangle\texttt{-}\langle\text{uuid}\rangle
+\end{equation}
+Before returning ownership, \texttt{tryAcquire()} verifies that no foreign marker exists inside the directory. If an existing lock directory is encountered, \texttt{reclaimAbandoned()} checks owner liveness via \texttt{process.kill(pid, 0)}. Only a definitive \texttt{ESRCH} error authorizes lock reclamation; permission errors (\texttt{EPERM}) conservatively preserve the lock.
+
+\subsection{Delta Cloud Save and LAN P2P Hub}
+Instead of uploading the full farm array on every coding milestone, \texttt{CloudSyncService} emits compact JSON deltas containing only changed counters and metadata. For co-located teams on isolated networks, \texttt{LanP2PService} elects or attaches to a local HTTP hub on port \texttt{47835} alongside UDP multicast discovery, delivering raid challenges without hitting external cloud workers.
+
+\section{Experimental Setup and Implementation}
+All measurements ran on an 8-core Intel Core i7-9700F Linux host with Node.js v22.20.0. To reproduce real multi-window VS Code contention, we forked $C \in \{2, 4, 8\}$ independent OS child processes (distinct PIDs), each performing $35$ read-modify-write coin increments on a shared \texttt{save.json}. We compared \texttt{SaveLock} + atomic \texttt{renameSync} against unprotected read-modify-write. Delta payload reduction was measured across synthetic farms of $10$, $50$, and $150$ pets. LAN P2P heartbeat latency was measured over $30$ round-trip HTTP requests to a live \texttt{LanP2PService} hub.
+
+\section{Results and Discussion}
+\subsection{Ablation Study: Concurrent Write Integrity}
+\Cref{tab:p2_lock} and \Cref{fig:p2_ablation}a quantify the impact of removing \texttt{SaveLock}. At $C=2$ processes, unprotected writes lose $50.00\%$ of updates ($35/70$) and suffer $22$ truncated JSON read errors. At $C=8$ processes ($280$ expected updates), unprotected writes lose $81.43\%$ ($228/280$) with $88$ read errors. Enabling \texttt{SaveLock} eliminates both failure modes completely ($0\%$ lost updates, $0$ read errors) at a mean lock wait of $0.271\,\text{ms}$ ($C=2$) to $0.992\,\text{ms}$ ($C=8$).
+
+\begin{table}[htbp]
+\caption{Multi-Process Write Contention Ablation}
+\label{tab:p2_lock}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Procs ($C$) & \texttt{SaveLock} & Expected & Lost (\%) & Read Errs & Wait (ms) \\
+\midrule
+2 & On  & 70  & 0 (0.00\%)   & 0  & 0.271 \\
+2 & Off & 70  & 35 (50.00\%) & 22 & -- \\
+4 & On  & 140 & 0 (0.00\%)   & 0  & 0.423 \\
+4 & Off & 140 & 107 (76.43\%) & 32 & -- \\
+8 & On  & 280 & 0 (0.00\%)   & 0  & 0.992 \\
+8 & Off & 280 & 228 (81.43\%) & 88 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_sync.pdf}}
+\caption{(a) Lost update rate across 2--8 concurrent processes with and without \texttt{SaveLock}. (b) Payload size reduction from Full State to Delta Sync.}
+\label{fig:p2_ablation}
+\end{figure}
+
+\subsection{Delta Bandwidth Reduction and LAN Latency}
+As shown in \Cref{fig:p2_ablation}b, transmitting a $110\,\text{B}$ delta instead of full state snapshots cuts payload size from $1{,}732\,\text{B}$ to $110\,\text{B}$ ($93.65\%$ reduction) at $10$ pets, $8{,}030\,\text{B}$ to $110\,\text{B}$ ($98.63\%$) at $50$ pets, and $20{,}030\,\text{B}$ to $110\,\text{B}$ ($99.45\%$) at $150$ pets. Locally, \texttt{LanP2PService} heartbeats achieve $p_{50}=0.782\,\text{ms}$ and $p_{95}=2.822\,\text{ms}$ ($mean=1.878\,\text{ms}$, $\max=28.861\,\text{ms}$).
+
+\section{Data and Code Availability Statement}
+All source code, Docker Vitest suites, and the multi-process benchmark (\texttt{evidencias/bench\_paper2.js}) are available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics Statement}
+Delta-encoded synchronization reduces redundant cloud database writes by over $93\%$, extending free-tier edge compute longevity for small teams and lowering network energy consumption. Local LAN P2P discovery allows air-gapped teams to collaborate without transmitting telemetry outside their private subnet.
+
+\section{Conclusion and Future Work}
+Combining POSIX atomic directory locking with delta-encoded edge sync and LAN P2P hubs eliminates multi-window data corruption while cutting cloud payload sizes by up to $99.45\%$. Future work will formalize CRDT conflict resolution for offline-first team raid inventories.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for infrastructure support.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
