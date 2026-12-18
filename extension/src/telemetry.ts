@@ -64,14 +64,14 @@ export class TelemetryService {
     }
 
     public trackGoldEarned(amount: number): void {
-        if (!this.enabled) { return; }
-        this.saveManager.save.telemetry.goldEarned += amount;
+        if (!this.enabled || !Number.isFinite(amount) || amount <= 0) { return; }
+        this.saveManager.save.telemetry.goldEarned += Math.floor(amount);
         this.saveManager.scheduleSave();
     }
 
     public trackGoldSpent(amount: number): void {
-        if (!this.enabled) { return; }
-        this.saveManager.save.telemetry.goldSpent += amount;
+        if (!this.enabled || !Number.isFinite(amount) || amount <= 0) { return; }
+        this.saveManager.save.telemetry.goldSpent += Math.floor(amount);
         this.saveManager.scheduleSave();
     }
 
