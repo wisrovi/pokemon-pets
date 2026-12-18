@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"math/rand"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -57,6 +58,15 @@ func elementColor(el string) color.RGBA {
 }
 
 func findSpritePath(specie, spriteHint string) string {
+	return resolveOrDownloadSprite(specie, spriteHint, "", "")
+}
+
+func resolveOrDownloadSprite(specie, spriteHint, spritePathHint, pmdID string) string {
+	if p := strings.TrimSpace(spritePathHint); p != "" {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
 	key := strings.TrimSpace(strings.ToLower(spriteHint))
 	if key == "" {
 		key = strings.TrimSpace(strings.ToLower(specie))
@@ -74,13 +84,48 @@ func findSpritePath(specie, spriteHint string) string {
 	extDirs, _ := filepath.Glob(extPattern)
 	sort.Sort(sort.Reverse(sort.StringSlice(extDirs)))
 
-	searchDirs := append([]string{filepath.Join(home, ".wpokemon", "sprites", "pokemons")}, extDirs...)
+	searchDirs := append([]string{
+		filepath.Join(home, ".wpokemon", "sprites", "pokemons"),
+		filepath.Join(home, ".config", "Code", "User", "globalStorage", "wpipe.wpokemon", "sprites"),
+	}, extDirs...)
 	for _, dir := range searchDirs {
-		for _, fname := range []string{key + ".png", "pikachu.png"} {
-			p := filepath.Join(dir, fname)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
-				return p
+		p := filepath.Join(dir, key+".png")
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+
+	// Lazy download for opponent/extended sprites (render-only cache, does not unlock in farm)
+	cleanPmd := strings.TrimSpace(pmdID)
+	if cleanPmd != "" {
+		cacheDir := filepath.Join(home, ".wpokemon", "sprites", "pokemons")
+		if err := os.MkdirAll(cacheDir, 0o755); err == nil {
+			dest := filepath.Join(cacheDir, key+".png")
+			client := &http.Client{Timeout: 4 * time.Second}
+			url := fmt.Sprintf("https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/%s/Walk-Anim.png", cleanPmd)
+			if resp, err := client.Get(url); err == nil {
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					if data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20)); err == nil && len(data) > 64 {
+						if tmp, err := os.CreateTemp(cacheDir, key+".*.tmp"); err == nil {
+							tmpName := tmp.Name()
+							_, wErr := tmp.Write(data)
+							cErr := tmp.Close()
+							if wErr == nil && cErr == nil && os.Rename(tmpName, dest) == nil {
+								return dest
+							}
+							_ = os.Remove(tmpName)
+						}
+					}
+				}
 			}
+		}
+	}
+
+	for _, dir := range searchDirs {
+		p := filepath.Join(dir, "pikachu.png")
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
 		}
 	}
 	return ""
@@ -106,26 +151,42 @@ func loadAllDirFrames(path string) [4][]*ebiten.Image {
 	if w < 4 || h < 4 {
 		return out
 	}
-	frameSz := w / 4
-	if frameSz < 1 {
-		frameSz = 1
+	frameW := w / 4
+	frameH := frameW
+	// Handle 8-row PMDCollab Walk-Anim.png sheets (variable column count)
+	if h%8 == 0 && w*12 != h*4 {
+		frameH = h / 8
+		if frameH < 1 {
+			frameH = 1
+		}
+		cols := w / frameH
+		if cols < 1 {
+			cols = 1
+		}
+		frameW = w / cols
+	}
+	if frameW < 1 {
+		frameW = 1
+	}
+	if frameH < 1 {
+		frameH = 1
 	}
 	sheet := ebiten.NewImageFromImage(img)
 	for row := 0; row < 4; row++ {
-		srcY := row * frameSz
-		if srcY+frameSz > h {
-			srcY = h - frameSz
+		srcY := row * frameH
+		if srcY+frameH > h {
+			srcY = h - frameH
 			if srcY < 0 {
 				srcY = 0
 			}
 		}
 		frames := make([]*ebiten.Image, 0, 4)
 		for col := 0; col < 4; col++ {
-			x0 := col * frameSz
-			if x0+frameSz > w {
+			x0 := col * frameW
+			if x0+frameW > w {
 				break
 			}
-			sub := sheet.SubImage(image.Rect(x0, srcY, x0+frameSz, srcY+frameSz)).(*ebiten.Image)
+			sub := sheet.SubImage(image.Rect(x0, srcY, x0+frameW, srcY+frameH)).(*ebiten.Image)
 			frames = append(frames, sub)
 		}
 		out[row] = frames
@@ -397,8 +458,8 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 	}
 	bottomZone := !strings.EqualFold(strings.TrimSpace(duel.ArenaZone), "full")
 
-	atkPath := findSpritePath(duel.AttackerSpecie, duel.AttackerSprite)
-	defPath := findSpritePath(duel.DefenderSpecie, duel.DefenderSprite)
+	atkPath := resolveOrDownloadSprite(duel.AttackerSpecie, duel.AttackerSprite, duel.AttackerSpritePath, duel.AttackerPmdID)
+	defPath := resolveOrDownloadSprite(duel.DefenderSpecie, duel.DefenderSprite, duel.DefenderSpritePath, duel.DefenderPmdID)
 
 	sh := ebiten.NewImage(48, 16)
 	for sy := 0; sy < 16; sy++ {
