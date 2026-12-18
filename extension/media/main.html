@@ -23,6 +23,7 @@
             <span id="hudXpText" class="hudXpText">XP 0/100</span>
             <span class="hudXpBar"><span id="hudXpFill" class="hudXpFill"></span></span>
             <span id="hudFlowBadge" class="hudFlowBadge" hidden>⚡ FLOW</span>
+            <button type="button" id="hudZoomBadge" class="hudZoomBadge" title="Mouse wheel to zoom, click to reset 1.0x" hidden>1.0x</button>
             <button type="button" id="nativeArenaBadge" class="hudNativeBadge" title="Arena mode: Farm fallback (click to install/start Native Arena)">🌿 Farm</button>
         </div>
         <!-- Game -->
@@ -79,6 +80,10 @@
                 </div>
                 <div id="actionsContent" class="menuContent" scrollable>
                     <!-- Buttons -->
+                    <button type="button" id="actionsDecorBtn" class="menuButton">
+                        <img src="{media}sprites/ui/build.png" alt="Build Mode">
+                        <span id="actionsDecor">Enter Build Mode</span>
+                    </button>
                     <button type="button" id="actionsBallBtn" class="menuButton">
                         <img src="{media}sprites/ui/ball.png" alt="Poké Ball">
                         <span>Throw Poké Ball</span>
@@ -86,10 +91,6 @@
                     <button type="button" id="actionsCaptureBallBtn" class="menuButton">
                         <img src="{media}sprites/ui/ball.png" alt="Capture Poké Ball">
                         <span>Capture Poké Ball</span>
-                    </button>
-                    <button type="button" id="actionsBallTierBtn" class="menuButton">
-                        <img src="{media}sprites/ui/ball.png" alt="Ball Tier">
-                        <span id="actionsBallTier">Ball Tier: Poké Ball</span>
                     </button>
                     <button type="button" id="actionsPokedexBtn" class="menuButton">
                         <img src="{media}sprites/ui/pokedex.png" alt="Pokédex">
@@ -110,10 +111,6 @@
                     <button type="button" id="actionsStoreBtn" class="menuButton">
                         <img src="{media}sprites/ui/house.png" alt="Item Shop">
                         <span>Item Shop</span>
-                    </button>
-                    <button type="button" id="actionsDecorBtn" class="menuButton">
-                        <img src="{media}sprites/ui/build.png" alt="Build Mode">
-                        <span id="actionsDecor">Enter Build Mode</span>
                     </button>
                     <button type="button" id="actionsLayoutsBtn" class="menuButton">
                         <img src="{media}sprites/ui/tiles.png" alt="Garden Layouts">
@@ -139,22 +136,6 @@
                         <img src="{media}sprites/ui/menu.png" alt="Fullscreen Tab">
                         <span>Fullscreen Editor Tab</span>
                     </button>
-                    <button type="button" id="actionsWeatherBtn" class="menuButton">
-                        <img src="{media}sprites/ui/sun.png" alt="Weather">
-                        <span id="actionsWeather">Weather: Clear</span>
-                    </button>
-                    <button type="button" id="actionsSeasonBtn" class="menuButton">
-                        <img src="{media}sprites/ui/tree.png" alt="Season">
-                        <span id="actionsSeason">Season: Auto</span>
-                    </button>
-                    <button type="button" id="actionsTimeBtn" class="menuButton">
-                        <img src="{media}sprites/ui/moon.png" alt="Time">
-                        <span id="actionsTime">Time: Auto</span>
-                    </button>
-                    <button type="button" id="actionsSpeedBtn" class="menuButton">
-                        <img src="{media}sprites/ui/sun.png" alt="Speed">
-                        <span id="actionsSpeed">Speed: 1x</span>
-                    </button>
                     <button type="button" id="actionsEggBtn" class="menuButton">
                         <img src="{media}sprites/ui/candy.png" alt="Mystery Egg">
                         <span>Buy Mystery Egg (300$)</span>
@@ -166,14 +147,6 @@
                     <button type="button" id="actionsFocusBtn" class="menuButton">
                         <img src="{media}sprites/ui/sun.png" alt="Focus Timer">
                         <span id="actionsFocusLabel">Focus Timer (25m)</span>
-                    </button>
-                    <button type="button" id="actionsSoundBtn" class="menuButton">
-                        <img src="{media}sprites/ui/settings.png" alt="Sound SFX">
-                        <span id="actionsSoundLabel">Sound SFX: OFF</span>
-                    </button>
-                    <button type="button" id="actionsMusicBtn" class="menuButton">
-                        <img src="{media}sprites/ui/moon.png" alt="Lo-Fi BGM">
-                        <span id="actionsMusicLabel">Lo-Fi BGM: OFF</span>
                     </button>
 
                 </div>
@@ -301,10 +274,12 @@
     </body>
 
     <!-- Scripts -->
+    <script src="{media}vendor/pixi.min.js"></script>
     <script src="{media}core/base.js"></script>
     <script src="{media}core/navigation.js"></script>
     <script src="{media}core/runtime.js"></script>
     <script src="{media}core/farm-fx.js"></script>
+    <script src="{media}core/pixi-stage.js"></script>
     <script src="{media}characters/pets.js"></script>
     <script src="{media}characters/wild-pokemons.js"></script>
     <script src="{media}decoration/layers.js"></script>
