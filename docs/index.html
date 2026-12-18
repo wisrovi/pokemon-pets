@@ -12,10 +12,6 @@
   <meta property="og:title" content="wPokemon | PixiJS WebGL2 Garden &amp; 60 FPS Desktop Battle Arena for VS Code" />
   <meta property="og:description" content="PixiJS WebGL2 2.5D garden, commit &amp; AI token rewards, 60 FPS Go + Ebiten desktop arena, Office LAN P2P &amp; Cloudflare D1 team raids." />
   <meta property="og:image" content="https://wpokemon.wisrovi.dev/media/garden-day.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="wPokemon for VS Code — Code. Level Up. Battle." />
-  <meta name="twitter:description" content="Turn every commit and AI milestone into Pokémon XP, Auto-Duels, and a living PixiJS WebGL2 garden." />
-  <meta name="twitter:image" content="https://wpokemon.wisrovi.dev/media/garden-day.png" />
   <link rel="icon" type="image/png" href="./media/icon.png" />
   <script type="application/ld+json">
   {
@@ -51,7 +47,7 @@
       --text-soft: #CBD5E1;
       --muted: #94A3B8;
       --border: rgba(148, 163, 184, 0.18);
-      --header-bg: rgba(2, 6, 23, 0.88);
+      --header-bg: rgba(2, 6, 23, 0.9);
       --hero-glow-1: rgba(59, 130, 246, 0.2);
       --hero-glow-2: rgba(16, 185, 129, 0.14);
       --shadow: 0 22px 55px rgba(0, 0, 0, 0.5);
@@ -85,7 +81,7 @@
     }
     h1, h2, h3 { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.025em; }
     code, pre { font-family: 'JetBrains Mono', monospace; }
-    .container { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem; width: 100%; }
+    .container { max-width: 1220px; margin: 0 auto; padding: 0 1.25rem; width: 100%; }
 
     header {
       position: sticky; top: 0; z-index: 50;
@@ -96,7 +92,7 @@
       display: flex; align-items: center; justify-content: space-between;
       gap: 0.75rem; padding: 0.75rem 0; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 0.65rem; text-decoration: none; color: var(--text); }
+    .brand { display: flex; align-items: center; gap: 0.65rem; text-decoration: none; color: var(--text); cursor: pointer; }
     .brand-icon { height: 32px; width: 32px; object-fit: contain; border-radius: 6px; }
     .brand-title { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.1rem; }
     .brand-badge {
@@ -111,7 +107,7 @@
       cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
     }
     .tab-btn:hover { color: var(--text); background: rgba(59,130,246,0.08); }
-    .tab-btn.active { color: var(--text); background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.35); }
+    .tab-btn.active { color: var(--text); background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.4); }
     .theme-btn {
       background: var(--surface); color: var(--text); border: 1px solid var(--border);
       padding: 0.45rem 0.72rem; border-radius: 0.6rem; cursor: pointer; font-size: 0.85rem;
@@ -128,13 +124,17 @@
       display: inline-flex; align-items: center; gap: 0.45rem;
       background: var(--surface); color: var(--text); text-decoration: none;
       font-weight: 600; font-size: 0.88rem; padding: 0.68rem 1.15rem;
-      border-radius: 0.7rem; border: 1px solid var(--border);
+      border-radius: 0.7rem; border: 1px solid var(--border); cursor: pointer;
     }
 
     main { flex: 1; padding: 2.2rem 0 3.5rem; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
     .hero {
       display: grid; grid-template-columns: 1.02fr 0.98fr; gap: 2rem; align-items: center;
-      margin-bottom: 2.2rem;
+      margin-bottom: 2.4rem;
     }
     @media (max-width: 920px) { .hero { grid-template-columns: 1fr; } }
     .eyebrow {
@@ -167,27 +167,24 @@
     .showcase-box img { width: 100%; border-radius: 0.65rem; display: block; object-fit: cover; }
     .media-caption { font-size: 0.78rem; color: var(--muted); text-align: center; margin-top: 0.5rem; }
 
-    .metrics-strip {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.2rem;
-    }
+    .metrics-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.2rem; }
     @media (max-width: 820px) { .metrics-strip { grid-template-columns: repeat(2, 1fr); } }
     .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.9rem; padding: 1.05rem 1.15rem; }
     .metric-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.5rem; font-weight: 800; color: var(--cyan); }
     html[data-theme="light"] .metric-val { color: var(--blue); }
     .metric-lbl { font-size: 0.82rem; color: var(--muted); }
 
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; animation: fadeIn 0.22s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .section-head { margin-bottom: 1.5rem; }
+    .section-head h2 { font-size: 1.85rem; margin-bottom: 0.4rem; }
+    .section-head p { color: var(--muted); max-width: 72ch; font-size: 0.98rem; }
 
-    .section-title { font-size: 1.6rem; margin-bottom: 0.4rem; }
-    .section-sub { color: var(--muted); margin-bottom: 1.4rem; max-width: 68ch; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; margin-bottom: 2rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.15rem; margin-bottom: 2rem; }
     @media (max-width: 900px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 0.95rem;
-      padding: 1.3rem; transition: border-color 0.2s, transform 0.2s;
+      padding: 1.35rem; transition: border-color 0.2s, transform 0.2s;
     }
     .card:hover { border-color: rgba(59,130,246,0.45); transform: translateY(-2px); }
     .card-tag {
@@ -195,17 +192,23 @@
       letter-spacing: 0.04em; color: var(--cyan); margin-bottom: 0.5rem;
     }
     html[data-theme="light"] .card-tag { color: var(--blue); }
-    .card h3 { font-size: 1.08rem; margin-bottom: 0.42rem; }
+    .card h3 { font-size: 1.1rem; margin-bottom: 0.45rem; }
     .card p { color: var(--text-soft); font-size: 0.9rem; }
-    .gallery-img { width: 100%; border-radius: 0.7rem; border: 1px solid var(--border); margin-top: 0.75rem; display: block; }
+    .card ul { margin: 0.65rem 0 0 1.1rem; color: var(--text-soft); font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.3rem; }
+    .gallery-img { width: 100%; border-radius: 0.7rem; border: 1px solid var(--border); margin-top: 0.85rem; display: block; }
+
+    .banner-box {
+      background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.12));
+      border: 1px solid rgba(16,185,129,0.35); border-radius: 1rem; padding: 1.4rem 1.6rem;
+      margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+    }
 
     pre {
       background: var(--code-bg); color: #E2E8F0; border: 1px solid var(--border);
-      border-radius: 0.75rem; padding: 1rem 1.15rem; overflow-x: auto; font-size: 0.84rem;
-      margin-top: 0.85rem;
+      border-radius: 0.75rem; padding: 1rem 1.15rem; overflow-x: auto; font-size: 0.84rem; margin-top: 0.85rem;
     }
-    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 0.85rem; overflow: hidden; border: 1px solid var(--border); }
-    th, td { text-align: left; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 0.85rem; overflow: hidden; border: 1px solid var(--border); margin-bottom: 2rem; }
+    th, td { text-align: left; padding: 0.78rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
     th { background: var(--surface-2); font-weight: 700; }
     kbd {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 0.35rem;
@@ -222,7 +225,7 @@
 <body>
   <header>
     <div class="container nav-wrap">
-      <a class="brand" href="#top">
+      <a class="brand" id="brandHome">
         <img src="./media/icon.png" alt="wPokemon logo" class="brand-icon" />
         <span class="brand-title">wPokemon</span>
         <span class="brand-badge">v1.8.3</span>
@@ -233,7 +236,7 @@
           <button class="tab-btn" data-tab="garden">WebGL2 Garden</button>
           <button class="tab-btn" data-tab="arena">Native Arena &amp; LAN</button>
           <button class="tab-btn" data-tab="productivity">Productivity &amp; AI</button>
-          <button class="tab-btn" data-tab="install">Install &amp; Shortcuts</button>
+          <button class="tab-btn" data-tab="install">Install &amp; Config</button>
         </nav>
         <button class="theme-btn" id="themeToggle" title="Toggle light/dark theme">🌓</button>
         <a class="cta-btn" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener">Install Free</a>
@@ -241,157 +244,241 @@
     </div>
   </header>
 
-  <main class="container" id="top">
-    <section class="hero">
-      <div>
-        <div class="eyebrow">VS Code · code-server · 60 FPS Go Desktop Arena</div>
-        <h1>Code. Level Up. <span class="grad">Battle in 60 FPS</span> Right From VS Code.</h1>
-        <p>
-          Every Git commit, fixed diagnostic, and AI coding milestone powers a living <strong>PixiJS WebGL2 2.5D Pokémon garden</strong> inside your editor—and launches <strong>transparent 60 FPS desktop duels</strong> with coworkers over zero-setup Office LAN P2P.
-        </p>
-        <div class="hero-actions">
-          <a class="cta-btn" style="padding:0.75rem 1.35rem; font-size:0.92rem;" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener">Install on VS Code Marketplace</a>
-          <a class="ghost-btn" href="https://github.com/wisrovi/pokemon-pets" target="_blank" rel="noopener">View Source on GitHub</a>
-        </div>
-        <div class="pill-row">
-          <span class="pill">PixiJS v8 WebGL2</span>
-          <span class="pill">Go + Ebiten Overlay</span>
-          <span class="pill">Zero Focus Steal</span>
-          <span class="pill">Legacy Save Auto-Import</span>
-        </div>
-      </div>
-
-      <div class="showcase-box">
-        <div class="showcase-tabs" role="tablist">
-          <button type="button" class="sc-btn active" data-src="./media/garden-webgl2-demo.gif" data-cap="PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.">🌿 WebGL2 Garden</button>
-          <button type="button" class="sc-btn" data-src="./media/arena-battle-demo.gif" data-cap="60 FPS transparent Go + Ebiten Desktop Arena with zero focus stealing and Stealth Mode (Ctrl+Alt+H).">⚔ 60 FPS Arena</button>
-          <button type="button" class="sc-btn" data-src="./media/garden-day.png" data-cap="Daytime view: cobblestone paths, waving gym banner, swimming Water Pokémon &amp; sunlit meadow.">☀ Day</button>
-          <button type="button" class="sc-btn" data-src="./media/garden-night.png" data-cap="Nighttime view: starry sky, moon arc &amp; additive warm halos on houses, gyms &amp; Fire/Electric Pokémon.">🌙 Night</button>
-        </div>
-        <img id="showcaseImg" src="./media/garden-webgl2-demo.gif" alt="wPokemon Live Showcase" />
-        <div id="showcaseCap" class="media-caption">PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.</div>
-      </div>
-    </section>
-
-    <section class="metrics-strip">
-      <div class="metric-card">
-        <div class="metric-val">60 FPS</div>
-        <div class="metric-lbl">PixiJS WebGL2 Garden &amp; Go Arena</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-val">200 / AI</div>
-        <div class="metric-lbl">Commit &amp; AI Token Auto-Duels (+1% Crit)</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-val">0-Setup</div>
-        <div class="metric-lbl">Office LAN P2P &amp; Cloudflare D1 Sync</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-val">778 / 778</div>
-        <div class="metric-lbl">Docker Unit Tests Passing</div>
-      </div>
-    </section>
-
+  <main class="container">
+    <!-- TAB 1: OVERVIEW (20-SECOND CONVERSION HERO) -->
     <section id="tab-overview" class="tab-panel active">
-      <h2 class="section-title">Why Developers Switch to wPokemon</h2>
-      <p class="section-sub">A full-featured companion ecosystem engineered for real software teams—not a toy widget.</p>
+      <div class="hero">
+        <div>
+          <div class="eyebrow">VS Code · code-server · 60 FPS Go Desktop Arena</div>
+          <h1>Code. Level Up. <span class="grad">Battle in 60 FPS</span> Right From VS Code.</h1>
+          <p>
+            Every Git commit, fixed diagnostic, and AI coding milestone powers a living <strong>PixiJS WebGL2 2.5D Pokémon garden</strong> inside your editor—and launches <strong>transparent 60 FPS desktop duels</strong> with coworkers over zero-setup Office LAN P2P.
+          </p>
+          <div class="hero-actions">
+            <a class="cta-btn" style="padding:0.78rem 1.4rem; font-size:0.94rem;" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener">Install on VS Code Marketplace</a>
+            <a class="ghost-btn" href="https://github.com/wisrovi/pokemon-pets" target="_blank" rel="noopener">View Source on GitHub</a>
+          </div>
+          <div class="pill-row">
+            <span class="pill">PixiJS v8 WebGL2</span>
+            <span class="pill">Go + Ebiten Overlay</span>
+            <span class="pill">Zero Focus Steal</span>
+            <span class="pill">Legacy Save Auto-Import</span>
+          </div>
+        </div>
+
+        <div class="showcase-box">
+          <div class="showcase-tabs" role="tablist">
+            <button type="button" class="sc-btn active" data-src="./media/garden-webgl2-demo.gif" data-cap="PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.">🌿 WebGL2 Garden</button>
+            <button type="button" class="sc-btn" data-src="./media/arena-battle-demo.gif" data-cap="60 FPS transparent Go + Ebiten Desktop Arena with zero focus stealing and Stealth Mode (Ctrl+Alt+H).">⚔ 60 FPS Arena</button>
+            <button type="button" class="sc-btn" data-src="./media/garden-day.png" data-cap="Daytime view: cobblestone paths, waving gym banner, swimming Water Pokémon &amp; sunlit meadow.">☀ Day</button>
+            <button type="button" class="sc-btn" data-src="./media/garden-night.png" data-cap="Nighttime view: starry sky, moon arc &amp; additive warm halos on houses, gyms &amp; Fire/Electric Pokémon.">🌙 Night</button>
+          </div>
+          <img id="showcaseImg" src="./media/garden-webgl2-demo.gif" alt="wPokemon Live Showcase" />
+          <div id="showcaseCap" class="media-caption">PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.</div>
+        </div>
+      </div>
+
+      <div class="metrics-strip">
+        <div class="metric-card"><div class="metric-val">60 FPS</div><div class="metric-lbl">PixiJS WebGL2 Garden &amp; Go Arena</div></div>
+        <div class="metric-card"><div class="metric-val">200 / AI</div><div class="metric-lbl">Commit &amp; AI Token Auto-Duels (+1% Crit)</div></div>
+        <div class="metric-card"><div class="metric-val">0-Setup</div><div class="metric-lbl">Office LAN P2P &amp; Cloudflare D1 Sync</div></div>
+        <div class="metric-card"><div class="metric-val">778 / 778</div><div class="metric-lbl">Docker Unit Tests Passing</div></div>
+      </div>
+
+      <div class="banner-box">
+        <div>
+          <h3 style="margin-bottom:0.25rem;">Migrating from <code>Anasfiguigui.pokemon-pets</code>? Keep 100% of Your Farm.</h3>
+          <p style="color:var(--text-soft); font-size:0.92rem;">On fresh install, wPokemon automatically imports your coins, Pokémon, houses, plants, decorations, and settings—zero data loss.</p>
+        </div>
+        <button class="cta-btn" data-jump="install" style="border:none;cursor:pointer;">See Install &amp; Import →</button>
+      </div>
+
       <div class="grid-3">
         <article class="card">
           <span class="card-tag">2.5D GPU Garden</span>
           <h3>PixiJS v8 WebGL2 Engine</h3>
-          <p>3-layer parallax mountains &amp; forest, GLSL water ripple pond with lily pads, cobblestone paths, nocturnal additive lights, and automatic Eco Canvas 2D fallback.</p>
+          <p>3-layer parallax mountains, GLSL water ripple shader, cobblestone paths, nocturnal additive lighting, smooth wheel zoom, and Eco Canvas 2D fallback.</p>
         </article>
         <article class="card">
           <span class="card-tag">Desktop Battles</span>
-          <h3>Transparent Go + Ebiten Arena</h3>
-          <p>Non-focus-stealing X11/Win32 click-through overlay on your desktop. Adjustable opacity, sprite scale, and instant boss-safe Stealth Mode.</p>
+          <h3>60 FPS Go + Ebiten Arena</h3>
+          <p>Transparent click-through overlay on X11 &amp; Win32 that never steals keyboard focus. Click any fighter for instant Stealth Mode (<code>0.14</code> opacity).</p>
         </article>
         <article class="card">
-          <span class="card-tag">Zero Loss Migration</span>
-          <h3>Import From Pokemon-Pets</h3>
-          <p>Already built a farm in <code>Anasfiguigui.pokemon-pets</code>? wPokemon auto-migrates your coins, Pokémon, houses, plants, decorations, and settings on first launch.</p>
+          <span class="card-tag">Engineering Rewards</span>
+          <h3>Git &amp; AI Token Milestones</h3>
+          <p>Earn XP on commits, passing tests, and AI coding sessions. Hit 200 commits or AI token milestones to launch Auto-Duels with <code>+1%</code> cumulative Crit.</p>
         </article>
       </div>
+
+      <table>
+        <thead><tr><th>Capability</th><th>Classic Pet Widgets</th><th>wPokemon v1.8.3</th></tr></thead>
+        <tbody>
+          <tr><td>Rendering Engine</td><td>Flat Canvas 2D sprites</td><td><strong>PixiJS v8 WebGL2</strong> (Parallax, GLSL Water, Additive Lights, Eco Fallback)</td></tr>
+          <tr><td>Team Multiplayer</td><td>Single-player only</td><td><strong>Office LAN P2P (47835)</strong> + <strong>Cloudflare Workers &amp; D1</strong> + Android</td></tr>
+          <tr><td>Battle Experience</td><td>Text logs or static popups</td><td><strong>60 FPS Go + Ebiten Desktop Overlay</strong> with Stealth Mode &amp; Zero Focus Steal</td></tr>
+          <tr><td>Productivity Integration</td><td>Basic file save counter</td><td><strong>Commits, Conventional Commits +25%, AI Tokens (+1% Crit), Focus Timer, FLOW</strong></td></tr>
+        </tbody>
+      </table>
     </section>
 
+    <!-- TAB 2: WEBGL2 GARDEN -->
     <section id="tab-garden" class="tab-panel">
-      <h2 class="section-title">Living 2.5D PixiJS WebGL2 Garden</h2>
-      <p class="section-sub">Full GPU acceleration inside VS Code's strict CSP, with smooth cursor-centered zoom and middle-mouse panning.</p>
+      <div class="section-head">
+        <h2>Living 2.5D PixiJS WebGL2 Garden</h2>
+        <p>Full GPU acceleration inside VS Code's strict Content Security Policy (bundled offline with <code>pixi.js/unsafe-eval</code>), smooth cursor-centered wheel zoom (<code>0.6x–2.5x</code>), and middle-mouse map panning.</p>
+      </div>
+
       <div class="grid-2">
         <article class="card">
           <span class="card-tag">Daytime Atmosphere</span>
-          <h3>Parallax Sky, GLSL Pond &amp; Smart Water AI</h3>
-          <p>Land Pokémon stay on dry grass and sip at the pond shore while Water Pokémon swim submerged with concentric ripples. Drag, upgrade, or demolish houses in Build Mode.</p>
+          <h3>3-Layer Parallax, GLSL Pond &amp; Smart Water AI</h3>
+          <p>Distant mountain ridges, mid-ground forest silhouettes, drifting clouds, sun arc with dawn/dusk god rays, and a real GLSL fragment-shader pond with lily pads.</p>
+          <ul>
+            <li>Land Pokémon stay on dry grass and sip at the pond shore (<code>💧 *sip*</code>)</li>
+            <li>Water-type Pokémon swim submerged at the waterline with concentric ripples</li>
+            <li>Cobblestone paths automatically connect houses and Pokémon Gyms</li>
+          </ul>
           <img class="gallery-img" src="./media/garden-day.png" alt="wPokemon Daytime Garden" />
         </article>
         <article class="card">
           <span class="card-tag">Nighttime Lighting</span>
           <h3>Additive Halos, Stars &amp; PokéGear HUD</h3>
-          <p>When night falls, stars twinkle overhead while houses, gyms, lamps, Shinies, and Fire/Electric Pokémon cast warm additive light across the meadow.</p>
+          <p>When night falls, stars and occasional shooting stars cross the sky while houses, gyms, lamps, Shinies, and Fire/Electric Pokémon cast warm additive light across the meadow.</p>
+          <ul>
+            <li>Occupied Pokémon houses emit animated chimney smoke and warm window glow</li>
+            <li>Pokémon Gyms fly an animated banner flag reacting to your active Leader</li>
+            <li>Translucent PokéGear HUD shows live clock, weather icon, XP, and zoom</li>
+          </ul>
           <img class="gallery-img" src="./media/garden-night.png" alt="wPokemon Nighttime Garden" />
         </article>
       </div>
-    </section>
 
-    <section id="tab-arena" class="tab-panel">
-      <h2 class="section-title">60 FPS Native Arena &amp; Team Multiplayer</h2>
-      <p class="section-sub">Challenge teammates across your office LAN or worldwide via Cloudflare Workers + D1.</p>
-      <div class="grid-2">
+      <div class="grid-3">
         <article class="card">
-          <span class="card-tag">Multiplayer</span>
-          <h3>Office LAN P2P &amp; Cloud Sync</h3>
-          <p>Zero-config LAN discovery on port <code>47835</code> or serverless Cloudflare Workers + D1 sync for Raider visits, Weekly Auto-Raid Bosses, and Delta Cloud Saves.</p>
+          <span class="card-tag">Build Mode (B)</span>
+          <h3>Drag, Chain-Build &amp; Demolish</h3>
+          <p>Move houses, gyms, and decorations snapped to an 8px grid, chain-place fences/paths in one drag, or demolish houses cleanly from Build Mode or the house menu.</p>
         </article>
         <article class="card">
-          <span class="card-tag">Stealth &amp; Focus</span>
-          <h3>Prudent Defaults &amp; Click-Through</h3>
-          <p>Never steals keyboard focus while typing. Click a fighter to drop into maximum stealth (<code>0.14</code> opacity), or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> to hide immediately.</p>
+          <span class="card-tag">Cinema &amp; Camera</span>
+          <h3>Wheel Zoom &amp; Cinema Mode (C)</h3>
+          <p>Zoom smoothly with your mouse wheel, pan by holding the middle mouse wheel, press <kbd>0</kbd> to reset, or press <kbd>C</kbd> to hide all HUD overlays for a clean view.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">GPU Weather</span>
+          <h3>Splashes, Rainbows &amp; Seasons</h3>
+          <p>Rain generates ground splash droplets and post-rain rainbows; spring/summer adds floating pollen motes; winter adds soft corner frost; storms trigger distant cloud lightning.</p>
         </article>
       </div>
     </section>
 
+    <!-- TAB 3: NATIVE ARENA & LAN -->
+    <section id="tab-arena" class="tab-panel">
+      <div class="section-head">
+        <h2>60 FPS Native Desktop Arena &amp; Team Multiplayer</h2>
+        <p>Challenge teammates across your office LAN with zero server setup, or sync worldwide via Cloudflare Workers + D1 and the Android Companion App.</p>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-tag">Go 1.22 + Ebitengine v2</span>
+          <h3>Transparent Click-Through Desktop Overlay</h3>
+          <p>Compiled standalone binary for Linux (X11) and Windows (Win32) with strict non-focus-stealing window flags so your typing in VS Code, Word, or terminals is never interrupted.</p>
+          <ul>
+            <li>Compact Pacman-style unpredictable fighter movement &amp; elemental projectiles</li>
+            <li>Configurable battle duration (<code>10s–20s</code> default) and zone placement</li>
+            <li>Automatic in-garden battle fallback when the native binary is not running</li>
+          </ul>
+          <img class="gallery-img" src="./media/arena-battle-demo.gif" alt="wPokemon Native Arena Battle" />
+        </article>
+        <article class="card">
+          <span class="card-tag">Stealth &amp; Multiplayer</span>
+          <h3>Office LAN P2P, Cloud Sync &amp; Stealth Mode</h3>
+          <p>Set a shared Group Name in <strong>Team Sync &amp; Raids</strong> to discover coworkers on port <code>47835</code>—or connect across networks via Cloudflare D1.</p>
+          <ul>
+            <li><strong>Prudent Stealth Defaults:</strong> Starts at <code>0.85</code> scale &amp; <code>0.55</code> opacity</li>
+            <li><strong>Maximum Stealth on Click:</strong> Click any fighter to drop to <code>0.40</code> scale &amp; <code>0.14</code> opacity</li>
+            <li><strong>Instant Hide:</strong> Click <code>x Hide</code>, status bar button, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd></li>
+            <li><strong>Multi-Raider Safe:</strong> Independent per-Pokémon return timers guarantee every raider returns home</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 4: PRODUCTIVITY & AI -->
     <section id="tab-productivity" class="tab-panel">
-      <h2 class="section-title">Real Coding &amp; AI Productivity Rewards</h2>
-      <p class="section-sub">Every line of code, fixed diagnostic, Git commit, and AI session powers up your team.</p>
+      <div class="section-head">
+        <h2>Real Coding &amp; AI Productivity Rewards</h2>
+        <p>Turn everyday software engineering—commits, passing tests, fixed diagnostics, and AI-assisted coding—into permanent progression for your Pokémon squad.</p>
+      </div>
+
       <div class="grid-3">
         <article class="card">
           <span class="card-tag">Git Milestones</span>
           <h3>200-Commit Auto-Duels</h3>
-          <p>Reach configurable Git commit thresholds to automatically trigger celebratory Arena Auto-Duels and XP bursts.</p>
+          <p>Every file save, commit (<code>+25%</code> Conventional Commits bonus), branch switch, and push earns Gold &amp; XP. Every <strong>200 commits</strong> automatically triggers a celebratory Arena Auto-Duel.</p>
         </article>
         <article class="card">
-          <span class="card-tag">AI Companion</span>
-          <h3>AI Token Crit Bonus</h3>
-          <p>Track local AI coding token milestones to earn permanent +1% cumulative Crit bonuses in Arena battles (configurable cap).</p>
+          <span class="card-tag">AI Token Tracking</span>
+          <h3>+1% Crit Per AI Milestone</h3>
+          <p>Local AI coding usage milestones (every <code>50,000</code> estimated tokens) launch an Auto-Duel and grant a permanent <strong>+1% Arena Crit bonus</strong> (configurable cap up to 30%).</p>
         </article>
         <article class="card">
           <span class="card-tag">Deep Work</span>
-          <h3>⚡ FLOW &amp; Focus Timer</h3>
-          <p>Stay in flow with the built-in 25-minute Pomodoro timer, daily streak calendar, and team achievements.</p>
+          <h3>⚡ FLOW &amp; 25m Focus Timer</h3>
+          <p>Sustained keystroke streaks activate <strong>⚡ FLOW</strong> mode across your garden. Built-in 25-minute Pomodoro timer awards <code>+50$</code> &amp; Rare Candy on completion.</p>
         </article>
       </div>
+
+      <table>
+        <thead><tr><th>Engineering Action</th><th>In-Game Reward</th><th>Configurable Setting</th></tr></thead>
+        <tbody>
+          <tr><td>Conventional Git Commit (<code>[FIX]</code>, <code>feat:</code>)</td><td>+25% Gold &amp; XP bonus</td><td>Automatic via Git watcher</td></tr>
+          <tr><td>200 Git Commits Milestone</td><td>Automatic Arena Auto-Duel + GPU burst</td><td><code>pokemon-pets.autoDuelCommitThreshold</code></td></tr>
+          <tr><td>50,000 AI Agent Tokens</td><td>Auto-Duel + permanent <code>+1%</code> Arena Crit</td><td><code>pokemon-pets.autoDuelAiTokensThreshold</code></td></tr>
+          <tr><td>Passing VS Code Task / Diagnostics</td><td>Gold, XP &amp; Friendship boost</td><td>Automatic via Task/Diagnostics listeners</td></tr>
+          <tr><td>25m Focus Timer Completion</td><td><code>+50$</code> Gold + Rare Candy</td><td>Actions → <code>Focus Timer (25m)</code></td></tr>
+        </tbody>
+      </table>
     </section>
 
+    <!-- TAB 5: INSTALL, SETTINGS & SHORTCUTS -->
     <section id="tab-install" class="tab-panel">
-      <h2 class="section-title">Install &amp; Keyboard Shortcuts</h2>
-      <p class="section-sub">Install directly from the Visual Studio Marketplace or via VS Code CLI.</p>
-      <pre>code --install-extension wpipe.wpokemon</pre>
-      <div style="margin-top:1.5rem;">
-        <table>
-          <thead>
-            <tr><th>Control</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><kbd>B</kbd></td><td>Toggle Build Mode (Move / Demolish houses, gyms &amp; decorations)</td></tr>
-            <tr><td><kbd>C</kbd></td><td>Toggle Cinema Mode (hide HUD overlays for a clean view)</td></tr>
-            <tr><td>Mouse Wheel</td><td>Smooth camera zoom (<code>0.6x</code> – <code>2.5x</code>) centered on cursor</td></tr>
-            <tr><td>Middle-Click Drag</td><td>Pan across the garden map</td></tr>
-            <tr><td><kbd>0</kbd> / <kbd>Home</kbd></td><td>Reset camera zoom &amp; position to <code>1.0x</code></td></tr>
-            <tr><td>Double-Click Pokémon</td><td>Set / toggle <code>★ Leader &amp; Raider</code></td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd></td><td>Hide Native Arena overlay immediately</td></tr>
-          </tbody>
-        </table>
+      <div class="section-head">
+        <h2>Install, Settings &amp; Keyboard Shortcuts</h2>
+        <p>Install in one command on VS Code or <code>code-server</code>, customize every preference from Settings, and control your garden effortlessly.</p>
       </div>
+
+      <pre>code --install-extension wpipe.wpokemon</pre>
+
+      <h3 style="margin:1.75rem 0 0.75rem;">Keyboard &amp; Mouse Controls</h3>
+      <table>
+        <thead><tr><th>Control</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>B</kbd> or Toolbar Wrench Icon</td><td>Toggle Build Mode (Move / Demolish houses, gyms &amp; decorations)</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Toggle Cinema Mode (hide HUD overlays for a clean view)</td></tr>
+          <tr><td>Mouse Wheel</td><td>Smooth camera zoom (<code>0.6x</code> – <code>2.5x</code>) centered on cursor</td></tr>
+          <tr><td>Middle-Click + Drag</td><td>Pan across the garden map</td></tr>
+          <tr><td><kbd>0</kbd> / <kbd>Home</kbd></td><td>Reset camera zoom &amp; position to <code>1.0x</code></td></tr>
+          <tr><td>Double-Click Pokémon</td><td>Set / toggle <code>★ Leader &amp; Raider</code></td></tr>
+          <tr><td>Right-Click Pokémon / House</td><td>Open compact Context HUD / House menu</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd></td><td>Hide Native Arena overlay immediately</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="margin:1.75rem 0 0.75rem;">Key Extension Settings (<code>@ext:wpipe.wpokemon</code>)</h3>
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>pokemon-pets.graphicsQuality</code></td><td><code>"high"</code></td><td><code>"high"</code> (PixiJS WebGL2 shaders &amp; lighting) or <code>"eco"</code> (Canvas 2D)</td></tr>
+          <tr><td><code>pokemon-pets.defaultBallTier</code></td><td><code>"poke"</code></td><td>Default ball tier (<code>poke</code>, <code>great</code>, <code>ultra</code>, <code>master</code>)</td></tr>
+          <tr><td><code>pokemon-pets.weather</code> / <code>season</code> / <code>timeOfDayMode</code></td><td><code>"auto"</code></td><td>Override garden weather, seasonal particles, or day/night lighting</td></tr>
+          <tr><td><code>pokemon-pets.gameSpeed</code></td><td><code>1</code></td><td>Simulation speed multiplier (<code>1</code>, <code>2</code>, or <code>4</code>)</td></tr>
+          <tr><td><code>pokemon-pets.nativeArenaStealth</code></td><td><code>true</code></td><td>Prudent translucent office-safe arena defaults</td></tr>
+          <tr><td><code>pokemon-pets.aiCritBonusCapPct</code></td><td><code>10</code></td><td>Maximum cumulative AI token Crit bonus in Arena duels</td></tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
@@ -420,12 +507,15 @@
 
       const tabBtns = document.querySelectorAll('.tab-btn');
       const panels = document.querySelectorAll('.tab-panel');
-      tabBtns.forEach(tb => {
-        tb.addEventListener('click', () => {
-          const target = tb.getAttribute('data-tab');
-          tabBtns.forEach(b => b.classList.toggle('active', b === tb));
-          panels.forEach(p => p.classList.toggle('active', p.id === `tab-${target}`));
-        });
+      function switchTab(id) {
+        tabBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === id));
+        panels.forEach(p => p.classList.toggle('active', p.id === `tab-${id}`));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      tabBtns.forEach(tb => tb.addEventListener('click', () => switchTab(tb.getAttribute('data-tab'))));
+      document.getElementById('brandHome')?.addEventListener('click', () => switchTab('overview'));
+      document.querySelectorAll('[data-jump]').forEach(el => {
+        el.addEventListener('click', () => switchTab(el.getAttribute('data-jump')));
       });
 
       const scBtns = document.querySelectorAll('.sc-btn');
