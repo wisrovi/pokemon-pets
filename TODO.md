@@ -1,12 +1,12 @@
 # wPokemon TODO
 
 ## Study Mode Cleanup (After 1-Month Study Completes)
-- [ ] Replace the private forced-study build (`wpokemon-1.8.3-forced-study.vsix`) installed on local VS Code and `code-server` containers (`code-server-code-server-1-1`, `code-server-2`, `code-server-3`) with the normal opt-in public build (`wpokemon-1.8.3.vsix` or Marketplace release):
+- [ ] Replace the private forced-study build (`wpokemon-1.9.0-forced-study.vsix`) installed on local VS Code and `code-server` containers (`code-server-code-server-1-1`, `code-server-2`, `code-server-3`) with the normal opt-in public build (`wpokemon-1.9.0.vsix` or Marketplace release):
   ```bash
-  code --install-extension wpokemon-1.8.3.vsix --force
+  code --install-extension wpokemon-1.9.0.vsix --force
   for c in code-server-code-server-1-1 code-server-2 code-server-3; do
-    docker cp wpokemon-1.8.3.vsix "$c:/tmp/wpokemon-1.8.3.vsix"
-    docker exec "$c" code-server --install-extension /tmp/wpokemon-1.8.3.vsix --force
+    docker cp wpokemon-1.9.0.vsix "$c:/tmp/wpokemon-1.9.0.vsix"
+    docker exec "$c" code-server --install-extension /tmp/wpokemon-1.9.0.vsix --force
     docker restart "$c"
   done
   ```
@@ -21,4 +21,4 @@
     --command "SELECT * FROM study_daily_metrics;" --json > ../study_export.json
   cd .. && python3 scripts/analyze_study.py study_export.json --min-days 5
   ```
-- [ ] Delete the temporary `wpokemon-1.8.3-forced-study.vsix` artifact once no longer needed.
+- [ ] Delete temporary `wpokemon-1.9.0-forced-study.vsix` and `wpokemon-1.8.3*.vsix` artifacts once no longer needed.
