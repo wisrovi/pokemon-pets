@@ -1,0 +1,107 @@
+{
+  "environment": {
+    "node": "v22.20.0",
+    "cpus": 8
+  },
+  "lock_ablation": [
+    {
+      "concurrency": 2,
+      "use_lock": true,
+      "expected_updates": 70,
+      "persisted_updates": 70,
+      "lost_updates": 0,
+      "lost_rate_pct": 0,
+      "read_errors": 0,
+      "json_corrupted": false,
+      "elapsed_ms": 47.96,
+      "mean_lock_wait_ms": 0.271
+    },
+    {
+      "concurrency": 2,
+      "use_lock": false,
+      "expected_updates": 70,
+      "persisted_updates": 35,
+      "lost_updates": 35,
+      "lost_rate_pct": 50,
+      "read_errors": 22,
+      "json_corrupted": false,
+      "elapsed_ms": 75.27,
+      "mean_lock_wait_ms": 0
+    },
+    {
+      "concurrency": 4,
+      "use_lock": true,
+      "expected_updates": 140,
+      "persisted_updates": 140,
+      "lost_updates": 0,
+      "lost_rate_pct": 0,
+      "read_errors": 0,
+      "json_corrupted": false,
+      "elapsed_ms": 68.86,
+      "mean_lock_wait_ms": 0.423
+    },
+    {
+      "concurrency": 4,
+      "use_lock": false,
+      "expected_updates": 140,
+      "persisted_updates": 33,
+      "lost_updates": 107,
+      "lost_rate_pct": 76.43,
+      "read_errors": 32,
+      "json_corrupted": false,
+      "elapsed_ms": 76.61,
+      "mean_lock_wait_ms": 0
+    },
+    {
+      "concurrency": 8,
+      "use_lock": true,
+      "expected_updates": 280,
+      "persisted_updates": 280,
+      "lost_updates": 0,
+      "lost_rate_pct": 0,
+      "read_errors": 0,
+      "json_corrupted": false,
+      "elapsed_ms": 102.87,
+      "mean_lock_wait_ms": 0.992
+    },
+    {
+      "concurrency": 8,
+      "use_lock": false,
+      "expected_updates": 280,
+      "persisted_updates": 52,
+      "lost_updates": 228,
+      "lost_rate_pct": 81.43,
+      "read_errors": 88,
+      "json_corrupted": false,
+      "elapsed_ms": 98.59,
+      "mean_lock_wait_ms": 0
+    }
+  ],
+  "delta_vs_full_sync": [
+    {
+      "pet_count": 10,
+      "full_state_bytes": 1732,
+      "delta_payload_bytes": 110,
+      "bandwidth_reduction_pct": 93.65
+    },
+    {
+      "pet_count": 50,
+      "full_state_bytes": 8030,
+      "delta_payload_bytes": 110,
+      "bandwidth_reduction_pct": 98.63
+    },
+    {
+      "pet_count": 150,
+      "full_state_bytes": 20030,
+      "delta_payload_bytes": 110,
+      "bandwidth_reduction_pct": 99.45
+    }
+  ],
+  "lan_hub_heartbeat_latency": {
+    "trials": 30,
+    "mean_ms": 1.878,
+    "p50_ms": 0.782,
+    "p95_ms": 2.822,
+    "max_ms": 28.861
+  }
+}
