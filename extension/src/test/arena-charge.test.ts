@@ -1,0 +1,123 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import {
+    ARENA_GLOBAL_COOLDOWN_MS,
+    ArenaChargeTracker,
+    getArenaChargeThreshold,
+    getRarityVictoryBonus,
+} from '../arena-charge';
+import { SpriteCache } from '../sprite-cache';
+import { Pokemons } from '../game-data';
+
+describe('ArenaChargeTracker & Sprite Coins Economy', () => {
+    /**
+     * Validates that per-event anti-spam cooldowns block rapid commit+push farming
+     * while allowing steady coding events (Flow, tests, commits) to reach threshold.
+     */
+    it('enforces per-event anti-spam cooldowns on commit and push', () => {
+        const tracker = new ArenaChargeTracker(0);
+        const t0 = 1_000_000;
+
+        // First commit + push grants 20 + 15 = 35
+        expect(tracker.recordEvent('commit', t0)).toBe(20);
+        expect(tracker.recordEvent('push', t0)).toBe(15);
+
+        // Immediate commit+push spam 10s later grants 0
+        expect(tracker.recordEvent('commit', t0 + 10_000)).toBe(0);
+        expect(tracker.recordEvent('push', t0 + 10_000)).toBe(0);
+        expect(tracker.getCharge()).toBe(35);
+
+        // 6 minutes later: commit cooldown (5m) expired, push cooldown (15m) still active
+        expect(tracker.recordEvent('commit', t0 + 6 * 60_000)).toBe(20);
+        expect(tracker.recordEvent('push', t0 + 6 * 60_000)).toBe(0);
+        expect(tracker.getCharge()).toBe(55);
+    });
+
+    /**
+     * Validates rarity-scaled Arena Charge thresholds (100/130/160) and the
+     * 15-minute global cooldown between passive duels.
+     */
+    it('enforces rarity thresholds and 15-minute global duel cooldown', () => {
+        expect(getArenaChargeThreshold('base')).toBe(100);
+        expect(getArenaChargeThreshold('rare')).toBe(130);
+        expect(getArenaChargeThreshold('legendary')).toBe(160);
+
+        const tracker = new ArenaChargeTracker(140);
+        const t0 = 5_000_000;
+
+        // Enough for rare (130), not enough for legendary (160)
+        expect(tracker.canLaunchDuel('legendary', t0)).toBe(false);
+        expect(tracker.consumeForDuel('rare', t0)).toBe(true);
+        expect(tracker.getCharge()).toBe(10);
+
+        // Refill charge immediately, but global cooldown blocks back-to-back duel
+        tracker.recordEvent('task', t0 + 1_000);
+        tracker.recordEvent('ai', t0 + 1_000);
+        tracker.recordEvent('commit', t0 + 1_000);
+        tracker.recordEvent('errors', t0 + 1_000);
+        tracker.recordEvent('push', t0 + 1_000);
+        expect(tracker.getCharge()).toBe(110);
+        expect(tracker.canLaunchDuel('base', t0 + 2_000)).toBe(false);
+
+        // After 15 minutes, duel is allowed
+        expect(tracker.consumeForDuel('base', t0 + ARENA_GLOBAL_COOLDOWN_MS + 1)).toBe(true);
+    });
+
+    /**
+     * Validates passive Sprite Coin & combat multiplier rewards by Raider rarity tier.
+     */
+    it('scales Sprite Coin rewards and combat multipliers by rarity tier', () => {
+        expect(getRarityVictoryBonus('base').spriteCoins).toBe(1);
+        expect(getRarityVictoryBonus('uncommon', () => 0.1).spriteCoins).toBe(2);
+        expect(getRarityVictoryBonus('uncommon', () => 0.9).spriteCoins).toBe(1);
+        expect(getRarityVictoryBonus('rare').spriteCoins).toBe(2);
+        const leg = getRarityVictoryBonus('legendary');
+        expect(leg.spriteCoins).toBe(3);
+        expect(leg.bossDamageMultiplier).toBe(1.5);
+    });
+
+    /**
+     * Validates that SpriteCache downloads a sprite once and serves subsequent
+     * checks directly from disk without re-fetching.
+     */
+    it('downloads and caches extended sprites locally on demand', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpokemon-sprite-cache-'));
+        try {
+            const cache = new SpriteCache(tmpDir);
+            const fetcher = vi.fn(async () => Buffer.alloc(128, 1));
+
+            expect(cache.hasCachedSprite('rayquaza')).toBe(false);
+            const p1 = await cache.ensureSpriteCached('rayquaza', '0384', fetcher);
+            expect(p1).not.toBeNull();
+            expect(cache.hasCachedSprite('rayquaza')).toBe(true);
+            expect(cache.listCachedSprites()).toContain('rayquaza');
+            expect(fetcher).toHaveBeenCalledTimes(1);
+
+            // Second call hits local cache
+            const p2 = await cache.ensureSpriteCached('rayquaza', '0384', fetcher);
+            expect(p2).toBe(p1);
+            expect(fetcher).toHaveBeenCalledTimes(1);
+        } finally {
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+        }
+    });
+
+    /**
+     * Validates that Gen 6-8 starters are active in Pokemons and have offline
+     * spritesheets present in extension/media/sprites/pokemons/.
+     */
+    it('includes Gen 6-8 starters with bundled offline spritesheets', () => {
+        const spritesDir = path.resolve(__dirname, '../../media/sprites/pokemons');
+        for (const gen of ['generation 6', 'generation 7', 'generation 8']) {
+            expect(Pokemons[gen]?.length).toBeGreaterThanOrEqual(3);
+            for (const sp of Pokemons[gen]) {
+                for (const form of sp.forms) {
+                    const filePath = path.join(spritesDir, `${form.sprite}.png`);
+                    expect(fs.existsSync(filePath), `Missing sprite: ${filePath}`).toBe(true);
+                }
+            }
+        }
+    });
+});
