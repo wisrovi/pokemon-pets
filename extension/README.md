@@ -2,7 +2,19 @@
 
 <div align="center">
 
-**Turn every line of code into an adventure with your team!** Collect, evolve, build pixel-art gardens, and watch your coworkers' Pokémon clash in **live 60 FPS transparent desktop battles** for **500-coin wagers** — with zero focus stealing, office-friendly **Stealth Mode**, zero-setup **Office LAN P2P**, and optional Cloudflare Workers + D1 sync.
+**Turn every line of code into a living adventure!** Build a **PixiJS WebGL2 2.5D Pokémon garden** inside VS Code, earn XP and Auto-Duels from your Git commits and AI token milestones, and watch your coworkers' Pokémon clash in **live 60 FPS transparent desktop battles** for **500-coin wagers** — with zero focus stealing, office-friendly **Stealth Mode**, zero-setup **Office LAN P2P**, and optional Cloudflare Workers + D1 sync.
+
+🌐 **Product Website:** [wpokemon.wisrovi.dev](https://wpokemon.wisrovi.dev/) · 📦 **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)
+
+### PixiJS WebGL2 2.5D Garden (Day, Night & Dynamic Lighting)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/garden-webgl2-demo.gif" alt="wPokemon PixiJS WebGL2 2.5D Garden Demo" width="680" />
+</p>
+
+| Daytime Parallax, GLSL Pond & Cobblestone Paths | Nighttime Additive Lighting, Stars & PokéGear HUD |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/garden-day.png" alt="wPokemon Daytime WebGL2 Garden" width="420" /> | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/garden-night.png" alt="wPokemon Nighttime Dynamic Lighting" width="420" /> |
 
 ### Live Desktop Battle Arena (60 FPS · Zero Focus Steal)
 
@@ -11,10 +23,6 @@
 </p>
 
 *Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Click any Pokémon mid-fight to drop to maximum stealth (`0.14` opacity), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
-
-![wPokemon](https://i.ibb.co/Z1wDcvzK/pokegif1.gif)
-<br>
-![wPokemon](https://i.ibb.co/fY5VDhDX/pokegif2.gif)
 
 </div>
 
