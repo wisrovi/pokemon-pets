@@ -879,9 +879,14 @@ class PokemonCharacter extends Character {
             : specie.toLowerCase().replaceAll(' ', '_');
         const spriteSize = typeof config.spriteSize === 'number' ? config.spriteSize : 32;
         const isWildOnly = spriteName === 'meowth' || spriteName === 'golbat';
-        config.image = spriteName.includes('/')
-            ? `${spriteName}.png`
-            : `${isWildOnly ? 'wild-pokemons' : 'pokemons'}/${spriteName}.png`;
+        const overrideUri = (typeof window !== 'undefined' && window.__spriteUriOverrides)
+            ? window.__spriteUriOverrides[spriteName]
+            : undefined;
+        config.image = overrideUri
+            ? overrideUri
+            : spriteName.includes('/')
+                ? `${spriteName}.png`
+                : `${isWildOnly ? 'wild-pokemons' : 'pokemons'}/${spriteName}.png`;
         if (typeof config.size !== 'object') { config.size = new Vec2(spriteSize); }
         if (typeof config.animations !== 'object') { config.animations = PokemonAnimations.DEFAULT; }
 
