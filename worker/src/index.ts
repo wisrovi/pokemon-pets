@@ -13,6 +13,7 @@ export interface WorkerEnv {
     DB: D1DatabaseLike;
     RAIDER_COOLDOWN_SECONDS?: string;
     MAX_EVENTS_PER_DAY?: string;
+    STUDY_ADMIN_KEY?: string;
 }
 
 const BOSS_ROSTER = [
@@ -140,6 +141,10 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             return jsonResponse({ error: 'Unknown arena binary' }, 404);
         }
         return Response.redirect(`https://github.com/wisrovi/pokemon-pets/raw/main/arena-native/${binary}`, 302);
+    }
+
+    if (path.startsWith('/api/study/')) {
+        return handleStudyRequest(request, env, url, path, nowMs);
     }
 
     const auth = await authenticate(request, env);
@@ -423,6 +428,311 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
 
         const etag = bumpTeamVersion(teamCode, nowMs);
         return jsonResponse({ ok: true, tournament: { team_code: teamCode, day_key: dayKey, winner_id: top.id, winner_name: top.display_name, summary }, etag });
+    }
+
+    return jsonResponse({ error: 'Not found' }, 404);
+}
+
+// ── Controlled Productivity Study Endpoints ──────────────────────────
+async function handleStudyRequest(
+    request: Request,
+    env: WorkerEnv,
+    url: URL,
+    path: string,
+    nowMs: number,
+): Promise<Response> {
+    if (path === '/api/study/config' && request.method === 'GET') {
+        const participantId = sanitizeId(url.searchParams.get('participantId'), 64);
+        const defaultRow = await env.DB.prepare('SELECT default_config_json, study_mode FROM study_assignments WHERE participant_id = ?')
+            .bind('DEFAULT').first<{ default_config_json: string; study_mode: string }>();
+        let globalDefaultConfig: Record<string, unknown> = {};
+        if (defaultRow?.default_config_json) {
+            try { globalDefaultConfig = JSON.parse(defaultRow.default_config_json); } catch { globalDefaultConfig = {}; }
+        }
+
+        const defaultStudyMode = defaultRow?.study_mode === 'baseline' ? 'baseline' : 'normal';
+
+        if (!participantId) {
+            return jsonResponse({ enrolled: false, studyMode: defaultStudyMode, defaultConfig: globalDefaultConfig });
+        }
+
+        const row = await env.DB.prepare('SELECT * FROM study_assignments WHERE participant_id = ?')
+            .bind(participantId).first<Record<string, unknown>>();
+        if (!row) {
+            const etag = `"study-unreg-${participantId}-${defaultStudyMode}"`;
+            if (request.headers.get('If-None-Match') === etag) {
+                return new Response(null, { status: 304, headers: { 'Access-Control-Allow-Origin': '*', ETag: etag } });
+            }
+            return jsonResponse({ enrolled: false, studyMode: defaultStudyMode, defaultConfig: globalDefaultConfig }, 200, { ETag: etag });
+        }
+
+        let userDefaultConfig = { ...globalDefaultConfig };
+        if (typeof row.default_config_json === 'string' && row.default_config_json !== '{}') {
+            try { userDefaultConfig = { ...userDefaultConfig, ...JSON.parse(row.default_config_json) }; } catch { /* ignore */ }
+        }
+
+        const optedOut = Number(row.opted_out ?? 0) === 1;
+        const completed = row.completed_at !== null && row.completed_at !== undefined;
+        const effectiveMode = (optedOut || completed) ? 'normal' : String(row.study_mode ?? 'normal');
+        const etag = `"study-${participantId}-${row.updated_at ?? 0}-${effectiveMode}"`;
+        if (request.headers.get('If-None-Match') === etag) {
+            return new Response(null, { status: 304, headers: { 'Access-Control-Allow-Origin': '*', ETag: etag } });
+        }
+
+        return jsonResponse({
+            enrolled: true,
+            participantId,
+            cohort: String(row.cohort ?? 'AB'),
+            studyMode: effectiveMode,
+            phase: Number(row.phase ?? 1),
+            targetActiveDays: Number(row.target_active_days ?? 10),
+            activeDaysPhase1: Number(row.active_days_phase1 ?? 0),
+            activeDaysPhase2: Number(row.active_days_phase2 ?? 0),
+            optedOut,
+            completed,
+            defaultConfig: userDefaultConfig,
+        }, 200, { ETag: etag });
+    }
+
+    if (path === '/api/study/enroll' && request.method === 'POST') {
+        let body: { participantId?: string; isExistingUser?: boolean; optOut?: boolean };
+        try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }
+        const participantId = sanitizeId(body.participantId ?? '', 64);
+        if (!participantId || participantId === 'DEFAULT') {
+            return jsonResponse({ error: 'Invalid participantId' }, 400);
+        }
+
+        const existing = await env.DB.prepare('SELECT * FROM study_assignments WHERE participant_id = ?')
+            .bind(participantId).first<Record<string, unknown>>();
+
+        if (body.optOut === true) {
+            if (existing) {
+                await env.DB.prepare('UPDATE study_assignments SET opted_out = 1, study_mode = ?, updated_at = ? WHERE participant_id = ?')
+                    .bind('normal', nowMs, participantId).run();
+            }
+            return jsonResponse({ ok: true, enrolled: Boolean(existing), optedOut: true, studyMode: 'normal' });
+        }
+
+        if (existing) {
+            const optedOut = Number(existing.opted_out ?? 0) === 1;
+            const completed = existing.completed_at !== null && existing.completed_at !== undefined;
+            if (optedOut) {
+                // Allow re-enrolling if user opted back in via command palette
+                await env.DB.prepare('UPDATE study_assignments SET opted_out = 0, updated_at = ? WHERE participant_id = ?')
+                    .bind(nowMs, participantId).run();
+            }
+            const effectiveMode = completed ? 'normal' : String(existing.study_mode ?? 'normal');
+            return jsonResponse({
+                ok: true,
+                enrolled: true,
+                participantId,
+                cohort: String(existing.cohort ?? 'AB'),
+                studyMode: effectiveMode,
+                phase: Number(existing.phase ?? 1),
+                targetActiveDays: Number(existing.target_active_days ?? 10),
+                activeDaysPhase1: Number(existing.active_days_phase1 ?? 0),
+                activeDaysPhase2: Number(existing.active_days_phase2 ?? 0),
+                optedOut: false,
+                completed,
+            });
+        }
+
+        // Balance AB vs BA 50/50 across active participants
+        const counts = await env.DB.prepare(
+            "SELECT cohort, COUNT(*) as cnt FROM study_assignments WHERE participant_id != 'DEFAULT' AND opted_out = 0 GROUP BY cohort"
+        ).all<{ cohort: string; cnt: number }>();
+        let abCount = 0;
+        let baCount = 0;
+        for (const r of counts.results ?? []) {
+            if (r.cohort === 'AB') { abCount = Number(r.cnt ?? 0); }
+            if (r.cohort === 'BA') { baCount = Number(r.cnt ?? 0); }
+        }
+        const cohort = abCount <= baCount ? 'AB' : 'BA';
+        const initialMode = cohort === 'AB' ? 'normal' : 'baseline';
+        const isExistingUser = body.isExistingUser ? 1 : 0;
+
+        await env.DB.prepare(
+            `INSERT INTO study_assignments (
+                participant_id, cohort, study_mode, phase, target_active_days,
+                active_days_phase1, active_days_phase2, is_existing_user, opted_out,
+                default_config_json, enrolled_at, updated_at
+            ) VALUES (?, ?, ?, 1, 10, 0, 0, ?, 0, '{}', ?, ?)`
+        ).bind(participantId, cohort, initialMode, isExistingUser, nowMs, nowMs).run();
+
+        return jsonResponse({
+            ok: true,
+            enrolled: true,
+            participantId,
+            cohort,
+            studyMode: initialMode,
+            phase: 1,
+            targetActiveDays: 10,
+            activeDaysPhase1: 0,
+            activeDaysPhase2: 0,
+            optedOut: false,
+            completed: false,
+        });
+    }
+
+    if (path === '/api/study/sync' && request.method === 'POST') {
+        let body: {
+            participantId?: string;
+            deviceId?: string;
+            dayKey?: string;
+            studyMode?: string;
+            delta?: Record<string, number>;
+        };
+        try { body = await request.json(); } catch { return jsonResponse({ error: 'Invalid JSON' }, 400); }
+
+        const participantId = sanitizeId(body.participantId ?? '', 64);
+        const deviceId = sanitizeId(body.deviceId ?? 'default', 40) || 'default';
+        const dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dayKey ?? '')) ? String(body.dayKey) : getDayKey(nowMs);
+        if (!participantId || participantId === 'DEFAULT') {
+            return jsonResponse({ error: 'Invalid participantId' }, 400);
+        }
+
+        const assignment = await env.DB.prepare('SELECT * FROM study_assignments WHERE participant_id = ?')
+            .bind(participantId).first<Record<string, unknown>>();
+        if (!assignment || Number(assignment.opted_out ?? 0) === 1) {
+            return jsonResponse({ ok: false, error: 'Participant not enrolled or opted out' }, 403);
+        }
+
+        const cohort = String(assignment.cohort ?? 'AB');
+        const currentPhase = Number(assignment.phase ?? 1);
+        const targetActiveDays = Math.max(1, Number(assignment.target_active_days ?? 10));
+        const completed = assignment.completed_at !== null && assignment.completed_at !== undefined;
+        const authoritativeMode = completed ? 'normal' : String(assignment.study_mode ?? 'normal');
+        const reportedMode = (body.studyMode === 'baseline' || body.studyMode === 'normal') ? body.studyMode : authoritativeMode;
+
+        const d = body.delta ?? {};
+        const clamp = (v: unknown, max = 100_000) => Math.max(0, Math.min(max, Math.floor(Number(v ?? 0) || 0)));
+
+        const commitsTotal = clamp(d.commitsTotal, 500);
+        const conventionalCommits = clamp(d.conventionalCommits, 500);
+        const pushesTotal = clamp(d.pushesTotal, 500);
+        const savesCount = clamp(d.savesCount, 5000);
+        const filesChanged = clamp(d.filesChanged, 5000);
+        const linesChanged = clamp(d.linesChanged, 200_000);
+        const tasksPassed = clamp(d.tasksPassed, 500);
+        const tasksFailed = clamp(d.tasksFailed, 500);
+        const errorsCleared = clamp(d.errorsCleared, 500);
+        const flowTicks = clamp(d.flowTicks, 1440);
+        const activeTicks = clamp(d.activeTicks, 1440);
+        const aiEstimatedTokens = clamp(d.aiEstimatedTokens, 5_000_000);
+        const shadowDuels = clamp(d.shadowDuels, 500);
+        const webviewOpenSeconds = clamp(d.webviewOpenSeconds, 86_400);
+
+        await env.DB.prepare(
+            `INSERT INTO study_daily_metrics (
+                participant_id, device_id, day_key, study_mode, cohort,
+                commits_total, conventional_commits, pushes_total, saves_count,
+                files_changed, lines_changed, tasks_passed, tasks_failed, errors_cleared,
+                flow_ticks, active_ticks, ai_estimated_tokens, shadow_duels, webview_open_seconds,
+                is_active_day, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            ON CONFLICT(participant_id, device_id, day_key, study_mode) DO UPDATE SET
+                commits_total = commits_total + excluded.commits_total,
+                conventional_commits = conventional_commits + excluded.conventional_commits,
+                pushes_total = pushes_total + excluded.pushes_total,
+                saves_count = saves_count + excluded.saves_count,
+                files_changed = files_changed + excluded.files_changed,
+                lines_changed = lines_changed + excluded.lines_changed,
+                tasks_passed = tasks_passed + excluded.tasks_passed,
+                tasks_failed = tasks_failed + excluded.tasks_failed,
+                errors_cleared = errors_cleared + excluded.errors_cleared,
+                flow_ticks = flow_ticks + excluded.flow_ticks,
+                active_ticks = active_ticks + excluded.active_ticks,
+                ai_estimated_tokens = MAX(ai_estimated_tokens, excluded.ai_estimated_tokens),
+                shadow_duels = shadow_duels + excluded.shadow_duels,
+                webview_open_seconds = webview_open_seconds + excluded.webview_open_seconds,
+                updated_at = excluded.updated_at`
+        ).bind(
+            participantId, deviceId, dayKey, reportedMode, cohort,
+            commitsTotal, conventionalCommits, pushesTotal, savesCount,
+            filesChanged, linesChanged, tasksPassed, tasksFailed, errorsCleared,
+            flowTicks, activeTicks, aiEstimatedTokens, shadowDuels, webviewOpenSeconds,
+            nowMs
+        ).run();
+
+        // Recompute is_active_day across all devices for this participant/day/mode
+        const daySum = await env.DB.prepare(
+            'SELECT SUM(active_ticks) as act, SUM(commits_total) as cmts FROM study_daily_metrics WHERE participant_id = ? AND day_key = ? AND study_mode = ?'
+        ).bind(participantId, dayKey, reportedMode).first<{ act: number; cmts: number }>();
+        const isActiveDay = (Number(daySum?.act ?? 0) >= 15 || Number(daySum?.cmts ?? 0) >= 1) ? 1 : 0;
+        await env.DB.prepare(
+            'UPDATE study_daily_metrics SET is_active_day = ? WHERE participant_id = ? AND day_key = ? AND study_mode = ?'
+        ).bind(isActiveDay, participantId, dayKey, reportedMode).run();
+
+        // Count distinct active days per mode
+        const phase1Mode = cohort === 'AB' ? 'normal' : 'baseline';
+        const phase2Mode = cohort === 'AB' ? 'baseline' : 'normal';
+        const p1Res = await env.DB.prepare(
+            'SELECT COUNT(DISTINCT day_key) as cnt FROM study_daily_metrics WHERE participant_id = ? AND study_mode = ? AND is_active_day = 1'
+        ).bind(participantId, phase1Mode).first<{ cnt: number }>();
+        const p2Res = await env.DB.prepare(
+            'SELECT COUNT(DISTINCT day_key) as cnt FROM study_daily_metrics WHERE participant_id = ? AND study_mode = ? AND is_active_day = 1'
+        ).bind(participantId, phase2Mode).first<{ cnt: number }>();
+
+        const activeDaysPhase1 = Number(p1Res?.cnt ?? 0);
+        const activeDaysPhase2 = Number(p2Res?.cnt ?? 0);
+
+        let nextPhase = currentPhase;
+        let nextMode = authoritativeMode;
+        let justSwitched = false;
+        let justCompleted = false;
+
+        if (!completed && currentPhase === 1 && activeDaysPhase1 >= targetActiveDays) {
+            nextPhase = 2;
+            nextMode = phase2Mode;
+            justSwitched = true;
+            await env.DB.prepare(
+                'UPDATE study_assignments SET phase = 2, study_mode = ?, active_days_phase1 = ?, active_days_phase2 = ?, switched_at = ?, updated_at = ? WHERE participant_id = ?'
+            ).bind(nextMode, activeDaysPhase1, activeDaysPhase2, nowMs, nowMs, participantId).run();
+        } else if (!completed && currentPhase === 2 && activeDaysPhase2 >= targetActiveDays) {
+            nextMode = 'normal';
+            justCompleted = true;
+            await env.DB.prepare(
+                'UPDATE study_assignments SET study_mode = ?, active_days_phase1 = ?, active_days_phase2 = ?, completed_at = ?, updated_at = ? WHERE participant_id = ?'
+            ).bind('normal', activeDaysPhase1, activeDaysPhase2, nowMs, nowMs, participantId).run();
+        } else {
+            await env.DB.prepare(
+                'UPDATE study_assignments SET active_days_phase1 = ?, active_days_phase2 = ?, updated_at = ? WHERE participant_id = ?'
+            ).bind(activeDaysPhase1, activeDaysPhase2, nowMs, participantId).run();
+        }
+
+        return jsonResponse({
+            ok: true,
+            studyMode: nextMode,
+            phase: nextPhase,
+            targetActiveDays,
+            activeDaysPhase1,
+            activeDaysPhase2,
+            justSwitched,
+            justCompleted,
+            completed: completed || justCompleted,
+        });
+    }
+
+    if (path === '/api/study/overview' && request.method === 'GET') {
+        if (env.STUDY_ADMIN_KEY) {
+            const provided = request.headers.get('X-Study-Admin-Key') ?? url.searchParams.get('key') ?? '';
+            if (provided !== env.STUDY_ADMIN_KEY) {
+                return jsonResponse({ error: 'Unauthorized' }, 401);
+            }
+        }
+        const participants = await env.DB.prepare(
+            "SELECT participant_id, cohort, study_mode, phase, target_active_days, active_days_phase1, active_days_phase2, is_existing_user, opted_out, enrolled_at, switched_at, completed_at FROM study_assignments WHERE participant_id != 'DEFAULT' ORDER BY enrolled_at DESC"
+        ).all<Record<string, unknown>>();
+        const rows = participants.results ?? [];
+        const ab = rows.filter(r => r.cohort === 'AB' && Number(r.opted_out ?? 0) === 0).length;
+        const ba = rows.filter(r => r.cohort === 'BA' && Number(r.opted_out ?? 0) === 0).length;
+        const completed = rows.filter(r => r.completed_at !== null && r.completed_at !== undefined).length;
+        return jsonResponse({
+            totalEnrolled: rows.length,
+            activeCohorts: { AB: ab, BA: ba },
+            completedCount: completed,
+            participants: rows,
+        });
     }
 
     return jsonResponse({ error: 'Not found' }, 404);
