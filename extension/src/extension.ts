@@ -110,6 +110,7 @@ import {
 } from './achievements';
 import { log, setLogSink } from './log';
 import { WindowSession } from './window-session';
+import { StudyManager } from './study-manager';
 
 let config = vscode.workspace.getConfiguration('pokemon-pets');
 let webview: WebViewProvider;
@@ -132,9 +133,12 @@ let cloudSyncInterval: ReturnType<typeof setInterval> | undefined;
 let unifiedTickCounter = 0;
 let streakToastTimer: ReturnType<typeof setTimeout> | undefined;
 let dailyReminderTimer: ReturnType<typeof setTimeout> | undefined;
+let studyOptInTimer: ReturnType<typeof setTimeout> | undefined;
 let dayNightEnabled = false;
 let autoFeedEnabled = false;
 let gameSession: WindowSession | undefined;
+let studyManager: StudyManager | undefined;
+let hadCodingActivityThisTick = false;
 let ownershipRevision = 0;
 let shuttingDown = false;
 
@@ -356,6 +360,10 @@ function checkCommitAutoDuel(): void {
     const nextCount = (extensionGlobalState.get<number>('wpokemon.commitsSinceAutoDuel', 0) || 0) + 1;
     if (nextCount >= threshold) {
         void extensionGlobalState.update('wpokemon.commitsSinceAutoDuel', 0);
+        if (studyManager?.isBaselineMode()) {
+            studyManager.recordShadowDuel();
+            return;
+        }
         void vscode.window.showInformationMessage(`⚔ ${threshold} commits reached! Auto-launching Arena duel...`);
         void handleForceRaid();
     } else {
@@ -366,6 +374,8 @@ function checkCommitAutoDuel(): void {
 function evaluateAiMilestonesAndAutoDuel(): void {
     if (!canEditGame() || !extensionGlobalState) { return; }
     const aiEval = evaluateLocalAiFocus(extensionGlobalState.get<string>('wpokemon.aiFocusDay'));
+    studyManager?.recordAiTokens(aiEval.estimatedTokens);
+    if (studyManager?.isBaselineMode()) { return; }
     if (aiEval.dailyCoinsReward > 0) {
         void extensionGlobalState.update('wpokemon.aiFocusDay', aiEval.todayKey);
         saveManager.updateMoney(saveManager.save.money + aiEval.dailyCoinsReward);
@@ -402,16 +412,19 @@ function evaluateAiMilestonesAndAutoDuel(): void {
 /** Grants the git-commit reward (with Conventional Commit bonus) and shows a toast. */
 function handleGitCommitDetected(commitMessage?: string): void {
     if (!canEditGame()) { return; }
+    const isConv = isConventionalCommitMessage(commitMessage);
+    studyManager?.recordCommit(isConv);
     const cfg = getRewardsConfig();
     const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg, commitMessage);
     if (!reward) { return; }
-    applyReward(reward);
-    bumpProgress('commits');
-    cloudSync?.queueActivity({ commits: 1 });
-    const isConv = isConventionalCommitMessage(commitMessage);
-    vscode.window.showInformationMessage(
-        isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
-    );
+    if (!studyManager?.isBaselineMode()) {
+        applyReward(reward);
+        bumpProgress('commits');
+        cloudSync?.queueActivity({ commits: 1 });
+        vscode.window.showInformationMessage(
+            isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
+        );
+    }
     checkCommitAutoDuel();
 }
 
@@ -428,6 +441,8 @@ function handleGitBranchSwitchDetected(branchName: string): void {
 /** Grants the git-push reward and shows a toast naming the candy recipient. */
 function handleGitPushDetected(): void {
     if (!canEditGame()) { return; }
+    studyManager?.recordPush();
+    if (studyManager?.isBaselineMode()) { return; }
     const cfg = getRewardsConfig();
     const reward = rewardsTracker.onGitPush(saveManager.save.pets.length, cfg);
     if (!reward) { return; }
@@ -1141,28 +1156,58 @@ function ensureUnifiedTick(): void {
 
         // Keystroke Flow Mode evaluation
         const flow = flowTracker.evaluateWindow();
+        studyManager?.recordTick(
+            flow.inFlow,
+            hadCodingActivityThisTick,
+            webview.isWebviewVisible() ? 60 : 0,
+        );
+        hadCodingActivityThisTick = false;
+
         const focusPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
-        if (flow.inFlow && focusPet) {
-            grantPetXp(focusPet, flow.bonusXp);
-            saveManager.scheduleSave();
-            nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
+        if (!studyManager?.isBaselineMode()) {
+            if (flow.inFlow && focusPet) {
+                grantPetXp(focusPet, flow.bonusXp);
+                saveManager.scheduleSave();
+                nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
+            }
+            const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
+            webview.postMessage({
+                type: 'flow_state',
+                active: flow.inFlow,
+                velocity: flow.velocity,
+                showHud,
+                petName: focusPet?.name ?? '',
+                level: focusPet ? getPetLevel(focusPet) : 1,
+                xp: focusPet ? Math.max(0, Math.floor(focusPet.xp ?? 0)) : 0,
+            });
         }
-        const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
-        webview.postMessage({
-            type: 'flow_state',
-            active: flow.inFlow,
-            velocity: flow.velocity,
-            showHud,
-            petName: focusPet?.name ?? '',
-            level: focusPet ? getPetLevel(focusPet) : 1,
-            xp: focusPet ? Math.max(0, Math.floor(focusPet.xp ?? 0)) : 0,
-        });
 
         // Gym passive training & periodic NPC challenger defense
-        tickGyms();
+        if (!studyManager?.isBaselineMode()) {
+            tickGyms();
+            // Conservative Cloud Team Sync (focused window only, ETag cached)
+            void syncCloudTick();
+        }
 
-        // Conservative Cloud Team Sync (focused window only, ETag cached)
-        void syncCloudTick();
+        // Flush controlled study metrics every 15 ticks (~15 min)
+        if (unifiedTickCounter % 15 === 0 && studyManager?.isParticipating()) {
+            void studyManager.flushDelta().then(async res => {
+                if (!res) { return; }
+                if (res.justSwitched) {
+                    await webview.refreshViews();
+                    void vscode.window.showInformationMessage(
+                        `🔬 wPokemon Study Phase 2 started! Mode is now: ${res.studyMode === 'baseline' ? 'Control (Baseline)' : 'Normal (wPokemon Active)'}.`,
+                    );
+                } else if (res.justCompleted) {
+                    await webview.refreshViews();
+                    saveManager.updateMoney(saveManager.save.money + 1000);
+                    webview.postMessage({ type: 'money', value: saveManager.save.money });
+                    void vscode.window.showInformationMessage(
+                        '🎉 wPokemon 1-month Study completed! Thank you for participating — +1,000$ Researcher bonus added!',
+                    );
+                }
+            });
+        }
 
         // Calendar month rollover + achievement catch-all check
         ensureCalendarMonth();
@@ -2504,6 +2549,10 @@ async function syncCloudTick(force = false): Promise<void> {
 }
 
 async function handleForceRaid(message?: any): Promise<void> {
+    if (studyManager?.isBaselineMode()) {
+        studyManager.recordShadowDuel();
+        return;
+    }
     if (getSyncBackend() === 'lan') {
         const cfg = vscode.workspace.getConfiguration('pokemon-pets');
         const teamCode = (cfg.get<string>('teamCode', '') ?? '').trim();
@@ -3972,6 +4021,62 @@ export function activate(context: vscode.ExtensionContext): void {
     // Initialize webview provider (before the streak toast so the deferred
     // money refresh has a provider to talk to)
     webview = new WebViewProvider(context);
+    studyManager = new StudyManager(context.globalState);
+    webview.setBaselineProvider?.(() => {
+        if (!studyManager || !studyManager.isBaselineMode()) { return null; }
+        const st = studyManager.getRemoteState();
+        const activeDays = st.phase === 1 ? st.activeDaysPhase1 : st.activeDaysPhase2;
+        return {
+            active: true,
+            activeDays,
+            targetDays: st.targetActiveDays,
+            cohort: st.cohort,
+        };
+    });
+    // Non-blocking startup config refresh (stale-while-revalidate)
+    if (!process.env.VITEST) {
+        void (async () => {
+            if (!studyManager) { return; }
+            const prevBaseline = studyManager.isBaselineMode();
+            const st = await studyManager.refreshConfig();
+            const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+            await studyManager.applyRemoteDefaults(
+                st.defaultConfig,
+                key => {
+                    const inspected = cfg.inspect(key);
+                    return inspected?.globalValue !== undefined
+                        || inspected?.workspaceValue !== undefined
+                        || inspected?.workspaceFolderValue !== undefined;
+                },
+                (key, val) => cfg.update(key, val, vscode.ConfigurationTarget.Global),
+            );
+            if (prevBaseline !== studyManager.isBaselineMode()) {
+                await webview.refreshViews?.();
+            }
+            if (studyManager.getConsent() === 'unset' && !shuttingDown) {
+                studyOptInTimer = setTimeout(async () => {
+                    studyOptInTimer = undefined;
+                    if (!studyManager || shuttingDown || studyManager.getConsent() !== 'unset') { return; }
+                    const pick = await vscode.window.showInformationMessage(
+                        '🔬 Join the anonymous 1-month wPokemon productivity study? (10 active days Normal + 10 active days Control, zero source code or prompts collected).',
+                        'Participate',
+                        'No, thanks',
+                    );
+                    if (pick === 'Participate') {
+                        const enrolled = await studyManager.enroll(saveManager.save.pets.length > 0);
+                        if (enrolled) {
+                            await webview.refreshViews?.();
+                            void vscode.window.showInformationMessage(
+                                `✅ Study started! Cohort ${enrolled.cohort} · Phase 1 (${enrolled.studyMode}).`,
+                            );
+                        }
+                    } else if (pick === 'No, thanks') {
+                        await studyManager.setConsent('declined');
+                    }
+                }, 5000);
+            }
+        })();
+    }
     webview.setMessageHandler(handleWebviewMessage);
     webview.setVisibilityHandler(() => {
         refreshNativeArenaStatus();
@@ -4156,6 +4261,43 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('pokemon-pets.exportPokemon', exportPokemonCommand),
         registerGameCommand('pokemon-pets.importPokemon', importPokemonCommand),
         vscode.commands.registerCommand('pokemon-pets.showStats', showStatsCommand),
+        vscode.commands.registerCommand('pokemon-pets.studyStatus', async () => {
+            if (!studyManager) { return; }
+            const state = studyManager.getRemoteState();
+            const consent = studyManager.getConsent();
+            if (consent !== 'accepted' || !state.enrolled || state.optedOut) {
+                const choice = await vscode.window.showInformationMessage(
+                    '🔬 Join the anonymous 1-month wPokemon productivity study? (10 active days Normal + 10 active days Control, zero source code or prompts collected).',
+                    'Join Study',
+                    'Cancel',
+                );
+                if (choice === 'Join Study') {
+                    const enrolled = await studyManager.enroll(saveManager.save.pets.length > 0);
+                    if (enrolled) {
+                        await webview.refreshViews();
+                        void vscode.window.showInformationMessage(
+                            `✅ Enrolled in Cohort ${enrolled.cohort} (Phase ${enrolled.phase}: ${enrolled.studyMode}).`,
+                        );
+                    } else {
+                        void vscode.window.showWarningMessage('Could not reach study server. Please try again later.');
+                    }
+                }
+                return;
+            }
+            const statusText = state.completed
+                ? `🎉 Study Completed! (${state.activeDaysPhase1} + ${state.activeDaysPhase2} active days, Cohort ${state.cohort})`
+                : `🔬 Cohort ${state.cohort} · Phase ${state.phase} (${state.studyMode}) · P1: ${state.activeDaysPhase1}/${state.targetActiveDays}d · P2: ${state.activeDaysPhase2}/${state.targetActiveDays}d`;
+            const action = await vscode.window.showInformationMessage(statusText, 'Sync Now', 'Opt Out');
+            if (action === 'Sync Now') {
+                await studyManager.flushDelta();
+                await studyManager.refreshConfig();
+                await webview.refreshViews();
+            } else if (action === 'Opt Out') {
+                await studyManager.optOut();
+                await webview.refreshViews();
+                void vscode.window.showInformationMessage('You have opted out of the study. Normal wPokemon mode restored.');
+            }
+        }),
         vscode.commands.registerCommand('pokemon-pets.configureKeybindings', () =>
             vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'pokemon-pets')
         ),
@@ -4166,6 +4308,7 @@ export function activate(context: vscode.ExtensionContext): void {
             ? [vscode.workspace.onDidChangeTextDocument(e => {
                 if (!canEditGame()) { return; }
                 if (e.document.uri.scheme !== 'file') { return; }
+                hadCodingActivityThisTick = true;
                 flowTracker.recordKeystrokes(e.contentChanges.length);
             })]
             : []),
@@ -4174,6 +4317,9 @@ export function activate(context: vscode.ExtensionContext): void {
             // Only reward real file saves (not settings, untitled buffers, etc.)
             if (doc.uri.scheme !== 'file') { return; }
             if (doc.uri.fsPath.toLowerCase().startsWith(context.globalStorageUri.fsPath.toLowerCase() + path.sep)) { return; }
+            hadCodingActivityThisTick = true;
+            studyManager?.recordSave();
+            if (studyManager?.isBaselineMode()) { return; }
             const cfg = getRewardsConfig();
             const codingReward = rewardsTracker.onFileSave(
                 doc.uri.toString(), saveManager.save.pets.length, cfg,
@@ -4184,7 +4330,10 @@ export function activate(context: vscode.ExtensionContext): void {
             }
         }),
         ...(vscode.tasks?.onDidEndTaskProcess ? [vscode.tasks.onDidEndTaskProcess(e => {
-            if (!canEditGame() || e.exitCode !== 0) { return; }
+            if (!canEditGame()) { return; }
+            const passed = e.exitCode === 0;
+            studyManager?.recordTaskResult(passed);
+            if (!passed || studyManager?.isBaselineMode()) { return; }
             const reward = rewardsTracker.onTaskSuccess(saveManager.save.pets.length, getRewardsConfig());
             if (reward) {
                 applyReward(reward);
@@ -4207,9 +4356,12 @@ export function activate(context: vscode.ExtensionContext): void {
                 );
                 lastErrorCount = totalErrors;
                 if (reward) {
-                    applyReward(reward);
-                    cloudSync?.queueActivity({ bugFixes: 1 });
-                    webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
+                    studyManager?.recordErrorCleared();
+                    if (!studyManager?.isBaselineMode()) {
+                        applyReward(reward);
+                        cloudSync?.queueActivity({ bugFixes: 1 });
+                        webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
+                    }
                 }
             });
         })()] : []),
@@ -4242,8 +4394,13 @@ export async function deactivate(): Promise<void> {
         clearTimeout(dailyReminderTimer);
         dailyReminderTimer = undefined;
     }
+    if (studyOptInTimer !== undefined) {
+        clearTimeout(studyOptInTimer);
+        studyOptInTimer = undefined;
+    }
     stopUnifiedTick();
     try {
+        await studyManager?.flushDelta();
         if (saveManager?.flushSave()) { await syncSaveBackup(); }
     } catch (err) {
         log('Failed to flush save on deactivate:', err);
