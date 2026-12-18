@@ -103,7 +103,10 @@ function defaultHttpFetch(url: string, init?: { method?: string; headers?: Recor
                 resolve({
                     ok: status >= 200 && status < 300,
                     status,
-                    json: async () => JSON.parse(text),
+                    json: async () => {
+                        if (!text.trim()) { return {}; }
+                        try { return JSON.parse(text); } catch { return {}; }
+                    },
                 });
             });
         });
@@ -269,7 +272,12 @@ export class CloudSyncService {
         if (!cfg || !this.isConfigured()) { return { ok: false }; }
         if (!(await this.ensureRegistered())) { return { ok: false }; }
 
-        const parsed = JSON.parse(saveJson) as Record<string, unknown>;
+        let parsed: Record<string, unknown>;
+        try {
+            parsed = JSON.parse(saveJson) as Record<string, unknown>;
+        } catch {
+            return { ok: false };
+        }
         let payloadBody = saveJson;
         let isDelta = false;
         if (this.lastUploadedSnapshot) {
