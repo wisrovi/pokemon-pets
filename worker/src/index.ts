@@ -263,11 +263,19 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             return jsonResponse({ error: 'Cloud save exceeds 256KB limit' }, 413);
         }
         let nextJson = raw;
-        const parsed = JSON.parse(raw) as { patch?: Record<string, unknown> };
+        let parsed: { patch?: Record<string, unknown> };
+        try {
+            parsed = JSON.parse(raw) as { patch?: Record<string, unknown> };
+        } catch {
+            return jsonResponse({ error: 'Invalid JSON' }, 400);
+        }
         if (parsed && typeof parsed === 'object' && parsed.patch && typeof parsed.patch === 'object') {
             const cur = await env.DB.prepare('SELECT cloud_save_json FROM trainers WHERE id = ?')
                 .bind(trainerId).first<{ cloud_save_json: string | null }>();
-            const base = cur?.cloud_save_json ? JSON.parse(cur.cloud_save_json) as Record<string, unknown> : {};
+            let base: Record<string, unknown> = {};
+            if (cur?.cloud_save_json) {
+                try { base = JSON.parse(cur.cloud_save_json) as Record<string, unknown>; } catch { base = {}; }
+            }
             nextJson = JSON.stringify({ ...base, ...parsed.patch });
         }
         await env.DB.prepare('UPDATE trainers SET cloud_save_json = ?, updated_at = ? WHERE id = ?')
