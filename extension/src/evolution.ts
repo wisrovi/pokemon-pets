@@ -13,8 +13,8 @@ export interface EvolutionResult {
     equipped?: boolean;         // true if item was equipped as held item instead of evolving
 }
 
-/** Pre-built map from lowercase species name → PokemonSpecies for O(1) lookup. */
-const SpeciesMap: ReadonlyMap<string, PokemonSpecies> = new Map(
+/** Map from lowercase species name → PokemonSpecies for O(1) lookup (base + extended). */
+const SpeciesMap: Map<string, PokemonSpecies> = new Map(
     Object.values(Pokemons).flat().map(s => [s.name.toLowerCase(), s]),
 );
 
@@ -26,6 +26,16 @@ export class EvolutionService {
 
     constructor(saveManager: SaveManager) {
         this.saveManager = saveManager;
+    }
+
+    /** Registers extended Pokédex species so unlocked extended Pokémon can evolve with candies. */
+    public static registerExtendedSpecies(list: PokemonSpecies[]): void {
+        for (const sp of list) {
+            const key = sp.name.toLowerCase();
+            if (!SpeciesMap.has(key)) {
+                SpeciesMap.set(key, sp);
+            }
+        }
     }
 
     /** Finds the species data for a pet by matching specie name across all generations. */
