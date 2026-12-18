@@ -66,8 +66,33 @@ const SPECIES_TYPES: Record<string, ElementType[]> = {
     gible: ['dragon', 'ground'], gabite: ['dragon', 'ground'], garchomp: ['dragon', 'ground'],
     rayquaza: ['dragon', 'flying'],
     froakie: ['water'], frogadier: ['water'], greninja: ['water', 'dark'],
+    chespin: ['grass'], quilladin: ['grass'], chesnaught: ['grass', 'fighting'],
+    fennekin: ['fire'], braixen: ['fire'], delphox: ['fire', 'psychic'],
+    rowlet: ['grass', 'flying'], dartrix: ['grass', 'flying'], decidueye: ['grass', 'ghost'],
+    litten: ['fire'], torracat: ['fire'], incineroar: ['fire', 'dark'],
+    popplio: ['water'], brionne: ['water'], primarina: ['water', 'fairy'],
+    grookey: ['grass'], thwackey: ['grass'], rillaboom: ['grass'],
+    scorbunny: ['fire'], raboot: ['fire'], cinderace: ['fire'],
+    sobble: ['water'], drizzile: ['water'], inteleon: ['water'],
     zorua: ['dark'], zoroark: ['dark'],
 };
+
+const VALID_TYPES = new Set<ElementType>([
+    'normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison',
+    'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy',
+]);
+
+/** Registers elemental types for extended Pokédex species and their evolved forms. */
+export function registerExtendedTypes(entries: Array<{ name: string; types: string[]; forms?: Array<{ name: string }> }>): void {
+    for (const entry of entries) {
+        const cleanTypes = entry.types.filter((t): t is ElementType => VALID_TYPES.has(t as ElementType));
+        if (cleanTypes.length === 0) { continue; }
+        SPECIES_TYPES[entry.name.toLowerCase()] = cleanTypes;
+        for (const f of entry.forms ?? []) {
+            SPECIES_TYPES[f.name.toLowerCase()] = cleanTypes;
+        }
+    }
+}
 
 const SUPER_EFFECTIVE: Partial<Record<ElementType, ElementType[]>> = {
     fire: ['grass', 'ice', 'bug', 'steel'],
