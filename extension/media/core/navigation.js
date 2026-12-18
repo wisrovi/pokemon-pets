@@ -109,6 +109,16 @@ class Navigation {
                 rects.push({ x, y: y + h - 16, width: w, height: 16, isWater: false });
             }
         }
+        if (!allowWater && !allowFlying && typeof Game !== 'undefined' && typeof Game.getNaturalPondRect === 'function') {
+            const pond = Game.getNaturalPondRect();
+            if (pond) { rects.push({ ...pond, isWater: true }); }
+        }
+        if (typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && !Game.isArenaMode) {
+            const skyH = Game.getGroundMinY();
+            if (skyH > 0) {
+                rects.push({ x: 0, y: 0, width: 4000, height: skyH, isWater: false });
+            }
+        }
         return rects;
     }
 
