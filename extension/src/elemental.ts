@@ -217,8 +217,8 @@ export type ElementalCombatResult = {
 };
 
 export function resolveElementalCombat(
-    attacker: { specie: string; power: number; codingBuff?: boolean },
-    defender: { specie: string; power: number; restedBuff?: boolean; codingBuff?: boolean },
+    attacker: { specie: string; power: number; codingBuff?: boolean; critBonus?: number },
+    defender: { specie: string; power: number; restedBuff?: boolean; codingBuff?: boolean; critBonus?: number },
     rng: () => number = Math.random,
 ): ElementalCombatResult {
     const atkTypes = getPokemonElementTypes(attacker.specie);
@@ -248,7 +248,8 @@ export function resolveElementalCombat(
         const atkDodged = rng() < 0.08;
         const atkIsUlt = !atkDodged && !atkUsedUlt && (atkHp / maxAtkHp) <= 0.35;
         if (atkIsUlt) { atkUsedUlt = true; }
-        const atkCrit = !atkDodged && !atkIsUlt && rng() < 0.12;
+        const atkCritChance = Math.min(0.45, 0.12 + Math.max(0, attacker.critBonus ?? 0));
+        const atkCrit = !atkDodged && !atkIsUlt && rng() < atkCritChance;
         const atkRoll = 0.85 + rng() * 0.3;
         const atkMult = (atkIsUlt ? 1.5 : (atkCrit ? 1.4 : 1.0)) * atkWeatherMult;
         const atkDmg = atkDodged ? 0 : Math.max(6, Math.round((attacker.power * 0.21) * attackerEffectiveness * atkRoll * atkMult));
@@ -270,7 +271,8 @@ export function resolveElementalCombat(
         const defDodged = rng() < 0.08;
         const defIsUlt = !defDodged && !defUsedUlt && (defHp / maxDefHp) <= 0.35;
         if (defIsUlt) { defUsedUlt = true; }
-        const defCrit = !defDodged && !defIsUlt && rng() < 0.12;
+        const defCritChance = Math.min(0.45, 0.12 + Math.max(0, defender.critBonus ?? 0));
+        const defCrit = !defDodged && !defIsUlt && rng() < defCritChance;
         const defRoll = 0.85 + rng() * 0.3;
         const defMult = (defIsUlt ? 1.5 : (defCrit ? 1.4 : 1.0)) * defWeatherMult;
         const defDmg = defDodged ? 0 : Math.max(6, Math.round((defEffectivePower * 0.21) * defenderEffectiveness * defRoll * defMult));
