@@ -7,17 +7,17 @@ description: Mandatory Docker unit testing, VSIX packaging, multi-instance code-
 
 ## 1. Docker Unit Tests (Mandatory)
 ```bash
-./run_tests_docker.sh
+./extension/run_tests_docker.sh
 ```
-All 20 test files (`758` tests) must pass inside Docker before packaging.
+All 29 test files (`946` tests) must pass inside Docker before packaging.
 
 ## 2. Package VSIX
 Bare `npm` resolves the parent home directory if not prefixed; always use the temporary wrapper:
 ```bash
-rm -rf out/ && mkdir -p /tmp/vsce_bin
-printf '#!/bin/bash\nexec /home/william.rodriguez/.nvm/versions/node/v22.20.0/bin/npm --prefix /home/william.rodriguez/Documents/pokemon-pets "$@"\n' > /tmp/vsce_bin/npm
+cd extension && rm -rf out/ && mkdir -p /tmp/vsce_bin
+printf '#!/bin/bash\nexec /home/william.rodriguez/.nvm/versions/node/v22.20.0/bin/npm --prefix /home/william.rodriguez/Documents/pokemon-pets/extension "$@"\n' > /tmp/vsce_bin/npm
 chmod +x /tmp/vsce_bin/npm
-PATH="/tmp/vsce_bin:$PATH" vsce package --no-git-tag-version --allow-missing-repository --no-dependencies -o wpokemon-<version>.vsix
+yes | PATH="/tmp/vsce_bin:$PATH" vsce package --no-git-tag-version --allow-missing-repository --no-dependencies -o ../wpokemon-<version>.vsix
 rm -rf /tmp/vsce_bin
 ```
 
