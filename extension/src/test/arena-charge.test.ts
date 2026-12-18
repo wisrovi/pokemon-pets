@@ -10,6 +10,8 @@ import {
 } from '../arena-charge';
 import { SpriteCache } from '../sprite-cache';
 import { Pokemons } from '../game-data';
+import { getPokemonElementTypes, registerExtendedTypes } from '../elemental';
+import { EvolutionService } from '../evolution';
 
 describe('ArenaChargeTracker & Sprite Coins Economy', () => {
     /**
@@ -119,5 +121,31 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
                 }
             }
         }
+    });
+
+    /**
+     * Validates that Gen 6-8 starters and extended species have accurate elemental types
+     * and can be registered for evolution in EvolutionService.
+     */
+    it('supports elemental types and evolution registration for Gen 6-8 and extended species', () => {
+        expect(getPokemonElementTypes('Decidueye')).toEqual(['grass', 'ghost']);
+        expect(getPokemonElementTypes('Delphox')).toEqual(['fire', 'psychic']);
+        expect(getPokemonElementTypes('Incineroar')).toEqual(['fire', 'dark']);
+
+        registerExtendedTypes([{ name: 'Bagon', types: ['dragon'], forms: [{ name: 'Salamence' }] }]);
+        expect(getPokemonElementTypes('Salamence')).toEqual(['dragon']);
+
+        EvolutionService.registerExtendedSpecies([
+            {
+                name: 'Bagon',
+                forms: [
+                    { name: 'Bagon', sprite: 'bagon', spriteSize: 32, candyCost: 0 },
+                    { name: 'Shelgon', sprite: 'shelgon', spriteSize: 32, candyCost: 15 },
+                ],
+            },
+        ]);
+        const evo = new EvolutionService({ scheduleSave: vi.fn(), save: { pets: [] } } as any);
+        const found = evo.findSpecies({ specie: 'Bagon' } as any);
+        expect(found?.forms.length).toBe(2);
     });
 });
