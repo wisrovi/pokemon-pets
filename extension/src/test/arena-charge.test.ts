@@ -38,6 +38,17 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
     });
 
     /**
+     * Validates that non-finite initialCharge values (e.g. NaN from corrupted saves)
+     * clamp cleanly to 0 instead of poisoning ArenaChargeTracker calculations.
+     */
+    it('clamps non-finite initialCharge to 0 without NaN poisoning', () => {
+        const tracker = new ArenaChargeTracker(Number.NaN);
+        expect(tracker.getCharge()).toBe(0);
+        expect(tracker.recordEvent('commit', 1000)).toBe(20);
+        expect(tracker.getCharge()).toBe(20);
+    });
+
+    /**
      * Validates rarity-scaled Arena Charge thresholds (100/130/160) and the
      * 15-minute global cooldown between passive duels.
      */
