@@ -1,0 +1,73 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Impacto de la Telemetría RPG Pasiva y los Hitos de Tokens de IA en la Cadencia de Commits de Desarrolladores: Un Protocolo de Estudio Longitudinal Controlado\\
+\thanks{Respaldado por wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{Líder de IA y Arquitecto de Soluciones} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, España \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Los estudios sobre gamificación en ingeniería de software suelen medir el compromiso a corto plazo en lugar de la cadencia sostenida de commits o el costo de interrupción cognitiva. Definimos un protocolo de estudio cruzado aleatorizado prerregistrado de 4 semanas que evalúa la telemetría RPG pasiva de wPokemon y los hitos de enfoque en IA en cohortes de desarrolladores profesionales. Los participantes alternan entre una configuración de IDE de control y wPokemon (con el Modo Sigilo habilitado por defecto), mientras se registran de forma anonimizada la cadencia de Git, la continuidad de rachas, la Escala de Usabilidad del Sistema (SUS) y las puntuaciones de carga de trabajo NASA-TLX. La evaluación estadística combina pruebas no paramétricas U de Mann-Whitney con intervalos de confianza bootstrap al 95\% de 10.000 iteraciones.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Ingeniería de Software Empírica, Protocolo de Estudio Longitudinal, Cadencia de Commits, Gamificación Pasiva, Estado de Flujo.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Los benchmarks arquitectónicos confirman que los hooks pasivos del IDE se ejecutan en microsegundos; sin embargo, los microbenchmarks por sí solos no pueden demostrar el impacto conductual en ingenieros en activo. Revisiones previas señalan una escasez de estudios de campo longitudinales en gamificación para ingeniería de software \cite{pedreira2015gamification,hamari2014does}. Este protocolo registrado establece un diseño experimental imparcial para cuantificar si los hitos pasivos de Git y de tokens de IA mejoran la consistencia diaria de programación sin incrementar la carga cognitiva \cite{mark2008cost,parnin2011resumption}.
+
+\section{Trabajos Relacionados}
+Meyer et al.\ caracterizaron cómo los desarrolladores perciben la productividad en relación con el cambio de contexto \cite{meyer2014perceptions}. La teoría del flujo \cite{csikszentmihalyi1990flow} y las heurísticas de pantallas ambientales \cite{mankoff2003heuristic} predicen que la retroalimentación periférica y no intrusiva favorece la concentración sostenida, mientras que los disparadores de gamificación activa \cite{deterding2011game} conllevan riesgo de latencia de reanudación.
+
+\section{Protocolo Experimental e Hipótesis}
+Formulamos tres hipótesis nulas falsables a lo largo de un ensayo cruzado de 4 semanas ($N \ge 24$ desarrolladores, 2 semanas de control frente a 2 semanas de tratamiento, orden aleatorizado):
+\begin{itemize}
+    \item $H_{01}$: Las recompensas RPG pasivas no producen diferencia en la frecuencia diaria de commits convencionales en comparación con el control.
+    \item $H_{02}$: La continuidad de rachas (días consecutivos de programación activa) no difiere entre el tratamiento y el control.
+    \item $H_{03}$: La carga de trabajo cognitiva percibida (NASA-TLX) y la disrupción de reanudación no aumentan bajo wPokemon.
+\end{itemize}
+
+\section{Recolección de Datos y Plan Estadístico}
+La telemetría registra únicamente conteos agregados (commits/día, guardados/día, proporción de commits convencionales y banderas diarias de cumplimiento de enfoque en IA); nunca se recopilan el código fuente ni el contenido de los prompts. Al finalizar cada bloque de 2 semanas, los participantes completan los instrumentos SUS y NASA-TLX. Las diferencias se evaluarán mediante pruebas bilaterales de rangos con signo de Wilcoxon ($\alpha = 0,05$) con corrección de Holm-Bonferroni e intervalos de confianza bootstrap al 95\% con 10.000 remuestreos.
+
+\section{Declaración de Disponibilidad de Datos y Código}
+El esquema de agregación anonimizado y la instrumentación de la extensión están alojados en \url{https://github.com/wisrovi/pokemon-pets} bajo Licencia Dual (PolyForm Noncommercial / AGPLv3).
+
+\section{Declaración Ética}
+La participación requiere consentimiento informado explícito (opt-in), exclusión estricta de código propietario o texto de prompts y cero vigilancia patronal; las métricas individuales permanecen locales en el entorno del desarrollador hasta su exportación anonimizada explícita.
+
+\section{Conclusión}
+Este protocolo proporciona una plantilla reproducible para validar las ganancias conductuales de productividad derivadas de la gamificación pasiva en el IDE una vez que se recopilen datos de cohortes de múltiples semanas.
+
+\section*{Agradecimientos}
+El autor agradece al proyecto \texttt{wisrovi-suit} por el soporte en la instrumentación.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
