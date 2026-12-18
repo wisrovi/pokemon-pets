@@ -21,14 +21,16 @@
 ## Why Install wPokemon with Your Team?
 
 - **Code to Power Up**: Every file save, Git commit (with `+25%` Conventional Commits bonus), branch switch, push, and passing test task earns **Gold, XP, and Friendship**—rewarding real engineering habits without taking you out of your editor.
+- **Auto-Duel Milestones (200 Commits & AI Agent Tokens +1% Crit)**: Every **200 Git commits** (`autoDuelCommitThreshold`) or **50,000 estimated local AI agent tokens** (`autoDuelAiTokensThreshold` from Claude Code, Codex, or Antigravity) automatically launches a team Arena duel, and each AI token milestone grants **`+1%` Arena Crit chance** (up to `aiCritBonusCapPct`, default `10%`).
 - **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **`★` Leader** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (`10s–20s` configurable via `arenaBattleMinSeconds` / `arenaBattleMaxSeconds`) in the **Native Desktop Arena** (or inside your Farm), and bring your Pokémon home with **`+500$` Gold & XP**!
 - **Office-Friendly Stealth Mode**: Enabled by default (`pokemon-pets.nativeArenaStealth: true`), duels start discreetly in the bottom zone (`0.85` scale, `0.55` opacity). Click any fighting Pokémon to drop to maximum stealth (`0.40` scale, `0.14` opacity, no HUD), or hide immediately with **`x Hide`**, VS Code's **`Ocultar Duelo`** status button, or `Ctrl+Alt+H`.
 - **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
+- **Seamless Migration from `Anasfiguigui.pokemon-pets`**: On a fresh install, wPokemon automatically detects your existing `anasfiguigui.pokemon-pets` `globalStorage` (`save.json` / `pets.json`) and migrates your farm, coins, Pokémon, plants, and decorations (plus all `pokemon-pets.*` settings), or use `wPokemon: Import Farm from Pokemon-Pets (Anasfiguigui)` anytime.
 
 ## Key Technologies and Libraries
 - **TypeScript & VS Code Extension API** (WebviewViewProvider, SecretStorage, Workspace Configuration, Task & Diagnostics coding rewards)
 - **Go 1.22 & Ebitengine v2** (`arena-native` standalone binary: 60 FPS transparent click-through desktop overlay with X11/Win32 non-focus-stealing guards)
-- **HTML5 Canvas 2D Game Engine & FarmFX** (custom sprite animation, A* / obstacle-aware navigation, camera panning, ambient weather/pet emotes, particle & projectile systems, procedural Web Audio SFX/BGM)
+- **PixiJS v8 (WebGL2) & HTML5 Canvas 2D Game Engine + FarmFX** (GPU-accelerated parallax sky, GLSL water ripple shader, dynamic nocturnal additive lighting, ground shadows, smooth wheel zoom, Cinema Mode `C`, A* / obstacle-aware navigation, ambient weather/pet emotes, and automatic Canvas 2D fallback)
 - **Cloudflare Workers & Cloudflare D1** (optional serverless team sync, ETag `304` caching, SHA-256 token auth, Raider battles, Weekly Auto-Raid Boss, Cloud Save, and daily tournaments)
 - **Webpack** (production bundle for the extension host)
 - **Vitest & Docker** (`./run_tests_docker.sh` isolated unit test runner)
