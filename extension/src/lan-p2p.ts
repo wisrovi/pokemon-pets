@@ -179,7 +179,17 @@ export class LanP2PService {
             return;
         }
         const chunks: Buffer[] = [];
-        for await (const c of req) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); }
+        let totalBytes = 0;
+        for await (const c of req) {
+            const buf = Buffer.isBuffer(c) ? c : Buffer.from(c);
+            totalBytes += buf.length;
+            if (totalBytes > 1_048_576) {
+                res.writeHead(413, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Payload too large' }));
+                return;
+            }
+            chunks.push(buf);
+        }
         const raw = Buffer.concat(chunks).toString('utf8');
         let body: any = {};
         try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
@@ -191,7 +201,11 @@ export class LanP2PService {
                 this.hubPeers.set(peer.instanceId, { ...peer, teamCode: peer.teamCode.toUpperCase(), lastSeenAt: nowMs });
             }
             for (const [k, p] of this.hubPeers.entries()) {
-                if (nowMs - p.lastSeenAt > LAN_PEER_TTL_MS * 2) { this.hubPeers.delete(k); }
+                if (nowMs - p.lastSeenAt > LAN_PEER_TTL_MS * 2) {
+                    this.hubPeers.delete(k);
+                    this.hubRaidQueue.delete(k);
+                    this.hubOutcomeQueue.delete(k);
+                }
             }
             const team = (peer?.teamCode ?? '').toUpperCase();
             const peers = Array.from(this.hubPeers.values()).filter(
