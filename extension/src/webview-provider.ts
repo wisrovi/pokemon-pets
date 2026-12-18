@@ -85,6 +85,14 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         this.panel?.webview.postMessage(message);
     }
 
+    /** Resolves a lazily cached sprite PNG inside globalStorageUri/sprites for use in the active webview. */
+    public getCachedSpriteUri(spriteKey: string): string | undefined {
+        const wv = this.view?.webview ?? this.panel?.webview;
+        if (!wv) { return undefined; }
+        const safe = spriteKey.replace(/[^a-zA-Z0-9_-]/g, '');
+        return wv.asWebviewUri(vscode.Uri.joinPath(this.context.globalStorageUri, 'sprites', `${safe}.png`)).toString();
+    }
+
     /** No-op: never steal focus from the user's Terminal or editor. */
     public async revealArenaPanel(): Promise<void> {
         return;
@@ -103,7 +111,10 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
             {
                 enableScripts: true,
                 retainContextWhenHidden: true,
-                localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+                localResourceRoots: [
+                    vscode.Uri.joinPath(this.context.extensionUri, 'media'),
+                    vscode.Uri.joinPath(this.context.globalStorageUri, 'sprites'),
+                ],
             },
         );
         this.panel = panel;
@@ -145,7 +156,10 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
             this.bottomReady = false;
             webviewView.webview.options = {
                 enableScripts: true,
-                localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+                localResourceRoots: [
+                    vscode.Uri.joinPath(this.context.extensionUri, 'media'),
+                    vscode.Uri.joinPath(this.context.globalStorageUri, 'sprites'),
+                ],
             };
             webviewView.webview.html = await this.getHtmlContent(webviewView.webview, true);
             const d1 = webviewView.webview.onDidReceiveMessage(message => {
@@ -183,7 +197,10 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         const webview = webviewView.webview;
         webview.options = {
             enableScripts: true,
-            localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+            localResourceRoots: [
+                vscode.Uri.joinPath(this.context.extensionUri, 'media'),
+                vscode.Uri.joinPath(this.context.globalStorageUri, 'sprites'),
+            ],
         };
         webview.html = await this.getHtmlContent(webview);
 
