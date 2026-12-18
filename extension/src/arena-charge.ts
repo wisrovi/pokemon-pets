@@ -62,7 +62,8 @@ export class ArenaChargeTracker {
     private readonly lastEventAt = new Map<ChargeEventType, number>();
 
     constructor(initialCharge = 0) {
-        this.charge = Math.max(0, Math.min(200, Math.floor(initialCharge)));
+        const safe = Number.isFinite(initialCharge) ? Math.floor(initialCharge) : 0;
+        this.charge = Math.max(0, Math.min(200, safe));
     }
 
     public getCharge(): number {
