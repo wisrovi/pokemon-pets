@@ -1594,6 +1594,9 @@ class Game {
     };
 
     static onResize = () => {
+        if (document.body) {
+            document.body.style.setProperty('--scale', String(this.#scale));
+        }
         //Update game window size
         this.#windowSize = new Vec2(window.innerWidth, window.innerHeight);
         this.#windowSizeScaled = this.windowSize.div(this.scale);
