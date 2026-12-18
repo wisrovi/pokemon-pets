@@ -233,7 +233,8 @@ class Cursor {
     static moveToXY(x, y) {
         this.#pos.x = x;
         this.#pos.y = y;
-        this.#posScaled.setXY(Math.floor(x / Game.scale), Math.floor(y / Game.scale));
+        const effectiveScale = Game.scale * (Game.zoom || 1);
+        this.#posScaled.setXY(Math.floor(x / effectiveScale), Math.floor(y / effectiveScale));
         this.#element.style.left = `${x}px`;
         this.#element.style.top =  `${y}px`;
     }
@@ -345,6 +346,9 @@ class DecorMode {
         for (const decoration of Game.decoration) {
             if (decoration.moving) { decoration.stopDragging(); }
         }
+        for (const house of Game.houses) {
+            if (house.moving) { house.stopDragging(); }
+        }
         this.#action = action;
     }
 
@@ -383,8 +387,8 @@ class DecorMode {
 
         //Toggle
         if (show) {
-            //No decoration
-            if (Game.decoration.isEmpty()) {
+            //Allow entering Build Mode if the garden has decorations, houses, or gyms
+            if (Game.decoration.isEmpty() && Game.houses.isEmpty() && Game.gyms.isEmpty()) {
                 Game.showMessage('Buy decoration first', true);
                 return;
             }
@@ -403,6 +407,9 @@ class DecorMode {
                 } else {
                     decoration.stopDragging();
                 }
+            }
+            for (const house of Game.houses) {
+                if (house.moving) { house.stopDragging(); }
             }
 
             //Exit decor mode
