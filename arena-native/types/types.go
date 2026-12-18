@@ -20,6 +20,8 @@ type DuelPayload struct {
 	AttackerPetName string      `json:"attackerPetName"`
 	AttackerSpecie  string      `json:"attackerSpecie"`
 	AttackerSprite  string      `json:"attackerSprite"`
+	AttackerSpritePath string   `json:"attackerSpritePath,omitempty"`
+	AttackerPmdID   string      `json:"attackerPmdId,omitempty"`
 	AttackerType    string      `json:"attackerType,omitempty"`
 	AttackerLevel   int         `json:"attackerLevel,omitempty"`
 	AttackerShiny   bool        `json:"attackerShiny,omitempty"`
@@ -28,6 +30,8 @@ type DuelPayload struct {
 	DefenderPetName string      `json:"defenderPetName"`
 	DefenderSpecie  string      `json:"defenderSpecie"`
 	DefenderSprite  string      `json:"defenderSprite"`
+	DefenderSpritePath string   `json:"defenderSpritePath,omitempty"`
+	DefenderPmdID   string      `json:"defenderPmdId,omitempty"`
 	DefenderType    string      `json:"defenderType,omitempty"`
 	DefenderLevel   int         `json:"defenderLevel,omitempty"`
 	DefenderShiny   bool        `json:"defenderShiny,omitempty"`
