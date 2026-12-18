@@ -368,6 +368,9 @@ function syncCapturedBalls(list) {
 
 function getPetSpriteUrl(pet) {
     const raw = (pet.sprite ?? pet.specie).toString().toLowerCase().replaceAll(' ', '_');
+    if (window.__spriteUriOverrides && window.__spriteUriOverrides[raw]) {
+        return window.__spriteUriOverrides[raw];
+    }
     if (raw.includes('/')) { return `${Game.mediaURI}sprites/${raw}.png`; }
     const folder = (raw === 'meowth' || raw === 'golbat') ? 'wild-pokemons' : 'pokemons';
     return `${Game.mediaURI}sprites/${folder}/${raw}.png`;
@@ -2389,6 +2392,12 @@ function handleGameMessage(message) {
         case 'catalog':
             applyCatalog(message);
             break;
+        case 'sprite_uri_overrides':
+            if (message.overrides && typeof message.overrides === 'object') {
+                window.__spriteUriOverrides = Object.assign(window.__spriteUriOverrides || {}, message.overrides);
+            }
+            break;
+
         case 'money':
             Game.setMoney(message.value);
             // Show reward message if amount is included (e.g. wild catch)
