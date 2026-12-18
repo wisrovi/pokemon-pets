@@ -22,7 +22,8 @@ export function computePlantPhase(
     inGreenhouse: boolean = false,
     timeScale: number = 1,
 ): { phase: number; phaseStartTime: string } {
-    const startMs = new Date(plant.phaseStartTime).getTime();
+    const rawStartMs = new Date(plant.phaseStartTime).getTime();
+    const startMs = Number.isFinite(rawStartMs) ? rawStartMs : now;
     const safeScale = Math.max(1, Math.min(4, timeScale));
     const elapsedHours = ((now - startMs) * safeScale) / 3_600_000;
     const maxPhase = plantType.growthHours.length - 1;
