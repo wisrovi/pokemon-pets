@@ -224,6 +224,9 @@ export class Save {
     public eggs: PokemonEgg[] = [];
     public raidStars: number = 0;
     public defenseMedals: number = 0;
+    public spriteCoins: number = 0;
+    public unlockedExtendedSpecies: string[] = [];
+    public arenaCharge: number = 0;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
     public plants: PlantInstance[] = [];
