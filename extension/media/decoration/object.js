@@ -141,8 +141,11 @@ class Decoration extends GameObject {
         const mousePos = Cursor.posScaled.sub(this.#movingOffset);
         const snappedPos = this.snapPos(mousePos);
 
+        const minY = (typeof Game.getGroundMinY === 'function')
+            ? Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.35))
+            : 0;
         snappedPos.x = Util.clamp(snappedPos.x, 0, Math.floor((Game.windowSizeScaled.x - this.size.x + this.#snap) / this.#snap) * this.#snap);
-        snappedPos.y = Util.clamp(snappedPos.y, 0, Math.floor((Game.windowSizeScaled.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
+        snappedPos.y = Util.clamp(snappedPos.y, minY, Math.floor((Game.windowSizeScaled.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
 
         if (snappedPos.equals(this.pos)) return;
 
@@ -172,6 +175,9 @@ class Decoration extends GameObject {
         if (!Game.isAction(Action.DECOR) && this.#shrineType) {
             if (typeof ParticleSystem !== 'undefined') {
                 ParticleSystem.emit('sparkle', this.pos.x + 8, this.pos.y + 6, 8);
+            }
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.spawnEmote(this.pos.x + 10, this.pos.y, 'spark', '✦');
             }
             vscode.postMessage({ type: 'shrine_blessing', shrineType: this.#shrineType });
             return true;
@@ -214,6 +220,9 @@ class Decoration extends GameObject {
         if (!Game.isAction(Action.DECOR) && this.#isGate) {
             this.#gateOpen = !this.#gateOpen;
             if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.spawnDust(this.pos.x + 8, this.pos.y + 12, 4);
+            }
             Game.showMessage(this.#gateOpen ? 'Gate opened' : 'Gate closed');
             return true;
         }
@@ -238,6 +247,9 @@ class Decoration extends GameObject {
         if (!Game.isAction(Action.DECOR) && this.#shrineType) {
             if (typeof ParticleSystem !== 'undefined') {
                 ParticleSystem.emit('sparkle', this.pos.x + 8, this.pos.y + 6, 8);
+            }
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.spawnEmote(this.pos.x + 10, this.pos.y, 'spark', '✦');
             }
             vscode.postMessage({ type: 'shrine_blessing', shrineType: this.#shrineType });
             return true;
