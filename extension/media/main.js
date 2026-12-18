@@ -4310,9 +4310,21 @@ function startTerminalArenaBattle(msg) {
     }, endAt + 1200);
 }
 
+let incomingRaidReturnTimer = null;
+
 function spawnIncomingRaider(msg) {
     if (msg.raidId && spawnedRaidIds.has(msg.raidId)) { return; }
-    if (msg.raidId) { spawnedRaidIds.add(msg.raidId); }
+    if (msg.raidId) {
+        spawnedRaidIds.add(msg.raidId);
+        if (spawnedRaidIds.size > 500) {
+            const oldest = spawnedRaidIds.values().next().value;
+            if (oldest !== undefined) { spawnedRaidIds.delete(oldest); }
+        }
+    }
+    if (incomingRaidReturnTimer) {
+        clearTimeout(incomingRaidReturnTimer);
+        incomingRaidReturnTimer = null;
+    }
     const durationMs = Math.max(5000, Number(msg.durationMs) || 20_000);
     const defender = Game.pets.find(p => p && p.name === msg.defenderName) ?? Game.pets[0];
     if (!defender) {
@@ -4331,7 +4343,8 @@ function spawnIncomingRaider(msg) {
     defender.active = false;
     defender.awayRaiding = true;
 
-    setTimeout(() => {
+    incomingRaidReturnTimer = setTimeout(() => {
+        incomingRaidReturnTimer = null;
         if (activeRaidFlag) {
             activeRaidFlag.remove();
             activeRaidFlag = null;
