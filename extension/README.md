@@ -208,6 +208,17 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## Scientific Research & Technical Whitepapers
+
+The engineering architecture behind **wPokemon** is documented in four IEEE-formatted technical papers (available in **English** and **Spanish** in the repository's `papers/` directory):
+
+| Paper | Focus | English | Spanish |
+|---|---|---|---|
+| **1. Zero-Focus-Steal Passive Gamification** | Event-driven IDE hooks (`0.93 us`/save, `12x` less CPU than polling) & zero-loss legacy migration | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_1_passive_gamification/en/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_1_passive_gamification/en/main.md) | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_1_passive_gamification/es/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_1_passive_gamification/es/main.md) |
+| **2. Multi-Instance Locking & LAN-Edge Sync** | POSIX `SaveLock` (`0%` lost updates across 8 procs), Delta Cloud Save (`-99.45%` payload) & LAN P2P | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_2_multiwindow_lan_edge_sync/en/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_2_multiwindow_lan_edge_sync/en/main.md) | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_2_multiwindow_lan_edge_sync/es/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_2_multiwindow_lan_edge_sync/es/main.md) |
+| **3. Hybrid WebGL2 & Native Daemon Offloading** | WebGL2 (`4.97x` faster under heavy load), `6.08 MiB` `wpokemon-arena` daemon & Stealth Mode | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_3_hybrid_webgl2_native_offload/en/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_3_hybrid_webgl2_native_offload/en/main.md) | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_3_hybrid_webgl2_native_offload/es/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_3_hybrid_webgl2_native_offload/es/main.md) |
+| **4. Longitudinal Empirical Study Protocol** | Pre-registered 4-week crossover protocol (Git cadence, SUS & NASA-TLX) | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_4_longitudinal_empirical_study/en/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_4_longitudinal_empirical_study/en/main.md) | [PDF](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_4_longitudinal_empirical_study/es/main.pdf) · [MD](https://github.com/wisrovi/pokemon-pets/blob/main/papers/paper_4_longitudinal_empirical_study/es/main.md) |
+
 ## Thanks & Credits
 
 - **[BOTPanzer](https://github.com/BOTPanzer)** - This project was inspired by their [Stardew Pets](https://marketplace.visualstudio.com/items?itemName=botpa.stardew-pets) extension for VS Code. Thank you for the amazing work and inspiration!
