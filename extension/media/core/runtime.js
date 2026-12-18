@@ -169,7 +169,12 @@ class GameObject {
         if (typeof config.sortingLayer === 'number') { this.#sortingLayer = config.sortingLayer; }
 
         //Rendering (sprite sheet)
-        if (typeof config.image === 'string') { this.#image = getSpriteImage(`${Game.mediaURI}sprites/${config.image}`); }
+        if (typeof config.image === 'string') {
+            const imgSrc = /^(https?:|vscode-webview-resource:|data:)/i.test(config.image)
+                ? config.image
+                : `${Game.mediaURI}sprites/${config.image}`;
+            this.#image = getSpriteImage(imgSrc);
+        }
         if (typeof config.spriteOffset === 'object') { this.#spriteOffset = new Vec2(config.spriteOffset); }
         if (typeof config.spriteSheetOffset === 'object') { this.#spriteSheetOffset = new Vec2(config.spriteSheetOffset); }
 
