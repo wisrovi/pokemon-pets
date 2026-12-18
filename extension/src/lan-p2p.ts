@@ -1,4 +1,5 @@
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
 import * as dgram from 'node:dgram';
 import * as http from 'node:http';
 import * as os from 'node:os';
@@ -11,6 +12,41 @@ export const LAN_HUB_PORT = 47835;
 export const LAN_PEER_TTL_MS = 16_000;
 
 const DEFAULT_HUB_CANDIDATES = ['172.17.0.1', '172.19.0.1', '172.18.0.1', 'host.docker.internal', '127.0.0.1'];
+
+/**
+ * Reads `/proc/net/route` on Linux containers to discover the default gateway IP
+ * (e.g. `172.24.0.1`) so Docker containers can attach to the host LAN Hub.
+ */
+export function getDefaultGatewayIp(routeFilePath = '/proc/net/route'): string | undefined {
+    try {
+        if (!fs.existsSync(routeFilePath)) { return undefined; }
+        const lines = fs.readFileSync(routeFilePath, 'utf8').split('\n');
+        for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].trim().split(/\s+/);
+            if (cols.length >= 3 && cols[1] === '00000000' && cols[2] !== '00000000' && /^[0-9a-fA-F]{8}$/.test(cols[2])) {
+                const hex = cols[2];
+                const b = [
+                    parseInt(hex.slice(6, 8), 16),
+                    parseInt(hex.slice(4, 6), 16),
+                    parseInt(hex.slice(2, 4), 16),
+                    parseInt(hex.slice(0, 2), 16),
+                ];
+                return b.join('.');
+            }
+        }
+    } catch {
+        // Ignore on non-Linux or restricted environments
+    }
+    return undefined;
+}
+
+export function getHubCandidates(): string[] {
+    const gw = getDefaultGatewayIp();
+    if (!gw || DEFAULT_HUB_CANDIDATES.includes(gw)) {
+        return DEFAULT_HUB_CANDIDATES;
+    }
+    return [gw, ...DEFAULT_HUB_CANDIDATES];
+}
 
 export type LanPeer = {
     instanceId: string;
@@ -135,9 +171,26 @@ export class LanP2PService {
      * or discovers an existing Hub on localhost / Docker host gateways (172.17.0.1, 172.19.0.1).
      */
     public async tryStartOrAttachHub(hubPort = LAN_HUB_PORT): Promise<string> {
-        if (this.activeHubUrl) { return this.activeHubUrl; }
+        const candidates = getHubCandidates();
+        // If we are running an isolated local hub, periodically re-probe non-localhost
+        // host/gateway candidates so containers attach to the host Hub once available.
+        if (this.activeHubUrl) {
+            if (this.hubServer) {
+                for (const host of candidates) {
+                    if (host === '127.0.0.1') { continue; }
+                    const ok = await this.probeHub(host, hubPort);
+                    if (ok) {
+                        try { this.hubServer.close(); } catch { /* ignore */ }
+                        this.hubServer = undefined;
+                        this.activeHubUrl = `http://${host}:${hubPort}`;
+                        return this.activeHubUrl;
+                    }
+                }
+            }
+            return this.activeHubUrl;
+        }
         // Probe existing Hub on host/gateway FIRST so containers attach to the host Hub instead of creating isolated hubs
-        for (const host of DEFAULT_HUB_CANDIDATES) {
+        for (const host of candidates) {
             const ok = await this.probeHub(host, hubPort);
             if (ok) {
                 this.activeHubUrl = `http://${host}:${hubPort}`;
