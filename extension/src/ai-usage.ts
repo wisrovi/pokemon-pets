@@ -6,6 +6,7 @@ export interface AiFocusEvaluation {
     focusPct: number;
     buffActive: boolean;
     dailyCoinsReward: number;
+    estimatedTokens: number;
     todayKey: string;
 }
 
@@ -49,10 +50,10 @@ export function evaluateLocalAiFocus(
         } catch {
             // Ignore missing directories
         }
-        if (todayBytes >= DAILY_FOCUS_TARGET_BYTES) { break; }
     }
 
     const focusPct = Math.min(100, Math.round((todayBytes / DAILY_FOCUS_TARGET_BYTES) * 100));
+    const estimatedTokens = Math.round(todayBytes / 4);
     const buffActive = focusPct >= 100;
     const canClaimCoins = buffActive && lastClaimedDay !== todayKey;
 
@@ -60,6 +61,7 @@ export function evaluateLocalAiFocus(
         focusPct,
         buffActive,
         dailyCoinsReward: canClaimCoins ? DAILY_AI_FOCUS_COINS : 0,
+        estimatedTokens,
         todayKey,
     };
 }
