@@ -379,22 +379,26 @@ class AI {
             }
         }
 
-        //Water-type Pokemon swim in ponds; land Pokemon occasionally drink/splash at the shore
+        //Water-type Pokemon swim/bathe in ponds; land Pokemon occasionally drink/splash at the shore
         if (this.character && Array.isArray(Game.decoration)) {
             const waterTiles = Game.decoration.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
-            if (waterTiles.length > 0) {
+            const naturalPond = (waterTiles.length === 0 && typeof Game.getNaturalPondRect === 'function') ? Game.getNaturalPondRect() : null;
+            const pondSources = waterTiles.length > 0
+                ? waterTiles
+                : (naturalPond ? [{ pos: { x: naturalPond.x, y: naturalPond.y }, size: { x: naturalPond.width, y: naturalPond.height } }] : []);
+            if (pondSources.length > 0) {
                 if (this.character.isWaterType && Util.randomExclusive(100) < 35) {
-                    const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
+                    const tile = pondSources[Util.randomExclusive(pondSources.length)];
                     const swimSpot = new Vec2(
-                        Util.clamp(tile.pos.x - Math.floor((this.character.size.x - tile.size.x) / 2), 0, this.character.maxPosX),
-                        Util.clamp(tile.pos.y - (this.character.size.y - tile.size.y), 0, this.character.maxPosY)
+                        Util.clamp(tile.pos.x + Math.floor(tile.size.x / 2 - this.character.size.x / 2), 0, this.character.maxPosX),
+                        Util.clamp(tile.pos.y + Math.floor(tile.size.y / 2 - this.character.size.y * 0.7), 0, this.character.maxPosY)
                     );
                     this.moveTowards(swimSpot);
                     return;
                 }
                 if (!this.character.isWaterType && this.#waterCooldown <= 0 && Util.randomExclusive(100) < 18) {
-                    const tile = waterTiles[Util.randomExclusive(waterTiles.length)];
-                    const offsets = [[0, 16], [0, -16], [16, 0], [-16, 0]];
+                    const tile = pondSources[Util.randomExclusive(pondSources.length)];
+                    const offsets = [[Math.floor(tile.size.x / 2), tile.size.y + 4], [Math.floor(tile.size.x / 2), -14], [tile.size.x + 4, Math.floor(tile.size.y / 2)], [-14, Math.floor(tile.size.y / 2)]];
                     const off = offsets[Util.randomExclusive(offsets.length)];
                     const shoreSpot = new Vec2(
                         Util.clamp(tile.pos.x + off[0], 0, this.character.maxPosX),
@@ -406,7 +410,7 @@ class AI {
                         if (typeof ParticleSystem !== 'undefined') {
                             ParticleSystem.emit('splash', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + this.character.size.y - 4, 6);
                         }
-                        if (typeof this.showMood === 'function') { this.showMood(); }
+                        if (typeof this.character.say === 'function') { this.character.say('💧 *sip*', 36); }
                         this.setState(AI.SPECIAL);
                         return;
                     }
@@ -942,21 +946,41 @@ class PokemonCharacter extends Character {
 
     draw(ctx, options = {}) {
         if (this.insideHouse) { return; }
-        const drawPos = (this.hitShakeX !== 0 || this.dodgeOffsetY !== 0)
-            ? new Vec2(this.pos.x + this.hitShakeX, this.pos.y + this.dodgeOffsetY)
+        const inWater = typeof Game.isInWater === 'function' && Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y);
+        const pType = String(this.type || this.element || '').toLowerCase();
+        const isFloater = pType === 'psychic' || pType === 'dragon' || pType === 'ghost' || pType === 'flying';
+        const swimBob = inWater ? (3.5 + Math.sin((Game.frames || 0) * 0.16) * 1.1) : 0;
+        const hoverY = (!inWater && isFloater) ? (-2.2 + Math.sin((Game.frames || 0) * 0.12) * 1.4) : 0;
+        const strideSquash = (!inWater && this.isMoving) ? Math.sin((Game.frames || 0) * 0.35) * 0.045 : 0;
+        const idleBreath = (!this.isMoving && !this.sleeping && !inWater) ? Math.sin((Game.frames || 0) * 0.08) * 0.025 : 0;
+        const drawPos = (this.hitShakeX !== 0 || this.dodgeOffsetY !== 0 || hoverY !== 0 || swimBob !== 0)
+            ? new Vec2(this.pos.x + (this.hitShakeX || 0), this.pos.y + (this.dodgeOffsetY || 0) + hoverY + swimBob)
             : this.pos;
         const lvlScale = 1 + Math.min(0.2, Math.max(0, (this.petLevel - 1) * 0.008));
-        if (lvlScale > 1.01) {
-            ctx.save();
+        const sx = lvlScale * (1 - idleBreath - strideSquash);
+        const sy = lvlScale * (1 + idleBreath + strideSquash);
+
+        ctx.save();
+        if (inWater) {
+            // Submerge lower body cleanly at the waterline so Pokemon bathe/swim instead of walking on water
+            const waterLineY = Math.round(this.pos.y + this.size.y * 0.72);
+            ctx.beginPath();
+            ctx.rect(drawPos.x - 8, drawPos.y - 12, this.size.x + 16, Math.max(8, waterLineY - (drawPos.y - 12)));
+            ctx.clip();
+        }
+        if (lvlScale > 1.01 || Math.abs(idleBreath) > 0.002 || Math.abs(strideSquash) > 0.002) {
             const cx = drawPos.x + this.size.x / 2;
             const by = drawPos.y + this.size.y;
             ctx.translate(cx, by);
-            ctx.scale(lvlScale, lvlScale);
+            ctx.scale(sx, sy);
             ctx.translate(-cx, -by);
-            super.draw(ctx, { ...options, pos: drawPos });
-            ctx.restore();
-        } else {
-            super.draw(ctx, { ...options, pos: drawPos });
+        }
+        super.draw(ctx, { ...options, pos: drawPos });
+        ctx.restore();
+
+        // Subtle landing dust when walking on dry land
+        if (!inWater && this.isMoving && (Game.frames % 14) === 0 && typeof ParticleSystem !== 'undefined') {
+            ParticleSystem.emit('dust', this.pos.x + this.size.x / 2, this.pos.y + this.size.y - 1, 1);
         }
 
         if (Game.leaderPet === this) {
@@ -969,16 +993,19 @@ class PokemonCharacter extends Character {
             ctx.fillRect(lx, ly, 1, 1);
         }
 
-        if (this.isWaterType && typeof Game.isInWater === 'function' &&
-            Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y)) {
+        if (inWater) {
             const cx = Math.round(this.pos.x + this.size.x / 2);
-            const cy = Math.round(this.pos.y + this.size.y - 3);
-            const pulse = (Game.frames % 12) < 6 ? 0 : 1;
+            const cy = Math.round(this.pos.y + this.size.y * 0.72);
+            const pulse = (Game.frames % 16) / 16;
             ctx.save();
-            ctx.strokeStyle = 'rgba(173, 232, 244, 0.85)';
+            ctx.strokeStyle = `rgba(186, 230, 253, ${(0.85 - pulse * 0.5).toFixed(2)})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.ellipse(cx, cy, 7 + pulse, 2.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy, 6 + pulse * 5, 2.2 + pulse * 1.4, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 10 + (1 - pulse) * 3, 3.2, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
             if ((Game.frames % 18) === 0 && typeof ParticleSystem !== 'undefined') {
