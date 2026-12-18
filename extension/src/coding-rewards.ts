@@ -56,7 +56,7 @@ export class CodingRewardsTracker {
 
         this.saveCount++;
 
-        const gold = config.saveGold;
+        const gold = Math.max(0, Number.isFinite(config.saveGold) ? config.saveGold : 0);
         const friendship = new Map<number, number>();
 
         // Every N saves, +1 friendship to a random pet
