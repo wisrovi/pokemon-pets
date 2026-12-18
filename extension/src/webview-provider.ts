@@ -3,6 +3,12 @@ import { log } from './log';
 
 export type MessageHandler = (message: unknown) => void;
 export type VisibilityHandler = () => void;
+export type BaselineStateProvider = () => {
+    active: boolean;
+    activeDays: number;
+    targetDays: number;
+    cohort: string;
+} | null;
 
 const ARENA_ALLOWED_MESSAGES = new Set([
     'init',
@@ -25,6 +31,7 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     private panel?: vscode.WebviewPanel;
     private messageHandler?: MessageHandler;
     private visibilityHandler?: VisibilityHandler;
+    private baselineProvider?: BaselineStateProvider;
 
     /** Listeners tied to the currently resolved view; disposed on re-resolve. */
     private viewDisposables: vscode.Disposable[] = [];
@@ -40,6 +47,21 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     /** Registers a callback invoked when the view becomes visible. */
     public setVisibilityHandler(handler: VisibilityHandler): void {
         this.visibilityHandler = handler;
+    }
+
+    /** Registers a provider to render a minimal static card when Study Baseline mode is active. */
+    public setBaselineProvider(provider: BaselineStateProvider): void {
+        this.baselineProvider = provider;
+    }
+
+    /** Re-renders active webviews (used when switching between Study Baseline and Normal modes). */
+    public async refreshViews(): Promise<void> {
+        if (this.view) {
+            this.view.webview.html = await this.getHtmlContent(this.view.webview);
+        }
+        if (this.panel) {
+            this.panel.webview.html = await this.getHtmlContent(this.panel.webview);
+        }
     }
 
     /** Returns true when either the sidebar view or fullscreen editor tab is visible. */
@@ -184,6 +206,35 @@ export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     }
 
     private async getHtmlContent(webview: vscode.Webview, isArena = false): Promise<string> {
+        const baseline = !isArena ? this.baselineProvider?.() : null;
+        if (baseline?.active) {
+            const pct = Math.min(100, Math.round((baseline.activeDays / Math.max(1, baseline.targetDays)) * 100));
+            return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
+<style>
+  body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); background: var(--vscode-sideBar-background); padding: 16px; margin: 0; }
+  .card { border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25)); border-radius: 8px; padding: 14px; background: var(--vscode-editor-background); }
+  .title { font-size: 13px; font-weight: 600; margin: 0 0 8px 0; }
+  .desc { font-size: 12px; opacity: 0.85; line-height: 1.45; margin: 0 0 12px 0; }
+  .bar-bg { height: 6px; border-radius: 4px; background: rgba(128,128,128,0.25); overflow: hidden; margin-bottom: 6px; }
+  .bar-fill { height: 100%; width: ${pct}%; background: var(--vscode-progressBar-background, #0078d4); }
+  .meta { font-size: 11px; opacity: 0.75; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <p class="title">🔬 wPokemon Study Mode (Control Phase)</p>
+    <p class="desc">Your garden, Pokémon, and progress are safely paused during the baseline phase. Passive coding metrics are recorded anonymously (no code or prompts).</p>
+    <div class="bar-bg"><div class="bar-fill"></div></div>
+    <p class="meta">Active days: ${baseline.activeDays} / ${baseline.targetDays} · Cohort ${baseline.cohort}</p>
+    <p class="meta">Run <strong>wPokemon: Study Status / Opt-in</strong> in Command Palette to view details or opt out anytime.</p>
+  </div>
+</body>
+</html>`;
+        }
         try {
             const htmlPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'main.html');
             const fileData = await vscode.workspace.fs.readFile(htmlPath);
