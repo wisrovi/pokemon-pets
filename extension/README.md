@@ -24,6 +24,20 @@
 
 *Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Click any Pokémon mid-fight to drop to maximum stealth (`0.14` opacity), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
 
+### Feature Walkthroughs
+
+| Stealth Mode &amp; Zero Focus Steal | 200 Commits &amp; AI Token Auto-Duels |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/stealth-mode-demo.gif" alt="Stealth Mode Demo" width="420" /> | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/ai-milestones-demo.gif" alt="AI Token & Commit Milestones Demo" width="420" /> |
+
+| Build Mode, Wheel Zoom &amp; Cinema Mode (`C`) | Day-to-Night Lighting &amp; Weather |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/build-mode-zoom-demo.gif" alt="Build Mode & Zoom Demo" width="420" /> | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/day-night-water-demo.gif" alt="Day to Night Weather Demo" width="420" /> |
+
+| Zero-Setup Office LAN P2P Raids | Zero-Loss Legacy Farm Migration |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/lan-p2p-raids-demo.gif" alt="LAN P2P Raids Demo" width="420" /> | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/legacy-migration-demo.gif" alt="Legacy Farm Auto-Migration Demo" width="420" /> |
+
 </div>
 
 ## Why Install wPokemon with Your Team?
