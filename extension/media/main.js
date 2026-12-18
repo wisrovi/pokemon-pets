@@ -230,6 +230,45 @@ function applyUiFlags(flags) {
     if (sparBtn) { sparBtn.hidden = !uiFlags.enableLocalSpar; }
 }
 
+function applyPreferences(prefs) {
+    if (!prefs || typeof prefs !== 'object') { return; }
+    if (typeof prefs.defaultBallTier === 'string' && typeof Game !== 'undefined') {
+        Game.selectedBallTier = prefs.defaultBallTier;
+    }
+    if (typeof prefs.weather === 'string' && typeof WeatherSystem !== 'undefined') {
+        if (prefs.weather === 'auto') {
+            WeatherSystem.unlockAuto();
+        } else {
+            WeatherSystem.setMode(prefs.weather, true);
+        }
+    }
+    if (typeof prefs.season === 'string' && typeof SeasonSystem !== 'undefined') {
+        if (prefs.season === 'auto') {
+            SeasonSystem.resetAuto();
+        } else {
+            SeasonSystem.setSeason(prefs.season);
+        }
+    }
+    if (typeof prefs.timeOfDayMode === 'string') {
+        timeOverride = prefs.timeOfDayMode;
+        if (prefs.timeOfDayMode === 'night') { updateNightOverlay('night', 0.48); }
+        else if (prefs.timeOfDayMode === 'day') { updateNightOverlay('day', 0); }
+        else { updateNightOverlay(lastAutoDayNight.timeOfDay, lastAutoDayNight.opacity); }
+    }
+    if (typeof prefs.gameSpeed === 'number' && typeof Game !== 'undefined' && typeof Game.setTimeScale === 'function') {
+        Game.setTimeScale(prefs.gameSpeed);
+    }
+    if (typeof prefs.soundSfx === 'boolean' && typeof SoundFX !== 'undefined' && typeof SoundFX.setEnabled === 'function') {
+        SoundFX.setEnabled(prefs.soundSfx);
+    }
+    if (typeof prefs.loFiBgm === 'boolean' && typeof AmbientMusic !== 'undefined' && typeof AmbientMusic.setEnabled === 'function') {
+        AmbientMusic.setEnabled(prefs.loFiBgm);
+    }
+    if (typeof prefs.graphicsQuality === 'string' && typeof window.PixiStage !== 'undefined') {
+        window.PixiStage.setQuality(prefs.graphicsQuality);
+    }
+}
+
 function showHoverInfoPill(text, clientX, clientY) {
     const pill = document.getElementById('hoverInfoPill');
     if (!pill || !text) { return; }
@@ -260,6 +299,9 @@ function sendPetIntoHouse(pet, houseObj) {
             houseObj.occupiedByPet = true;
             const isNight = Boolean(Game.nightOverlayActive);
             houseObj.occupiedUntilMs = isNight ? 0 : (Date.now() + 60_000);
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.spawnDoorFlash(pet.pos.x + 14, pet.pos.y + 14);
+            }
             vscode.postMessage({ type: 'pet_rest_in_house', ownerName: pet.name });
             if (!isNight) {
                 setTimeout(() => {
@@ -805,6 +847,19 @@ function openHouseMenu(houseObj) {
         content.appendChild(upgBtn);
     }
 
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.classList.add('menuButton');
+    removeBtn.innerText = '🗑 Demolish House';
+    removeBtn.onclick = () => {
+        Menus.close();
+        if (owner && owner.insideHouse) {
+            owner.insideHouse = false;
+        }
+        vscode.postMessage({ type: 'remove_house', id: houseObj.houseId });
+    };
+    content.appendChild(removeBtn);
+
     Menus.toggle('ballMenu', true);
 }
 
@@ -841,6 +896,9 @@ function openCapturedBallMenu(ballObj) {
     summonBtn.innerText = `Summon ${pet.name}`;
     summonBtn.onclick = () => {
         Menus.close();
+        if (typeof window.FarmFX !== 'undefined' && ballObj?.pos) {
+            window.FarmFX.triggerPokeballBeam(ballObj.pos.x + 8, ballObj.pos.y + 8, false);
+        }
         vscode.postMessage({ type: 'summon_captured_ball', id: ballObj.ballId });
     };
     content.appendChild(summonBtn);
@@ -851,6 +909,9 @@ function openCapturedBallMenu(ballObj) {
     pickupBtn.innerText = 'Pick Up & Store Poké Ball';
     pickupBtn.onclick = () => {
         Menus.close();
+        if (typeof window.FarmFX !== 'undefined' && ballObj?.pos) {
+            window.FarmFX.triggerPokeballBeam(ballObj.pos.x + 8, ballObj.pos.y + 8, true);
+        }
         vscode.postMessage({ type: 'pickup_captured_ball', id: ballObj.ballId });
     };
     content.appendChild(pickupBtn);
@@ -2303,6 +2364,7 @@ function handleGameMessage(message) {
             break;
         case 'init':
             if (message.uiFlags) { applyUiFlags(message.uiFlags); }
+            if (message.preferences) { applyPreferences(message.preferences); }
             document.body.removeAttribute('hide');
             document.body.style.display = '';
             break;
@@ -2429,10 +2491,19 @@ function handleGameMessage(message) {
             }
             break;
         case 'harvest_result':
+            if (typeof window.FarmFX !== 'undefined') {
+                window.FarmFX.spawnWalletCoins((Game.windowSizeScaled?.x || 240) * 0.5, (Game.windowSizeScaled?.y || 140) * 0.6, 5);
+            }
             Game.showMessage(`Harvested ${message.count}x ${message.name}!`, true);
             break;
         case 'show_message':
             Game.showMessage(message.text, true);
+            if (typeof window.PixiStage !== 'undefined' && typeof message.text === 'string') {
+                const t = message.text.toLowerCase();
+                if (t.includes('flow')) { window.PixiStage.triggerCelebration('flow'); }
+                else if (t.includes('ai ') || t.includes('token')) { window.PixiStage.triggerCelebration('ai'); }
+                else if (t.includes('commit') || t.includes('auto-duel')) { window.PixiStage.triggerCelebration('commit'); }
+            }
             break;
         default:
             break;
@@ -2576,6 +2647,12 @@ function handleSpawnMessage(message) {
         case 'ui_flags':
             applyUiFlags(message.uiFlags);
             break;
+        case 'preferences':
+            applyPreferences(message.preferences);
+            break;
+        case 'toggle_build_mode':
+            toggleActionDecor();
+            break;
         case 'native_arena_status': {
             window._wpNativeArenaActive = Boolean(message.active);
             window._wpNativeArenaUrl = message.url ?? 'http://127.0.0.1:47840';
@@ -2715,7 +2792,7 @@ function handleSpawnMessage(message) {
             const plantToRemove = Game.plants[message.index];
             if (plantToRemove) {
                 plantToRemove.removeLocal();
-                if (Game.decoration.isEmpty() && Game.isAction(Action.DECOR)) {DecorMode.toggle(false);}
+                if (Game.decoration.isEmpty() && Game.houses.isEmpty() && Game.gyms.isEmpty() && Game.isAction(Action.DECOR)) {DecorMode.toggle(false);}
             }
             break;
         }
@@ -2731,7 +2808,7 @@ function handleSpawnMessage(message) {
                     break;
                 }
             }
-            if (Game.decoration.isEmpty() && Game.isAction(Action.DECOR)) {DecorMode.toggle(false);}
+            if (Game.decoration.isEmpty() && Game.houses.isEmpty() && Game.gyms.isEmpty() && Game.isAction(Action.DECOR)) {DecorMode.toggle(false);}
             break;
         }
 
@@ -3002,10 +3079,12 @@ function handleDecorMouseDown(pos) {
         };
         return;
     }
-    //Sort objects
+    //Check to drag houses or decoration from nearest to farthest object
+    for (let i = Game.houses.length - 1; i >= 0; i--) {
+        const h = Game.houses[i];
+        if (h && typeof h.checkMouseDown === 'function' && h.checkMouseDown(pos)) { return; }
+    }
     Game.sortObjects();
-
-    //Check to drag decoration from nearest to farthest object
     for (let i = Game.objects.length - 1; i >= 0; i--) {
         const obj = Game.objects[i];
         if (!obj.isDecoration) { continue; }
@@ -3050,15 +3129,24 @@ document.body.addEventListener('contextmenu', (e) => {
     }
 });
 
+document.body.addEventListener('auxclick', (e) => {
+    if (e.button === 1) { e.preventDefault(); }
+});
+
 document.body.addEventListener('mousemove', (event) => {
     if (mapPanState) {
-        const dx = event.clientX - mapPanState.lastX;
-        const dy = event.clientY - mapPanState.lastY;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { mapPanState.moved = true; }
-        mapPanState.lastX = event.clientX;
-        mapPanState.lastY = event.clientY;
-        Game.panBy(-dx / Game.scale, -dy / Game.scale);
-        return;
+        if (!(event.buttons & 4)) {
+            mapPanState = null;
+        } else {
+            const dx = event.clientX - mapPanState.lastX;
+            const dy = event.clientY - mapPanState.lastY;
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { mapPanState.moved = true; }
+            mapPanState.lastX = event.clientX;
+            mapPanState.lastY = event.clientY;
+            const effScale = Game.scale * (Game.zoom || 1);
+            Game.panBy(-dx / effScale, -dy / effScale);
+            return;
+        }
     }
     if (chainBuildState) {
         const { pending, stepX, stepY, start } = chainBuildState;
@@ -3097,7 +3185,8 @@ document.body.addEventListener('mousemove', (event) => {
 });
 
 document.body.onmousedown = event => {
-    if (event.button === 1 || event.button === 2 || (event.altKey && event.button === 0)) {
+    if (event.button === 1) {
+        event.preventDefault();
         mapPanState = { lastX: event.clientX, lastY: event.clientY, moved: false };
         return;
     }
@@ -3146,9 +3235,19 @@ function handleDecorMouseUp(pos) {
     }
     switch (DecorMode.action) {
         case DecorMode.ACTION_MOVE:
+            for (const h of Game.houses) { if (h && typeof h.stopDragging === 'function') { h.stopDragging(); } }
             for (const decoration of Game.decoration) { decoration.stopDragging(); }
             break;
         case DecorMode.ACTION_SELL:
+            for (let i = Game.houses.length - 1; i >= 0; i--) {
+                const h = Game.houses[i];
+                if (h && h.isPosInBounds(pos)) {
+                    const owner = Game.pets.find(p => p.name === h.ownerName);
+                    if (owner && owner.insideHouse) { owner.insideHouse = false; }
+                    vscode.postMessage({ type: 'remove_house', id: h.houseId });
+                    return;
+                }
+            }
             Game.sortObjects();
             for (let i = Game.objects.length - 1; i >= 0; i--) {
                 const obj = Game.objects[i];
@@ -3465,16 +3564,6 @@ function toggleFocusTimer() {
     on('actionsCloseBtn', () => Menus.close());
     on('actionsBallBtn', () => toggleActionBall());
     on('actionsCaptureBallBtn', () => toggleActionCaptureBall());
-    on('actionsBallTierBtn', () => {
-        const tiers = ['poke', 'great', 'ultra', 'master'];
-        const labels = { poke: 'Poké Ball', great: 'Great Ball', ultra: 'Ultra Ball', master: 'Master Ball' };
-        const cur = Game.selectedBallTier ?? 'poke';
-        const next = tiers[(tiers.indexOf(cur) + 1) % tiers.length];
-        Game.selectedBallTier = next;
-        const el = document.getElementById('actionsBallTier');
-        if (el) { el.innerText = `Ball Tier: ${labels[next]}`; }
-        Game.showMessage(`Selected ${labels[next]}!`);
-    });
     on('ballCloseBtn', () => Menus.close());
     on('actionsPokedexBtn', () => openPokedex());
     on('actionsBackpackBtn', () => openBackpack());
@@ -3506,31 +3595,6 @@ function toggleFocusTimer() {
         Menus.close();
         vscode.postMessage({ type: 'open_fullscreen_tab' });
     });
-    on('actionsWeatherBtn', () => openWeatherPickerMenu());
-    if (typeof SeasonSystem !== 'undefined') {
-        const sLabel = document.getElementById('actionsSeason');
-        if (sLabel) { sLabel.innerText = `Season: ${Util.titleCase(SeasonSystem.season)}`; }
-    }
-    on('actionsSeasonBtn', () => {
-        if (typeof SeasonSystem === 'undefined') { return; }
-        const next = SeasonSystem.cycleSeason();
-        const label = document.getElementById('actionsSeason');
-        if (label) { label.innerText = `Season: ${Util.titleCase(next)}`; }
-        Menus.close();
-        Game.showMessage(`Season: ${Util.titleCase(next)}`);
-    });
-    on('actionsTimeBtn', () => openTimeSettingsMenu());
-    on('actionsSpeedBtn', () => {
-        if (typeof Game === 'undefined' || typeof Game.setTimeScale !== 'function') { return; }
-        const order = [1, 2, 4];
-        const next = order[(order.indexOf(Game.timeScale) + 1) % order.length];
-        Game.setTimeScale(next);
-        const label = document.getElementById('actionsSpeed');
-        if (label) { label.innerText = `Speed: ${next}x`; }
-        vscode.postMessage({ type: 'set_time_scale', scale: next });
-        Menus.close();
-        Game.showMessage(`Game Speed: ${next}x`);
-    });
     on('actionsEggBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'buy_mystery_egg' });
@@ -3542,20 +3606,6 @@ function toggleFocusTimer() {
     on('actionsFocusBtn', () => {
         Menus.close();
         toggleFocusTimer();
-    });
-    on('actionsSoundBtn', () => {
-        if (typeof SoundFX === 'undefined') { return; }
-        const onState = SoundFX.toggle();
-        const label = document.getElementById('actionsSoundLabel');
-        if (label) { label.innerText = `Sound SFX: ${onState ? 'ON' : 'OFF'}`; }
-        Game.showMessage(`Sound SFX: ${onState ? 'ON' : 'OFF'}`);
-    });
-    on('actionsMusicBtn', () => {
-        if (typeof AmbientMusic === 'undefined') { return; }
-        const onState = AmbientMusic.toggle();
-        const label = document.getElementById('actionsMusicLabel');
-        if (label) { label.innerText = `Lo-Fi BGM: ${onState ? 'ON' : 'OFF'}`; }
-        Game.showMessage(`Lo-Fi BGM: ${onState ? 'ON' : 'OFF'}`);
     });
     on('focusTimerBadge', () => stopFocusTimer());
 
@@ -3753,7 +3803,7 @@ function toggleFocusTimer() {
     });
 }
 
-let raiderReturnFallbackTimer = null;
+const raiderFallbackTimers = new Map();
 
 let activeRaidFlag = null;
 let raiderDepartedAtMs = 0;
@@ -3762,8 +3812,12 @@ let raiderExpectedDurationMs = 20_000;
 function handleRaiderDeparted(msg) {
     const raider = Game.pets.find(p => p && (p.name === msg.petName || p.isRaider));
     if (!raider) { return; }
-    raiderDepartedAtMs = Date.now();
-    raiderExpectedDurationMs = Math.max(5000, Number(msg.durationMs) || 20_000);
+    const now = Date.now();
+    const expectedMs = Math.max(5000, Number(msg.durationMs) || 20_000);
+    raiderDepartedAtMs = now;
+    raiderExpectedDurationMs = expectedMs;
+    raider._departedAtMs = now;
+    raider._expectedDurationMs = expectedMs;
     if (activeRaidFlag) {
         activeRaidFlag.remove();
         activeRaidFlag = null;
@@ -3775,12 +3829,15 @@ function handleRaiderDeparted(msg) {
     }
     raider.active = false;
     raider.awayRaiding = true;
-    if (raiderReturnFallbackTimer) { clearTimeout(raiderReturnFallbackTimer); }
-    raiderReturnFallbackTimer = setTimeout(() => {
+    const prevTimer = raiderFallbackTimers.get(raider);
+    if (prevTimer) { clearTimeout(prevTimer); }
+    const timer = setTimeout(() => {
+        raiderFallbackTimers.delete(raider);
         if (raider.awayRaiding) {
-            handleRaiderReturned({ fromFallback: true, won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
+            handleRaiderReturned({ petName: raider.name, fromFallback: true, won: false, summary: `${raider.name} returned from ${msg.targetName ?? 'raid'}!` });
         }
-    }, raiderExpectedDurationMs + 8000);
+    }, expectedMs + 8000);
+    raiderFallbackTimers.set(raider, timer);
 }
 
 function applyFlowState(msg) {
@@ -3818,36 +3875,53 @@ function updateHudClock() {
     const ampm = hours >= 12 ? 'PM' : 'AM';
     hours = hours % 12 || 12;
     const hh = String(hours).padStart(2, '0');
-    const night = document.body.classList.contains('night') || document.getElementById('night-overlay')?.classList.contains('night');
-    el.innerText = `${hh}:${mm} ${ampm} ${night ? '🌙' : '☀'}`;
+    const night = Game.nightOverlayActive || document.body.classList.contains('night') || document.getElementById('night-overlay')?.classList.contains('night');
+    const wMode = typeof WeatherSystem !== 'undefined' ? WeatherSystem.mode : 'clear';
+    const wIcon = wMode === 'rain' ? '🌧' : wMode === 'snow' ? '❄' : wMode === 'blossom' ? '🌸' : (night ? '🌙' : '☀');
+    el.innerText = `${hh}:${mm} ${ampm} ${wIcon}`;
 }
 setInterval(updateHudClock, 5000);
 updateHudClock();
 
 function handleRaiderReturned(msg) {
-    const elapsed = Date.now() - raiderDepartedAtMs;
-    if (!msg.fromFallback && raiderDepartedAtMs > 0 && elapsed < raiderExpectedDurationMs) {
-        setTimeout(() => handleRaiderReturned({ ...msg, fromFallback: true }), raiderExpectedDurationMs - elapsed);
-        return;
+    let targets = msg.petName
+        ? Game.pets.filter(p => p && p.awayRaiding && p.name === msg.petName)
+        : Game.pets.filter(p => p && p.awayRaiding);
+    if (targets.length === 0) {
+        targets = Game.pets.filter(p => p && (p.awayRaiding || p.isRaider));
     }
-    if (raiderReturnFallbackTimer) {
-        clearTimeout(raiderReturnFallbackTimer);
-        raiderReturnFallbackTimer = null;
+    if (targets.length === 0) { return; }
+
+    for (const raider of targets) {
+        const depAt = raider._departedAtMs || raiderDepartedAtMs;
+        const expMs = raider._expectedDurationMs || raiderExpectedDurationMs;
+        const elapsed = Date.now() - depAt;
+        if (!msg.fromFallback && depAt > 0 && elapsed < expMs) {
+            setTimeout(() => handleRaiderReturned({ ...msg, petName: raider.name, fromFallback: true }), expMs - elapsed);
+            continue;
+        }
+        const t = raiderFallbackTimers.get(raider);
+        if (t) {
+            clearTimeout(t);
+            raiderFallbackTimers.delete(raider);
+        }
+        raider._departedAtMs = 0;
+        raider.active = true;
+        raider.awayRaiding = false;
+        raider.moveTo(new Vec2(4, Math.max(raider.minPosY ?? 0, 48)));
+        raider.ai.moveTowards(new Vec2(96, Math.max(raider.minPosY ?? 0, 64)));
+        if (typeof raider.say === 'function') {
+            const lvTag = msg.leveledUp ? ` Lv.${msg.newLevel}!` : '';
+            raider.say(msg.won ? `⚔ Won ★!${lvTag}` : `⚔ Returned!${lvTag}`, 95);
+        }
     }
-    raiderDepartedAtMs = 0;
-    if (activeRaidFlag) {
-        activeRaidFlag.remove();
-        activeRaidFlag = null;
-    }
-    const raider = Game.pets.find(p => p && (p.awayRaiding || p.isRaider));
-    if (!raider) { return; }
-    raider.active = true;
-    raider.awayRaiding = false;
-    raider.moveTo(new Vec2(4, 48));
-    raider.ai.moveTowards(new Vec2(96, 64));
-    if (typeof raider.say === 'function') {
-        const lvTag = msg.leveledUp ? ` Lv.${msg.newLevel}!` : '';
-        raider.say(msg.won ? `⚔ Won ★!${lvTag}` : `⚔ Returned!${lvTag}`, 95);
+
+    if (!Game.pets.some(p => p && p.awayRaiding)) {
+        raiderDepartedAtMs = 0;
+        if (activeRaidFlag) {
+            activeRaidFlag.remove();
+            activeRaidFlag = null;
+        }
     }
     if (msg.summary) { Game.showMessage(msg.summary); }
 }
@@ -4539,11 +4613,51 @@ document.addEventListener('keydown', (e) => {
     else if (key === 'arrowright') { Game.panBy(24, 0); }
     else if (key === 'arrowup') { Game.panBy(0, -24); }
     else if (key === 'arrowdown') { Game.panBy(0, 24); }
-    else if (key === 'home') { Game.resetCamera(); Game.showMessage('Camera reset'); }
+    else if (key === 'home' || key === '0') {
+        Game.resetCamera();
+        const zb = document.getElementById('hudZoomBadge');
+        if (zb) { zb.hidden = true; zb.textContent = '1.0x'; }
+        Game.showMessage('Camera reset (1.0x)');
+    }
+    else if (key === 'c') {
+        const active = document.body.classList.toggle('cinema-mode');
+        Game.showMessage(active ? 'Cinema Mode ON (press C to restore HUD)' : 'Cinema Mode OFF');
+    }
     else if (key === '?' || key === 'h') {
-        Game.showMessage('Shortcuts: B Build · P Pokédex · I Backpack · S Shop · T Tournament · M Menu · 1-4 Tools · Esc Close');
+        Game.showMessage('Shortcuts: B Build · C Cinema · Wheel Zoom · 0 Reset · P Pokédex · I Backpack · S Shop · Esc Close');
     }
 });
+
+// Initialize PixiJS WebGL2 Stage & smooth mouse-wheel zoom
+if (typeof window.PixiStage !== 'undefined') {
+    void window.PixiStage.init();
+}
+
+function updateZoomBadge(zoom) {
+    const zb = document.getElementById('hudZoomBadge');
+    if (!zb) { return; }
+    if (Math.abs(zoom - 1) < 0.03) {
+        zb.hidden = true;
+        zb.textContent = '1.0x';
+    } else {
+        zb.hidden = false;
+        zb.textContent = `${zoom.toFixed(1)}x`;
+    }
+}
+
+document.getElementById('hudZoomBadge')?.addEventListener('click', () => {
+    Game.resetCamera();
+    updateZoomBadge(1);
+});
+
+document.body.addEventListener('wheel', (e) => {
+    if (Menus.current || Game.isArenaMode) { return; }
+    if (e.target && e.target.closest && e.target.closest('#menus, #petInspectHud')) { return; }
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const next = Game.setZoom((Game.zoom || 1) * factor, e.clientX, e.clientY);
+    updateZoomBadge(next);
+}, { passive: false });
 
 //Tell VSCode the game was loaded
 vscode.postMessage({ type: 'init' });
