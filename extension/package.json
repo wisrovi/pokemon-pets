@@ -68,7 +68,7 @@
     },
     "contributes": {
         "configuration": {
-            "title": "Pokemon Pets",
+            "title": "wPokemon",
             "properties": {
                 "pokemon-pets.background": {
                     "type": "string",
@@ -551,7 +551,7 @@
             "explorer": [
                 {
                     "id": "pokemon-pets",
-                    "name": "Pokemon Pets",
+                    "name": "wPokemon",
                     "icon": "media/icons/icon.png",
                     "contextualTitle": "Pokemon pets for VSCode",
                     "type": "webview"
