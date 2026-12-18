@@ -1,0 +1,81 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% Packages
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}    % For professional, clean tables
+\usepackage{microtype}   % For perfect typographical alignment and spacing
+\usepackage{cleveref}    % For smart, automated cross-referencing
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Your Scientific Paper Title Goes Here\\
+\thanks{Supported by wisrovi-suit.}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Your abstract goes here. Must be a concise summary of the problem, the methodology, and the concrete results. Avoid AI buzzwords.
+\end{abstract}
+
+\begin{IEEEkeywords}
+MLOps, YOLO, Agentic AI, Distributed Computing, Optuna
+\end{IEEEkeywords}
+
+\section{Introduction}
+Introduction goes here. Start pragmatically. Define the exact bottleneck and how the proposed system mitigates it. Ensure high burstiness in sentence length and use active voice.
+
+\section{Related Work}
+Discuss the current state of the art and the scientific gap. Cite using \cite{example_reference}.
+
+\section{Proposed Architecture / Methodology}
+Deep dive into the system logic, orchestration patterns, or MCP components. Use your figures and diagrams.
+% \begin{figure}[htbp]
+% \centerline{\includegraphics[width=\linewidth]{figures/architecture.png}}
+% \caption{System Architecture Diagram.}
+% \label{fig:arch}
+% \end{figure}
+
+\section{Experimental Setup \& Implementation Details}
+Describe the hardware (GPU cluster), the datasets, and the Celery/Optuna configuration used for the trials.
+
+\section{Results \& Discussion}
+Show quantitative and qualitative results. Focus on numbers (e.g., latency dropped by X\%). Do not use flowery adjectives.
+
+\section{Broader Impact / Ethics Statement}
+Discuss the reduction of the carbon footprint due to efficient resource management and Shift-Left strategies. Mention safety if applicable.
+
+\section{Data \& Code Availability Statement}
+This ecosystem operates under a Dual Licensing Model (PolyForm Noncommercial / AGPLv3). 
+Code available at \url{https://github.com/wisrovi/}.
+
+\section{Conclusion \& Future Work}
+Briefly summarize the technical achievement and mention next steps (e.g., integrating WPipe).
+
+\section*{Acknowledgment}
+The author would like to thank wisrovi-suit for providing the necessary infrastructure and environment for this research.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% \section*{Appendices}
+% Any long code snippets or YAML configurations go here.
+
+\end{document}
