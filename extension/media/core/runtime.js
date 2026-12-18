@@ -83,6 +83,41 @@ function getSpriteImage(src) {
     let image = SpriteImageCache.get(src);
     if (!image) {
         image = new Image();
+        if (/^https?:/i.test(src)) {
+            image.crossOrigin = 'anonymous';
+        }
+        image.addEventListener('load', () => {
+            if (image._normalized) { return; }
+            const w = image.naturalWidth;
+            const h = image.naturalHeight;
+            // Normalize 8-row PMDCollab Walk-Anim.png sheets into 4x12 (128x384)
+            if (w > 0 && h > 0 && h % 8 === 0 && w * 12 !== h * 4) {
+                image._normalized = true;
+                const fh = Math.max(1, Math.floor(h / 8));
+                const cols = Math.max(1, Math.round(w / fh));
+                const fw = Math.max(1, Math.floor(w / cols));
+                const sz = 32;
+                const canvas = document.createElement('canvas');
+                canvas.width = sz * 4;
+                canvas.height = sz * 12;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.imageSmoothingEnabled = false;
+                    for (let r = 0; r < 8; r++) {
+                        for (let c = 0; c < 4; c++) {
+                            ctx.drawImage(image, (c % cols) * fw, r * fh, fw, fh, c * sz, r * sz, sz, sz);
+                        }
+                    }
+                    for (const er of [8, 9, 10, 11]) {
+                        for (let c = 0; c < 4; c++) {
+                            const sc = er >= 10 ? 0 : (c % cols);
+                            ctx.drawImage(image, sc * fw, 0, fw, fh, c * sz, er * sz, sz, sz);
+                        }
+                    }
+                    image.src = canvas.toDataURL('image/png');
+                }
+            }
+        });
         image.src = src;
         SpriteImageCache.set(src, image);
     }
