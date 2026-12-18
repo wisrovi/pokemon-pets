@@ -1,6 +1,9 @@
 import * as assert from 'assert';
 import { describe, it } from 'vitest';
-import { LanP2PService, type LanIncomingRaid, type LanRaidOutcome } from '../lan-p2p';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { getDefaultGatewayIp, LanP2PService, type LanIncomingRaid, type LanRaidOutcome } from '../lan-p2p';
 
 describe('LAN P2P zero-server team raid transport', () => {
     /**
@@ -147,6 +150,29 @@ describe('LAN P2P zero-server team raid transport', () => {
         } finally {
             containerWin.stop();
             hostWin.stop();
+        }
+    });
+
+    /**
+     * Validates that getDefaultGatewayIp parses Linux /proc/net/route little-endian
+     * hex gateway entries (e.g. 010018AC -> 172.24.0.1) so Docker containers can
+     * dynamically discover the host LAN Hub.
+     */
+    it('parses Linux /proc/net/route default gateway IP dynamically', () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpokemon-route-'));
+        try {
+            const routePath = path.join(tmpDir, 'route');
+            fs.writeFileSync(
+                routePath,
+                [
+                    'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT',
+                    'eth0\t00000000\t010018AC\t0003\t0\t0\t0\t00000000\t0\t0\t0',
+                    'eth0\t000018AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0',
+                ].join('\n'),
+            );
+            assert.strictEqual(getDefaultGatewayIp(routePath), '172.24.0.1');
+        } finally {
+            fs.rmSync(tmpDir, { recursive: true, force: true });
         }
     });
 });
