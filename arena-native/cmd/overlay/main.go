@@ -794,21 +794,21 @@ func (g *overlayGame) updateFighter(f, opp *fighterState) {
 			goalY = f.y + (dy/d)*35
 		}
 
-		cardinals := [][2]float64{{72, 0}, {-72, 0}, {0, 72}, {0, -72}, {56, 56}, {-56, 56}, {56, -56}, {-56, -56}}
+		cardinals := [][2]float64{{38, 0}, {-38, 0}, {0, 24}, {0, -24}, {28, 20}, {-28, 20}, {28, -20}, {-28, -20}}
 		bestScore := 1e9
 		bestX, bestY := f.x, f.y
 		for _, c := range cardinals {
-			nx := f.x + c[0]
-			ny := f.y + c[1]
-			if nx < cx-halfW || nx > cx+halfW || ny < cy-halfH || ny > cy+halfH {
+			nx := math.Max(cx-halfW, math.Min(cx+halfW, f.x+c[0]))
+			ny := math.Max(cy-halfH, math.Min(cy+halfH, f.y+c[1]))
+			if math.Hypot(nx-f.x, ny-f.y) < 10 {
 				continue
 			}
-			dot := c[0]*f.vx + c[1]*f.vy
+			dot := (nx-f.x)*f.vx + (ny-f.y)*f.vy
 			revPenalty := 0.0
-			if dot < -10 {
-				revPenalty = 140.0
+			if dot < -6 {
+				revPenalty = 110.0
 			}
-			score := math.Hypot(goalX-nx, goalY-ny) + revPenalty + g.rng.Float64()*85.0
+			score := math.Hypot(goalX-nx, goalY-ny) + revPenalty + g.rng.Float64()*60.0
 			if score < bestScore {
 				bestScore = score
 				bestX, bestY = nx, ny
