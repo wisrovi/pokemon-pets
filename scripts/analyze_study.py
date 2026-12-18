@@ -55,11 +55,15 @@ def wilcoxon_signed_rank_p(x: List[float], y: List[float]) -> float:
         return 1.0
     abs_diffs = sorted((abs(d), 1 if d > 0 else -1) for d in diffs)
     ranks: List[Tuple[float, int]] = []
+    tie_correction = 0.0
     i = 0
     while i < n:
         j = i
         while j + 1 < n and abs(abs_diffs[j + 1][0] - abs_diffs[i][0]) < 1e-12:
             j += 1
+        t = j - i + 1
+        if t > 1:
+            tie_correction += (t ** 3 - t) / 48.0
         avg_rank = (i + 1 + j + 1) / 2.0
         for k in range(i, j + 1):
             ranks.append((avg_rank, abs_diffs[k][1]))
@@ -69,7 +73,8 @@ def wilcoxon_signed_rank_p(x: List[float], y: List[float]) -> float:
     w_neg = sum(r for r, sign in ranks if sign < 0)
     w = min(w_pos, w_neg)
     mean_w = n * (n + 1) / 4.0
-    sd_w = math.sqrt(n * (n + 1) * (2 * n + 1) / 24.0)
+    var_w = (n * (n + 1) * (2 * n + 1) / 24.0) - tie_correction
+    sd_w = math.sqrt(max(0.0, var_w))
     if sd_w == 0:
         return 1.0
     z = abs(w - mean_w) / sd_w
