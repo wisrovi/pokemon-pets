@@ -243,6 +243,12 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
   python3 scripts/analyze_study.py study_export.json --min-days 5
   ```
 
+## Extended Pokédex & Passive Arena Charge (`v1.9.0`)
+
+- **Free Gen 6–8 Starters:** All 27 forms across `Chespin`, `Fennekin`, `Froakie`, `Rowlet`, `Litten`, `Popplio`, `Grookey`, `Scorbunny`, and `Sobble` are included offline.
+- **On-Demand Extended Pokédex (`480+` families):** Generated automatically via `python3 scripts/sync_pokedex.py` (PokeAPI + PMD Sprite Collab) into `extension/media/extended-pokedex.json`, with lazy per-unlock sprite caching in `globalStorageUri/sprites/`.
+- **100% Passive `Arena Charge` & `Sprite Coins`:** Manual duel triggers are replaced by anti-spam `ArenaChargeTracker` (`0 -> 100/130/160` via Flow, passing tests, conventional commits, cleared diagnostics, and AI milestones). Rare/Legendary Raiders earn `+2` to `+3` `Sprite Coins` per victory.
+
 ## Thanks & Credits
 
 - **[BOTPanzer](https://github.com/BOTPanzer)** - This project was inspired by their [Stardew Pets](https://marketplace.visualstudio.com/items?itemName=botpa.stardew-pets) extension for VS Code. Thank you for the amazing work and inspiration!
