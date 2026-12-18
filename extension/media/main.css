@@ -1647,6 +1647,30 @@ body.terminal-arena #sessionNotice {
     line-height: 1.2;
 }
 
+.hudWalletBtn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fef08a;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 1px 5px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.hudWalletIcon {
+    width: 12px;
+    height: 12px;
+    image-rendering: pixelated;
+    flex: 0 0 auto;
+}
+
 body.cinema-mode #topBar,
 body.cinema-mode #flowXpHud,
 body.cinema-mode #focusTimerBadge,
