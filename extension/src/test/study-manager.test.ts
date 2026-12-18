@@ -257,4 +257,70 @@ describe('StudyManager', () => {
         expect(mgr.isParticipating()).toBe(false);
         expect(mgr.getEffectiveMode()).toBe('normal');
     });
+
+    /**
+     * Validates that rolling over past midnight archives yesterday's unflushed delta
+     * and flushes it with yesterday's dayKey before syncing today's delta.
+     */
+    it('archives and flushes prior-day delta across midnight rollover', async () => {
+        const store = createMemoryStore({
+            'wpokemon.study.consent': 'accepted',
+            'wpokemon.study.pendingDay': '2026-12-17',
+            'wpokemon.study.pendingDelta': {
+                commitsTotal: 3,
+                conventionalCommits: 2,
+                pushesTotal: 1,
+                savesCount: 0,
+                filesChanged: 0,
+                linesChanged: 0,
+                tasksPassed: 0,
+                tasksFailed: 0,
+                errorsCleared: 0,
+                flowTicks: 0,
+                activeTicks: 20,
+                aiEstimatedTokens: 0,
+                shadowDuels: 0,
+                webviewOpenSeconds: 0,
+            },
+            'wpokemon.study.remoteState': {
+                enrolled: true,
+                cohort: 'AB',
+                studyMode: 'normal',
+                phase: 1,
+                targetActiveDays: 10,
+                activeDaysPhase1: 0,
+                activeDaysPhase2: 0,
+                optedOut: false,
+                completed: false,
+                defaultConfig: {},
+            },
+        });
+
+        const sentDays: string[] = [];
+        const mockFetch: StudyFetchLike = vi.fn(async (_url, init) => {
+            const body = JSON.parse(init?.body ?? '{}');
+            sentDays.push(body.dayKey);
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    ok: true,
+                    studyMode: 'normal',
+                    phase: 1,
+                    targetActiveDays: 10,
+                    activeDaysPhase1: sentDays.length,
+                    activeDaysPhase2: 0,
+                }),
+            };
+        });
+
+        const mgr = new StudyManager(store, 'https://example.workers.dev', mockFetch);
+        // Trigger today's rollover by recording a save today
+        mgr.recordSave();
+        await mgr.flushDelta();
+
+        expect(sentDays).toEqual(['2026-12-17', StudyManager.todayKey()]);
+        expect(mgr.getPendingDelta().commitsTotal).toBe(0);
+        expect(mgr.getPendingDelta().savesCount).toBe(0);
+    });
 });
