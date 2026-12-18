@@ -35,7 +35,9 @@ export function sanitizeImportedPet(p: unknown): Pet | undefined {
         specie: raw.specie,
         color: typeof raw.color === 'string' ? raw.color : 'generation 1',
         form: typeof raw.form === 'string' ? raw.form : undefined,
-        sprite: typeof raw.sprite === 'string' ? raw.sprite : undefined,
+        sprite: typeof raw.sprite === 'string' && /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)?$/.test(raw.sprite)
+            ? raw.sprite
+            : undefined,
         spriteSize: raw.spriteSize === 48 ? 48 : 32,
         candyFed: typeof raw.candyFed === 'number' && Number.isFinite(raw.candyFed)
             ? Math.min(Math.max(0, Math.floor(raw.candyFed)), MAX_CANDY_FED)
