@@ -269,21 +269,22 @@
 
         <div class="showcase-box">
           <div class="showcase-tabs" role="tablist">
-            <button type="button" class="sc-btn active" data-src="./media/garden-webgl2-demo.gif" data-cap="PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.">🌿 WebGL2 Garden</button>
+            <button type="button" class="sc-btn active" data-src="./media/productivity-hero.png" data-cap="Passive by design: you write code, commit, pass tests &amp; use AI—your companion progresses automatically in the background.">⚡ Passive Productivity</button>
+            <button type="button" class="sc-btn" data-src="./media/garden-webgl2-demo.gif" data-cap="PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.">🌿 WebGL2 Garden</button>
             <button type="button" class="sc-btn" data-src="./media/arena-battle-demo.gif" data-cap="60 FPS transparent Go + Ebiten Desktop Arena with zero focus stealing and Stealth Mode (Ctrl+Alt+H).">⚔ 60 FPS Arena</button>
             <button type="button" class="sc-btn" data-src="./media/garden-day.png" data-cap="Daytime view: cobblestone paths, waving gym banner, swimming Water Pokémon &amp; sunlit meadow.">☀ Day</button>
             <button type="button" class="sc-btn" data-src="./media/garden-night.png" data-cap="Nighttime view: starry sky, moon arc &amp; additive warm halos on houses, gyms &amp; Fire/Electric Pokémon.">🌙 Night</button>
           </div>
-          <img id="showcaseImg" src="./media/garden-webgl2-demo.gif" alt="wPokemon Live Showcase" />
-          <div id="showcaseCap" class="media-caption">PixiJS v8 WebGL2 Garden: 3-layer parallax sky, GLSL water pond, day/night additive lights &amp; PokéGear HUD.</div>
+          <img id="showcaseImg" src="./media/productivity-hero.png" alt="wPokemon Passive Productivity Loop" />
+          <div id="showcaseCap" class="media-caption">Passive by design: you write code, commit, pass tests &amp; use AI—your companion progresses automatically in the background.</div>
         </div>
       </div>
 
       <div class="metrics-strip">
-        <div class="metric-card"><div class="metric-val">60 FPS</div><div class="metric-lbl">PixiJS WebGL2 Garden &amp; Go Arena</div></div>
-        <div class="metric-card"><div class="metric-val">200 / AI</div><div class="metric-lbl">Commit &amp; AI Token Auto-Duels (+1% Crit)</div></div>
-        <div class="metric-card"><div class="metric-val">0-Setup</div><div class="metric-lbl">Office LAN P2P &amp; Cloudflare D1 Sync</div></div>
-        <div class="metric-card"><div class="metric-val">778 / 778</div><div class="metric-lbl">Docker Unit Tests Passing</div></div>
+        <div class="metric-card"><div class="metric-val">0%</div><div class="metric-lbl" data-i18n="kpi_1">Manual Playing Required</div></div>
+        <div class="metric-card"><div class="metric-val">200 / AI</div><div class="metric-lbl" data-i18n="kpi_2">Commit &amp; AI Token Milestones (+1% Crit)</div></div>
+        <div class="metric-card"><div class="metric-val">0-Focus</div><div class="metric-lbl" data-i18n="kpi_3">Stealth Mode &amp; Office-Safe Defaults</div></div>
+        <div class="metric-card"><div class="metric-val">778 / 778</div><div class="metric-lbl" data-i18n="kpi_4">Docker Unit Tests Passing</div></div>
       </div>
 
       <div class="banner-box">
@@ -536,14 +537,16 @@
           hero_eye: 'Passive Productivity Companion · Zero Distraction · VS Code',
           hero_h1: 'Not a Game. A <span class="grad">Passive Tool</span> That Rewards Real Coding.',
           hero_p: 'You never stop coding to play—your garden progresses <strong>autonomously in the background</strong>. Every Git commit, fixed diagnostic, passing test, and AI coding session rewards your team automatically, with office-safe <strong>Stealth Mode</strong> defaults.',
-          cta_mp: 'Install on VS Code Marketplace', cta_gh: 'View Source on GitHub'
+          cta_mp: 'Install on VS Code Marketplace', cta_gh: 'View Source on GitHub',
+          kpi_1: 'Manual Playing Required', kpi_2: 'Commit & AI Token Milestones (+1% Crit)', kpi_3: 'Stealth Mode & Office-Safe Defaults', kpi_4: 'Docker Unit Tests Passing'
         },
         es: {
           t_over: 'Resumen', t_garden: 'Jardín WebGL2', t_arena: 'Arena Nativa y LAN', t_prod: 'Productividad e IA', t_inst: 'Instalación y Config',
           hero_eye: 'Compañero Pasivo de Productividad · Cero Distracciones · VS Code',
           hero_h1: 'No es un Juego. Es una <span class="grad">Herramienta Pasiva</span> que Premia tu Productividad.',
           hero_p: 'No dejas de programar para jugar: tu jardín avanza de forma <strong>autónoma en segundo plano</strong>. Cada commit, test que pasa, error corregido y sesión con IA recompensa a tu equipo automáticamente, con <strong>Modo Sigilo</strong> pensado para la oficina.',
-          cta_mp: 'Instalar en VS Code Marketplace', cta_gh: 'Ver Código en GitHub'
+          cta_mp: 'Instalar en VS Code Marketplace', cta_gh: 'Ver Código en GitHub',
+          kpi_1: 'Juego Manual Necesario', kpi_2: 'Hitos de Commits y Tokens IA (+1% Crit)', kpi_3: 'Modo Sigilo Seguro para Oficina', kpi_4: 'Tests Unitarios en Docker'
         }
       };
       let lang = localStorage.getItem('wpokemon-docs-lang') === 'es' ? 'es' : 'en';
