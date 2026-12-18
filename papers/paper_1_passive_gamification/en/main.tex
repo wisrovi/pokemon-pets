@@ -1,0 +1,127 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Zero-Focus-Steal Passive Gamification in IDEs: Architecture and Telemetry-Driven Feedback in wPokemon\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Conventional gamification plugins inside Integrated Development Environments (IDEs) demand explicit user clicks, break deep concentration, and penalize host responsiveness. We present wPokemon, a passive, event-driven productivity system for Visual Studio Code that converts real coding telemetry---file saves, Git commits, keystroke flow windows, and local AI assistant activity logs---into ambient RPG progression without stealing editor focus. In an ablation benchmark of 10,000 events per hook on an 8-core Linux host, passive event hooks execute in $0.931\,\mu\text{s}$ per save ($p_{95}=1.353\,\mu\text{s}$), $0.556\,\mu\text{s}$ per commit, and $0.205\,\mu\text{s}$ per keystroke window, consuming $1.59\,\text{ms/h}$ of host CPU versus $19.13\,\text{ms/h}$ for $50\,\text{ms}$ active polling ($12.0\times$ lower overhead) with zero modal interruptions. Additionally, a deterministic legacy migration engine preserves 100\% of coins and entities across 200 synthetic upstream farms ($p_{50}=69.18\,\mu\text{s}$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Passive Gamification, Developer Productivity, Flow Preservation, Ambient Displays, Visual Studio Code, Telemetry.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Software developers lose substantial cognitive momentum when tools interrupt deep problem-solving. Empirical studies show that resuming a suspended programming task takes minutes rather than seconds \cite{parnin2011resumption}, and frequent interruptions elevate stress and perceived time pressure \cite{mark2008cost}. Yet many IDE gamification plugins behave like active mini-games: they pop up modal dialogs, require manual feeding loops, or poll workspace state on tight timers.
+
+That design contradicts how developers define a productive day. Meyer et al.\ demonstrated that developers associate high productivity with uninterrupted task completion and clear progress feedback \cite{meyer2014perceptions}. When a sidebar pet forces manual attention, it degrades the exact workflow it claims to improve.
+
+We built \textbf{wPokemon} around a strict invariant: \emph{zero focus steal}. Instead of polling or demanding clicks, the extension attaches lightweight callbacks to native VS Code lifecycle hooks and local AI CLI logs. Every 200 commits automatically triggers a background arena duel; local AI log milestones grant a bounded daily reward and a passive $+10\%$ Arena HP buff without parsing prompt contents.
+
+Our core contributions are:
+\begin{enumerate}
+    \item A passive event-driven telemetry bus (\texttt{CodingRewardsTracker}, \texttt{KeystrokeFlowTracker}, and \texttt{evaluateLocalAiFocus}) with bounded $O(1)$ cooldown maps.
+    \item A quantitative ablation comparing event-driven hooks against active polling intervals ($50\,\text{ms}$, $100\,\text{ms}$, $500\,\text{ms}$) on Node.js v22.
+    \item A deterministic zero-loss migration pipeline from upstream \texttt{Pokemon-Pets} storage directories validated over 200 trials.
+\end{enumerate}
+
+\section{Related Work}
+Deterding et al.\ formalized gamification as the use of game design elements in non-game contexts \cite{deterding2011game}. Hamari et al.\ later showed in a systematic review that gamification outcomes depend heavily on context and user traits \cite{hamari2014does}. In software engineering specifically, Pedreira et al.\ surveyed 29 empirical studies and noted that most tools target issue trackers or version control dashboards with points and leaderboards \cite{pedreira2015gamification}.
+
+Psychological flow theory \cite{csikszentmihalyi1990flow} establishes immediate feedback and unbroken concentration as prerequisites for optimal experience. Mankoff et al.\ addressed peripheral awareness through ambient displays, defining heuristics that penalize distracting visual transitions \cite{mankoff2003heuristic}. Unlike prior IDE pet extensions that rely on manual interaction, wPokemon synthesizes ambient display principles with passive Git/AI telemetry.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p1_arch} illustrates the decoupled event pipeline inside the VS Code Extension Host. Three design constraints govern every module: bounded memory, privacy-preserving local inspection, and non-blocking dispatch.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_passive_arch.pdf}}
+\caption{Passive event-driven architecture in wPokemon. Native IDE hooks and local AI log metadata feed a bounded telemetry bus without modal interruptions.}
+\label{fig:p1_arch}
+\end{figure}
+
+\subsection{Cooldown-Bounded Save and Commit Hooks}
+\texttt{CodingRewardsTracker} maintains a per-file cooldown map capped at $M_{\max} = 500$ entries. Upon a file-save event at timestamp $t$, a reward $r(f, t)$ is emitted only if $t - t_{\text{last}}(f) \ge \Delta_{\text{cd}}$. Conventional commits matching bracketed tags (e.g., \texttt{[FEATURE]}) or Angular prefixes receive a deterministic bonus. Every 200 commits, an automatic duel flag dispatches asynchronously without opening blocking modals.
+
+\subsection{Privacy-Preserving AI Focus Evaluation}
+Rather than intercepting API keys or network traffic, \texttt{evaluateLocalAiFocus} inspects file modification timestamps and byte sizes inside local CLI directories (\texttt{.claude/projects}, \texttt{.codex/sessions}, \texttt{.gemini/antigravity-cli/brain}), capped at 40 entries per directory. Once daily log growth reaches $B_{\text{target}} = 64\,\text{KiB}$, the engine awards a fixed daily coin grant ($+150$) and a passive $+10\%$ Arena HP buff, preventing unbounded XP farming.
+
+\subsection{Zero-Loss Legacy Migration}
+To eliminate adoption friction for existing users of \texttt{Anasfiguigui.pokemon-pets}, \texttt{migrateLegacySaveIfNeeded} scans sibling global storage directories case-insensitively and atomically transfers \texttt{save.json} or \texttt{pets.json} on first boot if no target save exists.
+
+\section{Experimental Setup and Implementation}
+All benchmarks ran on an Intel Core i7-9700F (8 cores, 3.00\,GHz) running Linux x64 and Node.js v22.20.0 against the compiled production modules in \texttt{extension/out/}. We measured $N = 10{,}000$ consecutive invocations per hook using high-resolution \texttt{perf\_hooks} timers. For the ablation study, we modeled a standard 1-hour coding session ($120$ file saves, $12$ commits, $7{,}200$ keystrokes) and compared passive callbacks against active workspace polling at $50\,\text{ms}$, $100\,\text{ms}$, and $500\,\text{ms}$. Legacy migration was evaluated across $200$ synthetic farms containing $5$ to $54$ pets and $10$ decorations each.
+
+\section{Results and Discussion}
+\Cref{tab:p1_hooks} summarizes the per-event execution latency across all four telemetry hooks. Keystroke flow tracking and commit classification remain sub-microsecond at the median ($0.103\,\mu\text{s}$ and $0.393\,\mu\text{s}$), while local AI directory scanning averages $17.551\,\mu\text{s}$ ($p_{95}=29.340\,\mu\text{s}$).
+
+\begin{table}[htbp]
+\caption{Event Hook Execution Latency ($N = 10{,}000$)}
+\label{tab:p1_hooks}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Hook Module & Mean ($\mu$s) & $p_{50}$ ($\mu$s) & $p_{95}$ ($\mu$s) & $p_{99}$ ($\mu$s) \\
+\midrule
+\texttt{KeystrokeFlowTracker} & 0.205 & 0.103 & 0.197 & 2.357 \\
+\texttt{onGitCommit} & 0.556 & 0.393 & 0.676 & 1.535 \\
+\texttt{onFileSave} & 0.931 & 0.679 & 1.353 & 2.421 \\
+\texttt{evaluateLocalAiFocus} & 17.551 & 14.383 & 29.340 & 51.559 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study: Passive Hooks vs.\ Active Polling}
+As shown in \Cref{fig:p1_ablation}, removing event-driven dispatch in favor of active $50\,\text{ms}$ polling increases Extension Host invocations from $7{,}332$ to $72{,}000$ per hour and raises CPU time from $1.59\,\text{ms/h}$ to $19.13\,\text{ms/h}$ ($12.0\times$ higher). Even $100\,\text{ms}$ polling consumes $8.00\,\text{ms/h}$ ($5.0\times$ higher). Crucially, passive hooks produce zero modal interruptions per hour.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_hooks.pdf}}
+\caption{Ablation results: (a) 1-hour Extension Host CPU overhead across polling modes, and (b) $p_{50}/p_{95}$ microsecond latency per telemetry hook.}
+\label{fig:p1_ablation}
+\end{figure}
+
+\subsection{Legacy Migration Reliability}
+Across $200$ isolated trials, \texttt{migrateLegacySaveIfNeeded} preserved $200/200$ farms ($100\%$ coin and entity parity) with a median latency of $69.18\,\mu\text{s}$ ($p_{95}=135.15\,\mu\text{s}$, mean $537.91\,\mu\text{s}$ due to cold filesystem allocation).
+
+\section{Data and Code Availability Statement}
+All source code, unit tests ($27$ suites, $778$ passing tests via Docker), and benchmark scripts (\texttt{evidencias/bench\_paper1.js}) are available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3). Reproducing the benchmarks requires only Node.js v22+ and executing \texttt{node} on \texttt{papers/\allowbreak paper\_1\_passive\_gamification/\allowbreak evidencias/\allowbreak bench\_paper1.js}.
+
+\section{Broader Impact and Ethics Statement}
+By inspecting only local file byte counts instead of prompt contents, \texttt{evaluateLocalAiFocus} avoids exfiltrating proprietary source code or LLM conversations. Passive execution also minimizes background wakeups on developer laptops, lowering idle energy draw compared to polling extensions.
+
+\section{Conclusion and Future Work}
+Passive, cooldown-bounded event hooks allow an IDE companion to reward real software engineering habits at $1.59\,\text{ms/h}$ of CPU cost without disrupting developer flow. Future work will pair this telemetry engine with a 4-week controlled field study measuring commit cadence and NASA-TLX cognitive load across team cohorts.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for providing the testing infrastructure and benchmark environment.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
