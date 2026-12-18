@@ -324,6 +324,12 @@ class GameObject {
 
     //Movement
     get maxPosX() { return Math.floor(Game.windowSizeScaled.x - this.size.x); }
+    get minPosY() {
+        if ((this.isCharacter || this.isHouse || this.isGym) && typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && !Game.isArenaMode) {
+            return Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.55));
+        }
+        return 0;
+    }
     get maxPosY() { return Math.floor(Game.windowSizeScaled.y - this.size.y); }
     get randomPoint() {
         if (this.isCharacter && typeof Navigation !== 'undefined') {
@@ -331,9 +337,9 @@ class GameObject {
             const pt = Navigation.getRandomWalkablePoint(
                 this.size.x, this.size.y, this.maxPosX, this.maxPosY, Game.getObstacles(allowWater)
             );
-            return new Vec2(pt.x, pt.y);
+            return new Vec2(pt.x, Math.max(this.minPosY, pt.y));
         }
-        return new Vec2(Util.randomInclusive(this.maxPosX), Util.randomInclusive(this.maxPosY));
+        return new Vec2(Util.randomInclusive(this.maxPosX), Math.max(this.minPosY, Util.randomInclusive(this.maxPosY)));
     }
 
     moveTo(pos, options = {}) {
@@ -346,7 +352,7 @@ class GameObject {
         //Clamp new position
         if (!options.ignoreWalls) {
             pos.x = Util.clamp(pos.x, 0, this.maxPosX);
-            pos.y = Util.clamp(pos.y, 0, this.maxPosY);
+            pos.y = Util.clamp(pos.y, this.minPosY, this.maxPosY);
         }
 
         //Check if position changed
@@ -367,7 +373,7 @@ class GameObject {
         const curX = this.#pos.x;
         const curY = this.#pos.y;
         let x = Util.clamp(curX + dx, 0, this.maxPosX);
-        let y = Util.clamp(curY + dy, 0, this.maxPosY);
+        let y = Util.clamp(curY + dy, this.minPosY, this.maxPosY);
 
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             const obstacles = Game.getObstacles(Boolean(this.isWaterType));
@@ -551,10 +557,14 @@ class PokemonHouseObject extends GameObject {
     #progress = 0;
     #level = 1;
     #ownerSpecie = '';
+    #moving = false;
+    #moveOffset = null;
+    #beforeMovePos = null;
     occupiedByPet = false;
     occupiedUntilMs = 0;
 
     get isHouse() { return true; }
+    get moving() { return this.#moving; }
     get houseId() { return this.#houseId; }
     get ownerName() { return this.#ownerName; }
     get ownerSpecie() { return this.#ownerSpecie; }
@@ -583,7 +593,45 @@ class PokemonHouseObject extends GameObject {
         return this.isPosInBounds(pos);
     }
 
+    mouseDown(pos) {
+        if (!Game.isAction(Action.DECOR) || DecorMode.action !== DecorMode.ACTION_MOVE) { return false; }
+        this.#moving = true;
+        this.#moveOffset = pos.sub(this.pos);
+        this.#beforeMovePos = this.pos.clone();
+        return true;
+    }
+
+    stopDragging() {
+        if (!this.#moving) { return; }
+        this.#moving = false;
+        this.#moveOffset = null;
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+        if (!this.#beforeMovePos || Math.round(this.pos.x) !== Math.round(this.#beforeMovePos.x) || Math.round(this.pos.y) !== Math.round(this.#beforeMovePos.y)) {
+            if (typeof vscode !== 'undefined') {
+                vscode.postMessage({ type: 'move_house', id: this.#houseId, x: Math.round(this.pos.x), y: Math.round(this.pos.y) });
+            }
+        }
+        this.#beforeMovePos = null;
+    }
+
+    update() {
+        if (!this.#moving || !this.#moveOffset) { return; }
+        const raw = Cursor.posScaled.sub(this.#moveOffset);
+        const maxX = Math.max(16, (Game.windowSizeScaled?.x || 480) - this.size.x);
+        const maxY = Math.max(24, (Game.windowSizeScaled?.y || 260) - this.size.y);
+        const groundMin = typeof Game.getGroundMinY === 'function'
+            ? Math.max(16, Game.getGroundMinY() - Math.floor(this.size.y * 0.35))
+            : 16;
+        const sx = Math.max(0, Math.min(maxX, Math.round(raw.x / 8) * 8));
+        const sy = Math.max(groundMin, Math.min(maxY, Math.round(raw.y / 8) * 8));
+        this.moveTo(new Vec2(sx, sy));
+    }
+
     mouseUp(pos) {
+        if (this.#moving) {
+            this.stopDragging();
+            return true;
+        }
         if (!Game.isAction(Action.NONE)) { return false; }
         if (this.#progress < 100) {
             const next = Math.min(100, this.#progress + 25);
@@ -1039,6 +1087,11 @@ class SeasonSystem {
         return next;
     }
 
+    static resetAuto() {
+        this.setSeason(this.#defaultSeason());
+        return this.#season;
+    }
+
     static update() {
         if (this.#particles.length === 0) { this.setSeason(this.#season); }
         const w = Math.max(120, Game.windowSizeScaled.x);
@@ -1151,6 +1204,11 @@ class SoundFX {
         return this.#enabled;
     }
 
+    static setEnabled(enabled) {
+        this.#enabled = Boolean(enabled);
+        return this.#enabled;
+    }
+
     static play(kind) {
         if (!this.#enabled) { return; }
         try {
@@ -1195,6 +1253,16 @@ class AmbientMusic {
 
     static toggle() {
         this.#enabled = !this.#enabled;
+        if (this.#enabled) {
+            this.#start();
+        } else {
+            this.#stop();
+        }
+        return this.#enabled;
+    }
+
+    static setEnabled(enabled) {
+        this.#enabled = Boolean(enabled);
         if (this.#enabled) {
             this.#start();
         } else {
@@ -1507,10 +1575,12 @@ class Game {
 
     //Window
     static #scale = 2;
+    static #zoom = 1;
     static #windowSize = new Vec2(window.innerWidth, window.innerHeight);
     static #windowSizeScaled = new Vec2(window.innerWidth / 2, window.innerHeight / 2);
 
     static get scale() { return this.#scale; }
+    static get zoom() { return this.#zoom; }
     static get windowSize() { return this.#windowSize; }
     static get windowSizeScaled() { return this.#windowSizeScaled; }
 
@@ -1543,6 +1613,9 @@ class Game {
         //Lamp light masks are positioned in window coordinates - rebuild them
         this.lampMaskDirty = true;
         this.#drawDirty = true;
+        if (typeof window.PixiStage !== 'undefined') {
+            window.PixiStage.resize(this.#windowSize.x, this.#windowSize.y);
+        }
     };
 
     //Update
@@ -1572,7 +1645,26 @@ class Game {
         this.#drawDirty = true;
     }
 
+    static setZoom(z, pivotClientX, pivotClientY) {
+        const nextZoom = Util.clamp(Number(z) || 1, 0.6, 2.5);
+        const prevZoom = this.#zoom;
+        if (Math.abs(nextZoom - prevZoom) < 0.001) { return this.#zoom; }
+
+        if (typeof pivotClientX === 'number' && typeof pivotClientY === 'number') {
+            const worldX = pivotClientX / (this.#scale * prevZoom) + this.camera.x;
+            const worldY = pivotClientY / (this.#scale * prevZoom) + this.camera.y;
+            this.#zoom = nextZoom;
+            this.camera.x = Util.clamp(worldX - pivotClientX / (this.#scale * nextZoom), 0, this.maxCamera.x);
+            this.camera.y = Util.clamp(worldY - pivotClientY / (this.#scale * nextZoom), 0, this.maxCamera.y);
+        } else {
+            this.#zoom = nextZoom;
+        }
+        this.#drawDirty = true;
+        return this.#zoom;
+    }
+
     static resetCamera() {
+        this.#zoom = 1;
         this.camera.setXY(0, 0);
         if (this.#background) { this.#background.style.backgroundPosition = '0px 0px'; }
         this.#drawDirty = true;
@@ -1670,8 +1762,11 @@ class Game {
             this.contextBuffer.stroke();
         }
 
-        //Apply world camera offset
+        //Apply world camera offset & smooth zoom
         this.contextBuffer.save();
+        if (this.#zoom !== 1) {
+            this.contextBuffer.scale(this.#zoom, this.#zoom);
+        }
         this.contextBuffer.translate(-Math.round(this.camera.x), -Math.round(this.camera.y));
 
         //Sort objects
@@ -1685,9 +1780,9 @@ class Game {
             //Not active
             if (!obj.active) { continue; }
 
-            //Check if in decor mode and object is not decor
-            if (inDecorMode && !obj.isDecoration) { continue; }
-            if (this.isArenaMode && (obj.isDecoration || obj.isPlant || obj.name === 'PokemonHouse' || obj.name === 'PokemonGym' || obj.name === 'PokemonEgg' || obj.name === 'CapturedPokeball' || obj.name === 'GardenWeed')) { continue; }
+            //Check if in decor mode and object is not decor/house/gym
+            if (inDecorMode && !obj.isDecoration && !obj.isHouse && !obj.isGym) { continue; }
+            if (this.isArenaMode && (obj.isDecoration || obj.isPlant || obj.isHouse || obj.isGym || obj.name === 'PokemonEgg' || obj.name === 'CapturedPokeball' || obj.name === 'GardenWeed')) { continue; }
 
             //Draw object
             obj.draw(this.contextBuffer);
@@ -1706,11 +1801,14 @@ class Game {
 
         //Draw weather, seasonal & particle effects over scene (outside decor mode)
         if (!inDecorMode) {
+            const pixiWeatherActive = typeof window.PixiStage !== 'undefined' && window.PixiStage.enabled && window.PixiStage.quality === 'high';
             SeasonSystem.draw(this.contextBuffer);
             FireflySystem.draw(this.contextBuffer);
             ProjectileSystem.draw(this.contextBuffer);
             ParticleSystem.draw(this.contextBuffer);
-            WeatherSystem.draw(this.contextBuffer);
+            if (!pixiWeatherActive) {
+                WeatherSystem.draw(this.contextBuffer);
+            }
         }
 
         this.contextBuffer.restore();
@@ -1719,8 +1817,9 @@ class Game {
         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.context.drawImage(this.canvasBuffer, 0, 0);
 
-        //Post-draw callback (e.g. update lamp masks)
+        //Post-draw callback (e.g. update lamp masks & PixiJS WebGL2 frame)
         if (typeof this.onAfterDraw === 'function') { this.onAfterDraw(); }
+        if (typeof window.PixiStage !== 'undefined') { window.PixiStage.renderFrame(); }
     };
 
     //Game objects
@@ -1784,6 +1883,31 @@ class Game {
         return allowWater ? this.#obstaclesCacheWater : this.#obstaclesCacheLand;
     }
 
+    static getGroundMinY() {
+        if (this.isArenaMode) { return 0; }
+        const h = this.#windowSize?.y || 480;
+        const horizonPx = Math.max(52, Math.round(h * 0.24));
+        return Math.max(32, Math.ceil(horizonPx / (this.#scale || 2)));
+    }
+
+    static getNaturalPondRect() {
+        if (this.isArenaMode) { return null; }
+        for (const decor of this.#decoration) {
+            if (decor && decor.active && decor.isWater && !decor.moving && !decor.isPendingPurchase) {
+                return null;
+            }
+        }
+        const sw = this.#windowSizeScaled?.x || 420;
+        const sh = this.#windowSizeScaled?.y || 220;
+        if (sw < 160 || sh < 120) { return null; }
+        return {
+            x: Math.round(sw * 0.78 - 34),
+            y: Math.round(sh * 0.72 - 16),
+            width: 68,
+            height: 32,
+        };
+    }
+
     static isInWater(x, y, width, height) {
         if (typeof Navigation === 'undefined') { return false; }
         const foot = Navigation.getFootBox(x, y, width, height);
@@ -1792,6 +1916,8 @@ class Game {
             const rect = { x: decor.pos.x, y: decor.pos.y, width: decor.size.x, height: decor.size.y };
             if (Navigation.rectsOverlap(foot, rect)) { return true; }
         }
+        const pond = this.getNaturalPondRect();
+        if (pond && Navigation.rectsOverlap(foot, pond)) { return true; }
         return false;
     }
 
