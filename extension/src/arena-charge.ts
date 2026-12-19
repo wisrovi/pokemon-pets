@@ -40,7 +40,17 @@ export function getRarityVictoryBonus(
     }
 }
 
-export type ChargeEventType = 'flow' | 'task' | 'commit' | 'errors' | 'push' | 'ai';
+export type ChargeEventType =
+    | 'flow'
+    | 'task'
+    | 'commit'
+    | 'errors'
+    | 'push'
+    | 'ai'
+    | 'wpipe_lint_pass'
+    | 'wpipe_coverage_pass'
+    | 'wpipe_precommit_pass'
+    | 'wpipe_clean_refactor';
 
 const EVENT_REWARD: Record<ChargeEventType, { amount: number; cooldownMs: number }> = {
     flow: { amount: 8, cooldownMs: 55_000 },
@@ -49,6 +59,10 @@ const EVENT_REWARD: Record<ChargeEventType, { amount: number; cooldownMs: number
     errors: { amount: 15, cooldownMs: 5 * 60_000 },
     push: { amount: 15, cooldownMs: 15 * 60_000 },
     ai: { amount: 25, cooldownMs: 60_000 },
+    wpipe_lint_pass: { amount: 30, cooldownMs: 5 * 60_000 },
+    wpipe_coverage_pass: { amount: 40, cooldownMs: 5 * 60_000 },
+    wpipe_precommit_pass: { amount: 25, cooldownMs: 5 * 60_000 },
+    wpipe_clean_refactor: { amount: 35, cooldownMs: 60_000 },
 };
 
 /**
@@ -70,7 +84,11 @@ export class ArenaChargeTracker {
         return this.charge;
     }
 
-    public recordEvent(type: ChargeEventType, nowMs: number = Date.now()): number {
+    public recordEvent(
+        type: ChargeEventType,
+        nowMs: number = Date.now(),
+        multiplier: number = 1,
+    ): number {
         const rule = EVENT_REWARD[type];
         const prev = this.lastEventAt.get(type) ?? 0;
         if (prev > 0 && (nowMs - prev) < rule.cooldownMs) {
@@ -78,7 +96,9 @@ export class ArenaChargeTracker {
         }
         this.lastEventAt.set(type, nowMs);
         const before = this.charge;
-        this.charge = Math.min(200, this.charge + rule.amount);
+        const safeMult = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
+        const delta = Math.round(rule.amount * safeMult);
+        this.charge = Math.min(200, this.charge + delta);
         return this.charge - before;
     }
 
@@ -97,5 +117,37 @@ export class ArenaChargeTracker {
         this.charge = Math.max(0, this.charge - threshold);
         this.lastDuelAtMs = nowMs;
         return true;
+    }
+}
+
+export const ANTI_BURNOUT_MIN_FLOW_MS = 60 * 60_000;
+export const ANTI_BURNOUT_MIN_BREAK_MS = 5 * 60_000;
+
+/**
+ * Tracks continuous Flow coding streaks and grants a passive `rested` defender
+ * buff when the developer takes a real 5-10 min break after >= 60 min of Flow.
+ */
+export class AntiBurnoutRestTracker {
+    private flowStartMs = 0;
+    private lastFlowMs = 0;
+
+    public evaluate(inFlow: boolean, nowMs: number = Date.now()): boolean {
+        if (inFlow) {
+            if (this.flowStartMs === 0) {
+                this.flowStartMs = nowMs;
+            }
+            this.lastFlowMs = nowMs;
+            return false;
+        }
+        if (this.flowStartMs > 0 && this.lastFlowMs > 0) {
+            const flowDuration = this.lastFlowMs - this.flowStartMs;
+            const idleDuration = nowMs - this.lastFlowMs;
+            if (flowDuration >= ANTI_BURNOUT_MIN_FLOW_MS && idleDuration >= ANTI_BURNOUT_MIN_BREAK_MS) {
+                this.flowStartMs = 0;
+                this.lastFlowMs = 0;
+                return true;
+            }
+        }
+        return false;
     }
 }
