@@ -119,6 +119,13 @@ CREATE TABLE IF NOT EXISTS study_daily_metrics (
     ai_estimated_tokens INTEGER NOT NULL DEFAULT 0,
     shadow_duels INTEGER NOT NULL DEFAULT 0,
     webview_open_seconds INTEGER NOT NULL DEFAULT 0,
+    pylint_pass_count INTEGER NOT NULL DEFAULT 0,
+    pylint_fail_count INTEGER NOT NULL DEFAULT 0,
+    coverage_pass_count INTEGER NOT NULL DEFAULT 0,
+    precommit_pass_count INTEGER NOT NULL DEFAULT 0,
+    precommit_fail_count INTEGER NOT NULL DEFAULT 0,
+    clean_refactors INTEGER NOT NULL DEFAULT 0,
+    suppressions_removed INTEGER NOT NULL DEFAULT 0,
     is_active_day INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (participant_id, device_id, day_key, study_mode)
