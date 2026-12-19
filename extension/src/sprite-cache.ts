@@ -42,10 +42,12 @@ function downloadHttpsBytes(url: string, timeoutMs = 8000, maxRedirects = 5): Pr
  */
 export class SpriteCache {
     public readonly cacheDir: string;
+    public readonly maxCachedSprites: number;
     private readonly inFlight = new Map<string, Promise<string | null>>();
 
-    constructor(globalStorageFsPath: string) {
+    constructor(globalStorageFsPath: string, maxCachedSprites = 80) {
         this.cacheDir = path.join(globalStorageFsPath, 'sprites');
+        this.maxCachedSprites = Math.max(1, Math.floor(maxCachedSprites));
     }
 
     public getCachedPath(spriteKey: string): string {
@@ -76,7 +78,13 @@ export class SpriteCache {
         if (!safe || !cleanPmdId) { return null; }
 
         const dest = this.getCachedPath(safe);
-        if (fs.existsSync(dest)) { return dest; }
+        if (fs.existsSync(dest)) {
+            try {
+                const now = new Date();
+                fs.utimesSync(dest, now, now);
+            } catch { /* ignore touch error */ }
+            return dest;
+        }
 
         const existing = this.inFlight.get(safe);
         if (existing) { return existing; }
@@ -90,6 +98,7 @@ export class SpriteCache {
                 if (bytes.length < 64) { return null; }
                 fs.writeFileSync(tmp, bytes);
                 fs.renameSync(tmp, dest);
+                this.evictOldestIfNeeded(dest);
                 return dest;
             } catch {
                 try { fs.unlinkSync(tmp); } catch { /* ignore cleanup error */ }
@@ -101,5 +110,27 @@ export class SpriteCache {
 
         this.inFlight.set(safe, task);
         return task;
+    }
+
+    private evictOldestIfNeeded(keepPath: string): void {
+        try {
+            if (!fs.existsSync(this.cacheDir)) { return; }
+            const files = fs.readdirSync(this.cacheDir)
+                .filter(f => f.endsWith('.png') && f.length > 4)
+                .map(f => {
+                    const full = path.join(this.cacheDir, f);
+                    return { full, mtimeMs: fs.statSync(full).mtimeMs };
+                })
+                .filter(entry => entry.full !== keepPath);
+            const total = files.length + (fs.existsSync(keepPath) ? 1 : 0);
+            if (total <= this.maxCachedSprites) { return; }
+            files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+            const toRemove = total - this.maxCachedSprites;
+            for (let i = 0; i < toRemove && i < files.length; i++) {
+                try { fs.unlinkSync(files[i].full); } catch { /* ignore */ }
+            }
+        } catch {
+            // Ignore eviction errors
+        }
     }
 }
