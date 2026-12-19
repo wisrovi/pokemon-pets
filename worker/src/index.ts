@@ -309,6 +309,8 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             commits?: number;
             testsPassed?: number;
             bugFixes?: number;
+            qaPasses?: number;
+            wpipeCompliant?: boolean;
             force?: boolean;
             targetId?: string;
             raider?: { specie: string; name: string; power: number };
@@ -316,7 +318,8 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         const commits = Math.max(0, Math.min(20, Math.floor(body.commits ?? 0)));
         const testsPassed = Math.max(0, Math.min(20, Math.floor(body.testsPassed ?? 0)));
         const bugFixes = Math.max(0, Math.min(20, Math.floor(body.bugFixes ?? 0)));
-        const scoreGain = commits * 15 + testsPassed * 8 + bugFixes * 10;
+        const qaPasses = Math.max(0, Math.min(20, Math.floor(body.qaPasses ?? 0)));
+        const scoreGain = commits * 15 + testsPassed * 8 + bugFixes * 10 + qaPasses * 12;
 
         await env.DB.prepare('UPDATE rate_limits SET event_count = event_count + 1 WHERE trainer_id = ? AND day_key = ?')
             .bind(trainerId, dayKey).run();
@@ -327,7 +330,10 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         }
 
         const { weekKey, boss } = await ensureWeeklyBossAndMission(env.DB, teamCode, nowMs);
-        let bossDamage = commits * 20 + testsPassed * 10 + bugFixes * 12;
+        let bossDamage = commits * 20 + testsPassed * 10 + bugFixes * 12 + qaPasses * 15;
+        if (body.wpipeCompliant && bossDamage > 0) {
+            bossDamage = Math.round(bossDamage * 1.25);
+        }
         if (boss && bossDamage > 0) {
             const currentHp = Number(boss.hp ?? 0);
             const maxHp = Number(boss.max_hp ?? 500);
@@ -342,10 +348,11 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             ).bind(nextHp, defeatedInc, nowMs, teamCode, weekKey).run();
         }
 
-        if (commits > 0) {
+        const missionInc = commits + qaPasses;
+        if (missionInc > 0) {
             await env.DB.prepare(
                 'UPDATE team_missions SET progress_commits = progress_commits + ?, updated_at = ? WHERE team_code = ? AND week_key = ?'
-            ).bind(commits, nowMs, teamCode, weekKey).run();
+            ).bind(missionInc, nowMs, teamCode, weekKey).run();
         }
 
         let dispatchedRaid: Record<string, unknown> | null = null;
@@ -629,6 +636,13 @@ async function handleStudyRequest(
         const aiEstimatedTokens = clamp(d.aiEstimatedTokens, 5_000_000);
         const shadowDuels = clamp(d.shadowDuels, 500);
         const webviewOpenSeconds = clamp(d.webviewOpenSeconds, 86_400);
+        const pylintPassCount = clamp(d.pylintPassCount, 500);
+        const pylintFailCount = clamp(d.pylintFailCount, 500);
+        const coveragePassCount = clamp(d.coveragePassCount, 500);
+        const precommitPassCount = clamp(d.precommitPassCount, 500);
+        const precommitFailCount = clamp(d.precommitFailCount, 500);
+        const cleanRefactors = clamp(d.cleanRefactors, 500);
+        const suppressionsRemoved = clamp(d.suppressionsRemoved, 500);
 
         await env.DB.prepare(
             `INSERT INTO study_daily_metrics (
@@ -636,8 +650,10 @@ async function handleStudyRequest(
                 commits_total, conventional_commits, pushes_total, saves_count,
                 files_changed, lines_changed, tasks_passed, tasks_failed, errors_cleared,
                 flow_ticks, active_ticks, ai_estimated_tokens, shadow_duels, webview_open_seconds,
+                pylint_pass_count, pylint_fail_count, coverage_pass_count,
+                precommit_pass_count, precommit_fail_count, clean_refactors, suppressions_removed,
                 is_active_day, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             ON CONFLICT(participant_id, device_id, day_key, study_mode) DO UPDATE SET
                 commits_total = commits_total + excluded.commits_total,
                 conventional_commits = conventional_commits + excluded.conventional_commits,
@@ -653,12 +669,21 @@ async function handleStudyRequest(
                 ai_estimated_tokens = MAX(ai_estimated_tokens, excluded.ai_estimated_tokens),
                 shadow_duels = shadow_duels + excluded.shadow_duels,
                 webview_open_seconds = webview_open_seconds + excluded.webview_open_seconds,
+                pylint_pass_count = pylint_pass_count + excluded.pylint_pass_count,
+                pylint_fail_count = pylint_fail_count + excluded.pylint_fail_count,
+                coverage_pass_count = coverage_pass_count + excluded.coverage_pass_count,
+                precommit_pass_count = precommit_pass_count + excluded.precommit_pass_count,
+                precommit_fail_count = precommit_fail_count + excluded.precommit_fail_count,
+                clean_refactors = clean_refactors + excluded.clean_refactors,
+                suppressions_removed = suppressions_removed + excluded.suppressions_removed,
                 updated_at = excluded.updated_at`
         ).bind(
             participantId, deviceId, dayKey, reportedMode, cohort,
             commitsTotal, conventionalCommits, pushesTotal, savesCount,
             filesChanged, linesChanged, tasksPassed, tasksFailed, errorsCleared,
             flowTicks, activeTicks, aiEstimatedTokens, shadowDuels, webviewOpenSeconds,
+            pylintPassCount, pylintFailCount, coveragePassCount,
+            precommitPassCount, precommitFailCount, cleanRefactors, suppressionsRemoved,
             nowMs
         ).run();
 
