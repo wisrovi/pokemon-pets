@@ -20,8 +20,9 @@ import random
 import statistics
 import sys
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 
 METRICS = [
@@ -33,6 +34,10 @@ METRICS = [
     ("errors_cleared", "Diagnostics Cleared / Active Day"),
     ("flow_ticks", "Flow Mode Minutes / Active Day"),
     ("ai_estimated_tokens", "Estimated AI Tokens / Active Day"),
+    ("pylint_pass_rate", "Pylint >= 9.3 Pass Rate (%)"),
+    ("coverage_pass_count", "Coverage > 80% Runs / Active Day"),
+    ("precommit_pass_rate", "Pre-commit First-Try Pass Rate (%)"),
+    ("clean_refactors", "Clean <=200L Refactors / Active Day"),
 ]
 
 
@@ -97,6 +102,17 @@ def bootstrap_ci(values: List[float], resamples: int = 10000, seed: int = 42) ->
     return (sum(values) / n, lo, hi)
 
 
+def is_workday(day_key: str, holiday_mmdd: Set[str]) -> bool:
+    """Returns True if YYYY-MM-DD is Mon-Fri and not in holiday MM-DD set."""
+    try:
+        d = date.fromisoformat(day_key[:10])
+    except ValueError:
+        return True
+    if d.weekday() >= 5:
+        return False
+    return f"{d.month:02d}-{d.day:02d}" not in holiday_mmdd
+
+
 def aggregate_daily(rows: List[Dict[str, Any]]) -> Dict[Tuple[str, str, str], Dict[str, float]]:
     """Sums metrics across multiple devices for the same (participant_id, day_key, study_mode)."""
     daily: Dict[Tuple[str, str, str], Dict[str, float]] = defaultdict(lambda: defaultdict(float))
@@ -112,6 +128,8 @@ def aggregate_daily(rows: List[Dict[str, Any]]) -> Dict[Tuple[str, str, str], Di
             "saves_count", "files_changed", "lines_changed",
             "tasks_passed", "tasks_failed", "errors_cleared",
             "flow_ticks", "active_ticks", "shadow_duels", "webview_open_seconds",
+            "pylint_pass_count", "pylint_fail_count", "coverage_pass_count",
+            "precommit_pass_count", "precommit_fail_count", "clean_refactors", "suppressions_removed",
         ):
             bucket[field] += float(r.get(field, 0) or 0)
         bucket["ai_estimated_tokens"] = max(
@@ -125,17 +143,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Analyze wPokemon 1-month study metrics.")
     parser.add_argument("json_path", type=Path, help="Path to wrangler D1 JSON export")
     parser.add_argument("--min-days", type=int, default=5, help="Minimum active days per mode (default: 5)")
+    parser.add_argument("--workdays-only", action="store_true", help="Exclude weekends and major holidays (12-25, 01-01, 01-06)")
     args = parser.parse_args()
 
     rows = load_rows(args.json_path)
     daily = aggregate_daily(rows)
+    holidays = {"12-25", "01-01", "01-06"}
 
     # Group active days by (participant_id, mode)
     per_user: Dict[str, Dict[str, List[Dict[str, float]]]] = defaultdict(lambda: {"baseline": [], "normal": []})
-    for (pid, _day, mode), stats in daily.items():
+    for (pid, day, mode), stats in daily.items():
+        if args.workdays_only and not is_workday(day, holidays):
+            continue
         if stats["active_ticks"] >= 15 or stats["commits_total"] >= 1:
             total_tasks = stats["tasks_passed"] + stats["tasks_failed"]
             stats["task_success_rate"] = (stats["tasks_passed"] / total_tasks * 100.0) if total_tasks > 0 else 0.0
+            total_pylint = stats["pylint_pass_count"] + stats["pylint_fail_count"]
+            stats["pylint_pass_rate"] = (stats["pylint_pass_count"] / total_pylint * 100.0) if total_pylint > 0 else 0.0
+            total_precommit = stats["precommit_pass_count"] + stats["precommit_fail_count"]
+            stats["precommit_pass_rate"] = (stats["precommit_pass_count"] / total_precommit * 100.0) if total_precommit > 0 else 0.0
             per_user[pid][mode].append(stats)
 
     eligible = [
@@ -151,7 +177,7 @@ def main() -> int:
         print("Not enough eligible participants yet for paired statistical analysis.")
         return 0
 
-    print("| Metric | Baseline Mean | Normal Mean | Mean Change (%) | 95% Bootstrap CI | Wilcoxon p |")
+    print("| Metric | Baseline Mean (Med) | Normal Mean (Med) | Mean Change (%) | 95% Bootstrap CI | Wilcoxon p |")
     print("| :--- | ---: | ---: | ---: | :--- | ---: |")
 
     for key, label in METRICS:
@@ -169,7 +195,8 @@ def main() -> int:
         mean_pct, ci_lo, ci_hi = bootstrap_ci(pct_changes)
         p_val = wilcoxon_signed_rank_p(base_vals, norm_vals)
         print(
-            f"| {label} | {statistics.mean(base_vals):.2f} | {statistics.mean(norm_vals):.2f} "
+            f"| {label} | {statistics.mean(base_vals):.2f} ({statistics.median(base_vals):.2f}) | "
+            f"{statistics.mean(norm_vals):.2f} ({statistics.median(norm_vals):.2f}) "
             f"| {mean_pct:+.1f}% | [{ci_lo:+.1f}%, {ci_hi:+.1f}%] | {p_val:.4f} |"
         )
 
