@@ -31,3 +31,15 @@
 
 ## UI & HUD
 - [x] **Fix missing coin sprite in `Wallet toggler` menu**: The coin/monedas sprite is not visible in the `Wallet toggler` menu/HUD.
+
+## Sibling Repository: Interactive Kids Arena Game (Future Project)
+- [ ] **Create a dedicated sibling game repository** (keeping this `pokemon-pets` repository focused on developer productivity and passive coding rewards):
+  - **No passive Farm/Garden mode**: Pure real-time action game designed so kids can play and watch on the desktop screen while the developer continues working uninterrupted.
+  - **Larger characters & shared visual effects**: Reuse the native Ebiten overlay binary (`arena-native`) and its battle VFX, scaling character sprites up significantly for clear visibility and playful interaction.
+  - **Android App Remote Controller**:
+    - Each player picks a character in the Android app and sends it into the arena (characters wait/idle in the arena until controlled).
+    - **Joystick**: real-time movement of the player's character in the arena.
+    - **Basic Attack button**: performs standard attacks to chip down enemy HP and build up a **Rage / Fury** meter.
+    - **Special / Ultimate Attack button**: activates once enough Rage/Fury is collected to fire a high-damage special attack.
+  - **Anti-Stalling Gravity Magnet & Virtual Walls**: If a fighter moves away to avoid combat, a center gravity magnet pulls them back toward the middle and virtual arena walls deal contact damage.
+  - **Sprite Collection**: Collect/unlock character sprites after each battle.
