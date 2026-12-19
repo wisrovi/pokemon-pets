@@ -111,7 +111,8 @@ import {
 import { log, setLogSink } from './log';
 import { WindowSession } from './window-session';
 import { StudyManager } from './study-manager';
-import { ArenaChargeTracker, getArenaChargeThreshold, getRarityVictoryBonus, type ChargeEventType, type RarityTier } from './arena-charge';
+import { AntiBurnoutRestTracker, ArenaChargeTracker, getArenaChargeThreshold, getRarityVictoryBonus, type ChargeEventType, type RarityTier } from './arena-charge';
+import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
 
@@ -123,6 +124,9 @@ let evolution: EvolutionService;
 let streakService: StreakService;
 let rewardsTracker: CodingRewardsTracker;
 const flowTracker = new KeystrokeFlowTracker();
+const qualityGates = new QualityGatesObserver();
+const antiBurnoutTracker = new AntiBurnoutRestTracker();
+let isInFlowNow = false;
 let cloudSync: CloudSyncService | undefined;
 let lanP2P: LanP2PService | undefined;
 let extensionSecrets: vscode.SecretStorage | undefined;
@@ -413,9 +417,34 @@ function getActiveRaiderRarity(): RarityTier {
     return match?.rarityTier ?? 'base';
 }
 
-function chargeArenaAndMaybeDuel(eventType: ChargeEventType): void {
+function syncAmbientWeatherFromGates(): void {
+    if (!webview || studyManager?.isBaselineMode()) { return; }
+    const weatherPref = vscode.workspace.getConfiguration('pokemon-pets').get<string>('weather', 'auto');
+    if (weatherPref !== 'auto') { return; }
+    const status = qualityGates.getStatus();
+    webview.postMessage({ type: 'preferences', weather: status.fullGreen ? 'clear' : 'rain' });
+}
+
+function handleGateCommandOutcome(commandLine: string, outputText: string, exitCode: number | undefined): void {
+    const outcome = qualityGates.recordCommandOutcome(commandLine, outputText, exitCode);
+    if (outcome.kind === 'pylint') {
+        studyManager?.recordQualityGate(outcome.passed ? { pylintPassCount: 1 } : { pylintFailCount: 1 });
+        if (outcome.passed) { chargeArenaAndMaybeDuel('wpipe_lint_pass'); }
+    } else if (outcome.kind === 'pytest') {
+        if (outcome.passed && outcome.coveragePct !== undefined && outcome.coveragePct > 80) {
+            studyManager?.recordQualityGate({ coveragePassCount: 1 });
+            chargeArenaAndMaybeDuel('wpipe_coverage_pass');
+        }
+    } else if (outcome.kind === 'precommit') {
+        studyManager?.recordQualityGate(outcome.passed ? { precommitPassCount: 1 } : { precommitFailCount: 1 });
+        if (outcome.passed) { chargeArenaAndMaybeDuel('wpipe_precommit_pass'); }
+    }
+    syncAmbientWeatherFromGates();
+}
+
+function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): void {
     if (!arenaCharge || !saveManager || !canEditGame()) { return; }
-    const added = arenaCharge.recordEvent(eventType);
+    const added = arenaCharge.recordEvent(eventType, Date.now(), multiplier);
     if (added > 0) {
         saveManager.save.arenaCharge = arenaCharge.getCharge();
         saveManager.scheduleSave();
@@ -455,7 +484,8 @@ function sendSpriteUriOverrides(): void {
 }
 
 function checkCommitAutoDuel(): void {
-    chargeArenaAndMaybeDuel('commit');
+    const mult = qualityGates.getStatus().fullGreen ? 1 : 0.25;
+    chargeArenaAndMaybeDuel('commit', mult);
 }
 
 function evaluateAiMilestonesAndAutoDuel(): void {
@@ -1245,6 +1275,14 @@ function ensureUnifiedTick(): void {
 
         // Keystroke Flow Mode evaluation
         const flow = flowTracker.evaluateWindow();
+        isInFlowNow = flow.inFlow;
+        if (antiBurnoutTracker.evaluate(flow.inFlow)) {
+            const restedUntil = Date.now() + 8 * 3600_000;
+            for (const pet of saveManager.save.pets) {
+                pet.restedUntilMs = restedUntil;
+            }
+            saveManager.scheduleSave();
+        }
         studyManager?.recordTick(
             flow.inFlow,
             hadCodingActivityThisTick,
@@ -4551,11 +4589,23 @@ export function activate(context: vscode.ExtensionContext): void {
                 applyReward(codingReward);
                 bumpProgress('savesRewarded');
             }
+            const gateDelta = qualityGates.evaluateSavedFile(doc.uri.fsPath, doc.getText());
+            if (gateDelta.cleanRefactorAchieved) {
+                studyManager?.recordQualityGate({ cleanRefactors: 1 });
+                chargeArenaAndMaybeDuel('wpipe_clean_refactor');
+            }
+            if (gateDelta.suppressionsRemoved > 0) {
+                studyManager?.recordQualityGate({ suppressionsRemoved: gateDelta.suppressionsRemoved });
+                chargeArenaAndMaybeDuel('wpipe_clean_refactor');
+            }
+            syncAmbientWeatherFromGates();
         }),
         ...(vscode.tasks?.onDidEndTaskProcess ? [vscode.tasks.onDidEndTaskProcess(e => {
             if (!canEditGame()) { return; }
             const passed = e.exitCode === 0;
             studyManager?.recordTaskResult(passed);
+            const taskLabel = `${e.execution?.task?.name ?? ''} ${e.execution?.task?.source ?? ''}`.trim();
+            handleGateCommandOutcome(taskLabel, '', e.exitCode);
             if (!passed) { return; }
             chargeArenaAndMaybeDuel('task');
             if (studyManager?.isBaselineMode()) { return; }
@@ -4563,9 +4613,19 @@ export function activate(context: vscode.ExtensionContext): void {
             if (reward) {
                 applyReward(reward);
                 cloudSync?.queueActivity({ testsPassed: 1 });
-                webview.postMessage({ type: 'show_message', text: `✅ Task passed! +${reward.gold}$` });
+                if (!isInFlowNow) {
+                    webview.postMessage({ type: 'show_message', text: `✅ Task passed! +${reward.gold}$` });
+                }
             }
         })] : []),
+        ...(((vscode.window as unknown as { onDidEndTerminalShellExecution?: (cb: (e: { execution?: { commandLine?: { value?: string } }; exitCode?: number }) => void) => vscode.Disposable }).onDidEndTerminalShellExecution)
+            ? [(vscode.window as unknown as { onDidEndTerminalShellExecution: (cb: (e: { execution?: { commandLine?: { value?: string } }; exitCode?: number }) => void) => vscode.Disposable }).onDidEndTerminalShellExecution(e => {
+                if (!canEditGame()) { return; }
+                const cmd = e.execution?.commandLine?.value ?? '';
+                if (!cmd) { return; }
+                handleGateCommandOutcome(cmd, '', e.exitCode);
+            })]
+            : []),
         ...(vscode.languages?.onDidChangeDiagnostics ? [(() => {
             let lastErrorCount = 0;
             return vscode.languages.onDidChangeDiagnostics(() => {
