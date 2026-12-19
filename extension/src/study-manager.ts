@@ -23,6 +23,13 @@ export interface StudyDelta {
     aiEstimatedTokens: number;
     shadowDuels: number;
     webviewOpenSeconds: number;
+    pylintPassCount: number;
+    pylintFailCount: number;
+    coveragePassCount: number;
+    precommitPassCount: number;
+    precommitFailCount: number;
+    cleanRefactors: number;
+    suppressionsRemoved: number;
 }
 
 export interface StudyRemoteState {
@@ -84,6 +91,13 @@ export function emptyStudyDelta(): StudyDelta {
         aiEstimatedTokens: 0,
         shadowDuels: 0,
         webviewOpenSeconds: 0,
+        pylintPassCount: 0,
+        pylintFailCount: 0,
+        coveragePassCount: 0,
+        precommitPassCount: 0,
+        precommitFailCount: 0,
+        cleanRefactors: 0,
+        suppressionsRemoved: 0,
     };
 }
 
@@ -100,7 +114,14 @@ export function hasNonZeroDelta(d: StudyDelta): boolean {
         d.activeTicks > 0 ||
         d.aiEstimatedTokens > 0 ||
         d.shadowDuels > 0 ||
-        d.webviewOpenSeconds > 0
+        d.webviewOpenSeconds > 0 ||
+        d.pylintPassCount > 0 ||
+        d.pylintFailCount > 0 ||
+        d.coveragePassCount > 0 ||
+        d.precommitPassCount > 0 ||
+        d.precommitFailCount > 0 ||
+        d.cleanRefactors > 0 ||
+        d.suppressionsRemoved > 0
     );
 }
 
@@ -392,11 +413,24 @@ export class StudyManager {
         const today = StudyManager.todayKey(nowMs);
         if (this.pendingDay !== today) {
             if (hasNonZeroDelta(this.pendingDelta)) {
-                this.pendingArchive.push({
-                    day: this.pendingDay,
-                    mode: this.getEffectiveMode(),
-                    delta: { ...this.pendingDelta },
-                });
+                const existing = this.pendingArchive.find(
+                    e => e.day === this.pendingDay && e.mode === this.getEffectiveMode(),
+                );
+                if (existing) {
+                    for (const k of Object.keys(this.pendingDelta) as Array<keyof StudyDelta>) {
+                        if (k === 'aiEstimatedTokens') {
+                            existing.delta[k] = Math.max(existing.delta[k] ?? 0, this.pendingDelta[k]);
+                        } else {
+                            existing.delta[k] = (existing.delta[k] ?? 0) + (this.pendingDelta[k] ?? 0);
+                        }
+                    }
+                } else {
+                    this.pendingArchive.push({
+                        day: this.pendingDay,
+                        mode: this.getEffectiveMode(),
+                        delta: { ...this.pendingDelta },
+                    });
+                }
                 if (this.pendingArchive.length > 30) {
                     this.pendingArchive = this.pendingArchive.slice(-30);
                 }
@@ -484,6 +518,21 @@ export class StudyManager {
         this.persistDelta();
     }
 
+    public recordQualityGate(counts: Partial<Pick<StudyDelta,
+        'pylintPassCount' | 'pylintFailCount' | 'coveragePassCount' |
+        'precommitPassCount' | 'precommitFailCount' | 'cleanRefactors' | 'suppressionsRemoved'>>): void {
+        if (!this.isParticipating()) { return; }
+        this.ensureDayRollover();
+        this.pendingDelta.pylintPassCount += Math.max(0, Math.floor(counts.pylintPassCount ?? 0));
+        this.pendingDelta.pylintFailCount += Math.max(0, Math.floor(counts.pylintFailCount ?? 0));
+        this.pendingDelta.coveragePassCount += Math.max(0, Math.floor(counts.coveragePassCount ?? 0));
+        this.pendingDelta.precommitPassCount += Math.max(0, Math.floor(counts.precommitPassCount ?? 0));
+        this.pendingDelta.precommitFailCount += Math.max(0, Math.floor(counts.precommitFailCount ?? 0));
+        this.pendingDelta.cleanRefactors += Math.max(0, Math.floor(counts.cleanRefactors ?? 0));
+        this.pendingDelta.suppressionsRemoved += Math.max(0, Math.floor(counts.suppressionsRemoved ?? 0));
+        this.persistDelta();
+    }
+
     public getPendingDelta(): StudyDelta {
         return { ...this.pendingDelta };
     }
@@ -550,6 +599,13 @@ export class StudyManager {
                 this.pendingDelta.activeTicks = Math.max(0, this.pendingDelta.activeTicks - snapshotDelta.activeTicks);
                 this.pendingDelta.shadowDuels = Math.max(0, this.pendingDelta.shadowDuels - snapshotDelta.shadowDuels);
                 this.pendingDelta.webviewOpenSeconds = Math.max(0, this.pendingDelta.webviewOpenSeconds - snapshotDelta.webviewOpenSeconds);
+                this.pendingDelta.pylintPassCount = Math.max(0, this.pendingDelta.pylintPassCount - snapshotDelta.pylintPassCount);
+                this.pendingDelta.pylintFailCount = Math.max(0, this.pendingDelta.pylintFailCount - snapshotDelta.pylintFailCount);
+                this.pendingDelta.coveragePassCount = Math.max(0, this.pendingDelta.coveragePassCount - snapshotDelta.coveragePassCount);
+                this.pendingDelta.precommitPassCount = Math.max(0, this.pendingDelta.precommitPassCount - snapshotDelta.precommitPassCount);
+                this.pendingDelta.precommitFailCount = Math.max(0, this.pendingDelta.precommitFailCount - snapshotDelta.precommitFailCount);
+                this.pendingDelta.cleanRefactors = Math.max(0, this.pendingDelta.cleanRefactors - snapshotDelta.cleanRefactors);
+                this.pendingDelta.suppressionsRemoved = Math.max(0, this.pendingDelta.suppressionsRemoved - snapshotDelta.suppressionsRemoved);
                 this.persistDelta();
             }
 
