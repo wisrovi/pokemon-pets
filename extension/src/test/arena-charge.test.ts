@@ -3,7 +3,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+    ANTI_BURNOUT_MIN_BREAK_MS,
+    ANTI_BURNOUT_MIN_FLOW_MS,
     ARENA_GLOBAL_COOLDOWN_MS,
+    AntiBurnoutRestTracker,
     ArenaChargeTracker,
     getArenaChargeThreshold,
     getRarityVictoryBonus,
@@ -175,5 +178,38 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
         const evo = new EvolutionService({ scheduleSave: vi.fn(), save: { pets: [] } } as any);
         const found = evo.findSpecies({ specie: 'Bagon' } as any);
         expect(found?.forms.length).toBe(2);
+    });
+
+    /**
+     * Validates WPipe quality-weighted ArenaCharge events, commit scaling,
+     * AntiBurnoutRestTracker, and SpriteCache LRU eviction.
+     */
+    it('supports quality-weighted charge, anti-burnout rest buff, and SpriteCache LRU eviction', async () => {
+        const tracker = new ArenaChargeTracker(0);
+        expect(tracker.recordEvent('wpipe_coverage_pass', 10_000)).toBe(40);
+        expect(tracker.recordEvent('commit', 10_000, 0.25)).toBe(5);
+
+        const rest = new AntiBurnoutRestTracker();
+        const t0 = 1_000_000;
+        expect(rest.evaluate(true, t0)).toBe(false);
+        expect(rest.evaluate(true, t0 + ANTI_BURNOUT_MIN_FLOW_MS)).toBe(false);
+        expect(rest.evaluate(false, t0 + ANTI_BURNOUT_MIN_FLOW_MS + 1000)).toBe(false);
+        expect(rest.evaluate(false, t0 + ANTI_BURNOUT_MIN_FLOW_MS + ANTI_BURNOUT_MIN_BREAK_MS)).toBe(true);
+
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpokemon-lru-'));
+        try {
+            const cache = new SpriteCache(tmpDir, 2);
+            const fetcher = vi.fn(async () => Buffer.alloc(128, 3));
+            const p1 = await cache.ensureSpriteCached('sp1', '0001', fetcher);
+            const oldTime = new Date(Date.now() - 60_000);
+            if (p1) { fs.utimesSync(p1, oldTime, oldTime); }
+            await cache.ensureSpriteCached('sp2', '0002', fetcher);
+            await cache.ensureSpriteCached('sp3', '0003', fetcher);
+            const remaining = cache.listCachedSprites();
+            expect(remaining.length).toBe(2);
+            expect(remaining).not.toContain('sp1');
+        } finally {
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+        }
     });
 });
