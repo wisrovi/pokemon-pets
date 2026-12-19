@@ -32,14 +32,36 @@
 ## UI & HUD
 - [x] **Fix missing coin sprite in `Wallet toggler` menu**: The coin/monedas sprite is not visible in the `Wallet toggler` menu/HUD.
 
-## Sibling Repository: Interactive Kids Arena Game (Future Project)
-- [ ] **Create a dedicated sibling game repository** (keeping this `pokemon-pets` repository focused on developer productivity and passive coding rewards):
-  - **No passive Farm/Garden mode**: Pure real-time action game designed so kids can play and watch on the desktop screen while the developer continues working uninterrupted.
-  - **Larger characters & shared visual effects**: Reuse the native Ebiten overlay binary (`arena-native`) and its battle VFX, scaling character sprites up significantly for clear visibility and playful interaction.
-  - **Android App Remote Controller**:
-    - Each player picks a character in the Android app and sends it into the arena (characters wait/idle in the arena until controlled).
-    - **Joystick**: real-time movement of the player's character in the arena.
-    - **Basic Attack button**: performs standard attacks to chip down enemy HP and build up a **Rage / Fury** meter.
-    - **Special / Ultimate Attack button**: activates once enough Rage/Fury is collected to fire a high-damage special attack.
-  - **Anti-Stalling Gravity Magnet & Virtual Walls**: If a fighter moves away to avoid combat, a center gravity magnet pulls them back toward the middle and virtual arena walls deal contact damage.
-  - **Sprite Collection**: Collect/unlock character sprites after each battle.
+## Passive Productivity & WPipe Quality Gates Plan (Post-Study Roadmap)
+### Phase 1 — Passive WPipe Quality Gates Observer (`extension/src/quality-gates.ts`)
+- [x] **Zero-friction file-save checks (`onDidSaveTextDocument`)**:
+  - Track `.py` line count (`<= 200` lines, Rule 9) and detect clean refactors when an oversized file drops to `<= 200` lines.
+  - Detect forbidden compliance bypasses (`# pylint: disable`, `# type: ignore`, `# noqa`, `# nosec`, `# pragma: no cover`, `# fmt: off`, `# isort: skip/split`, Rule 17) and `hasattr`/`getattr` usage (Rule 7).
+  - Detect floating dependency versions (`>=`, `~=`) in `requirements.txt` (Rule 15).
+- [x] **Passive command/task outcome observer (`onDidEndTaskProcess` & Terminal Shell Integration)**:
+  - Parse `pylint` score (`>= 9.3/10`, Rule 4).
+  - Parse `pytest` / `run_tests_docker.sh` / `make pytest` exit code and coverage (`> 80%`, Rule 5).
+  - Observe `mypy`, `black`, `isort`, and `pre-commit` exit codes (`0`, Rules 3 & 6).
+- [x] **Composite workspace gate state (`WPipeGateStatus`)**: Track `fullGreen`, pending thresholds, and latest scores silently with zero popups.
+
+### Phase 2 — Passive Rewards, Ambient Weather & Anti-Burnout (`arena-charge.ts`, `extension.ts`, `media/`)
+- [x] **Quality-weighted `ArenaChargeTracker` events**:
+  - Grant higher passive Arena Charge & Sprite Coins for `coverage > 80%` and `pylint >= 9.3` runs.
+  - Grant a one-time passive clean-refactor bonus when a `.py` file is reduced to `<= 200` lines or a forbidden suppression is genuinely removed.
+  - Gate commit multipliers passively: full multiplier when touched files are compliant, minimal reward if forbidden suppressions or oversized edits remain.
+- [x] **Silent ambient weather & passive buffs**:
+  - Sunny garden + passive `WPipe Compliant` combat buff when all active quality gates are green; subtle clouds/rain when a threshold is pending (zero toast spam).
+  - Automatic notification/toast suppression while `KeystrokeFlowTracker` detects active Flow.
+  - Automatic `rested` defender buff after a real 5–10 min idle break following >60–90 min of continuous Flow (anti-burnout).
+- [x] **Stealth-first Native Arena progressive reveal (`arena-native/cmd/overlay/main.go`)**:
+  - Spawn arena fighters ultra-stealthy by default (very faint opacity ~`0.15`, smaller scale ~`0.50`, minimal HUD) so passive battles never distract during coding.
+  - Each click on a fighter progressively reveals it over ~5 clicks (`0.15 → 1.0` opacity, `0.50 → 1.0` normal scale, full HUD), while keeping the panic corner to hide.
+
+### Phase 3 — Team Missions & Study Analytics (`worker/`, `study-manager.ts`, `scripts/analyze_study.py`)
+- [x] **Additive D1 `study_daily_metrics` counters**: Track anonymous `pylint_pass_count` (`>= 9.3`), `pylint_fail_count`, `coverage_pass_count` (`> 80%`), `precommit_pass_count`, `precommit_fail_count`, `clean_refactors`, and `suppressions_removed`.
+- [x] **QA-aligned Team Missions & Boss multiplier (`worker/src/index.ts`)**: Count team QA/`pre-commit` passes in `team_missions` and apply a Weekly Boss damage multiplier when `WPipe Compliant` is active.
+- [x] **Statistical rigor in `scripts/analyze_study.py`**: Filter non-working holidays and report median, mean, confidence intervals, and first-try `pre-commit` / `pylint >= 9.3` pass rates.
+
+### Phase 4 — Passive Resilience (`sprite-cache.ts`, `study-manager.ts`)
+- [x] **Automatic LRU cap in `SpriteCache`**: Bound cached extended PNGs on disk automatically without manual cleanup.
+- [x] **Offline daily metrics compaction**: Consolidate queued daily study telemetry cleanly across offline sessions.
