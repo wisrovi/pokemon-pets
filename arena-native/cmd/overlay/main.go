@@ -317,10 +317,12 @@ type floatingText struct {
 type overlayGame struct {
 	duel        types.DuelPayload
 	prevFocus   uintptr
-	scrW, scrH  int
-	spriteScale float64
-	opacity     float64
-	bottomZone  bool
+	scrW, scrH   int
+	spriteScale  float64
+	targetScale  float64
+	opacity      float64
+	revealClicks int
+	bottomZone   bool
 	sfx         *soundFX
 	boldFace    *text.GoTextFace
 	smallFace   *text.GoTextFace
@@ -446,16 +448,11 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 		duel.DefenderType = "fire"
 	}
 
-	spScale := duel.SpriteScale
-	if spScale < 0.35 || spScale > 2.2 {
-		spScale = 0.85
+	targetScale := duel.SpriteScale
+	if targetScale < 0.75 || targetScale > 2.2 {
+		targetScale = 1.0
 	}
-	opacity := duel.Opacity
-	if opacity <= 0.0 || opacity > 1.0 {
-		opacity = 0.55
-	} else if opacity < 0.14 {
-		opacity = 0.12
-	}
+	_, spScale, opacity, initialHudAlpha := advanceRevealStep(0, targetScale)
 	bottomZone := !strings.EqualFold(strings.TrimSpace(duel.ArenaZone), "full")
 
 	atkPath := resolveOrDownloadSprite(duel.AttackerSpecie, duel.AttackerSprite, duel.AttackerSpritePath, duel.AttackerPmdID)
@@ -558,11 +555,13 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 	intro := 46 // Parabolic Pokéball entry
 	return &overlayGame{
 		duel:        duel,
-		scrW:        scrW,
-		scrH:        scrH,
-		spriteScale: spScale,
-		opacity:     opacity,
-		bottomZone:  bottomZone,
+		scrW:         scrW,
+		scrH:         scrH,
+		spriteScale:  spScale,
+		targetScale:  targetScale,
+		opacity:      opacity,
+		revealClicks: 0,
+		bottomZone:   bottomZone,
 		sfx:         newSoundFX(duel.EnableSound),
 		boldFace:    &text.GoTextFace{Source: boldSrc, Size: 11},
 		smallFace:   &text.GoTextFace{Source: boldSrc, Size: 10},
@@ -579,10 +578,27 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 		nextWaveMs:     550,
 		introFrames:    intro,
 		vsFrames:       intro + 28,
-		hudAlpha:       1.0,
+		hudAlpha:       initialHudAlpha,
 		nextWaveAt:     intro + 18,
 		rng:            rng,
 	}, nil
+}
+
+func advanceRevealStep(clicks int, targetScale float64) (int, float64, float64, float32) {
+	if clicks < 0 {
+		clicks = 0
+	}
+	if clicks > 5 {
+		clicks = 5
+	}
+	if targetScale < 0.75 || targetScale > 2.2 {
+		targetScale = 1.0
+	}
+	t := float64(clicks) / 5.0
+	scale := 0.50 + t*(targetScale-0.50)
+	opacity := 0.15 + t*(1.0-0.15)
+	hudAlpha := float32(0.20 + t*0.80)
+	return clicks, scale, opacity, hudAlpha
 }
 
 func setFacingFromVector(f *fighterState, dx, dy float64) {
@@ -1010,7 +1026,7 @@ func (g *overlayGame) Update() error {
 	if g.frame == 1 || g.frame == 2 || g.frame == 4 {
 		enforceNoFocus(g.prevFocus, "wPokemon Arena")
 	}
-	// Panic hide corner + click-on-Pokemon max stealth (works from any app, every frame)
+	// Panic hide corner + progressive click-on-Pokemon reveal (5 clicks to 100% solid & normal scale)
 	if g.frame > 4 {
 		if cx, cy, clicked := getLeftClickPos(); clicked {
 			if cx >= g.scrW-84 && cy >= g.scrH-36 {
@@ -1019,13 +1035,7 @@ func (g *overlayGame) Update() error {
 			hitRadius := 58.0
 			if math.Hypot(float64(cx)-g.atk.x, float64(cy)-g.atk.y) <= hitRadius ||
 				math.Hypot(float64(cx)-g.def.x, float64(cy)-g.def.y) <= hitRadius {
-				g.opacity = 0.14
-				g.spriteScale = 0.40
-				g.hudAlpha = 0
-				g.atk.bubbleTimer = 0
-				g.def.bubbleTimer = 0
-				g.atk.ultTimer = 0
-				g.def.ultTimer = 0
+				g.revealClicks, g.spriteScale, g.opacity, g.hudAlpha = advanceRevealStep(g.revealClicks+1, g.targetScale)
 			}
 		}
 	}
