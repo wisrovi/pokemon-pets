@@ -511,7 +511,11 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 	if targetScale < 0.75 || targetScale > 2.2 {
 		targetScale = 1.0
 	}
-	_, spScale, opacity, initialHudAlpha := advanceRevealStep(0, targetScale)
+	initialClicks := 0
+	if duel.Opacity >= 0.99 {
+		initialClicks = 5
+	}
+	revealClicks, spScale, opacity, initialHudAlpha := advanceRevealStep(initialClicks, targetScale)
 	bottomZone := !strings.EqualFold(strings.TrimSpace(duel.ArenaZone), "full")
 
 	var atkPath, defPath string
@@ -629,7 +633,7 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 		spriteScale:  spScale,
 		targetScale:  targetScale,
 		opacity:      opacity,
-		revealClicks: 0,
+		revealClicks: revealClicks,
 		bottomZone:   bottomZone,
 		sfx:         newSoundFX(duel.EnableSound),
 		boldFace:    &text.GoTextFace{Source: boldSrc, Size: 11},
