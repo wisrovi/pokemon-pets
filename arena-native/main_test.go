@@ -20,6 +20,11 @@ func TestNativeArenaEndpoints(t *testing.T) {
 	if recHealth.Code != http.StatusOK {
 		t.Fatalf("expected 200 on /health, got %d", recHealth.Code)
 	}
+	var health map[string]any
+	_ = json.Unmarshal(recHealth.Body.Bytes(), &health)
+	if health["version"] != arenaBinaryVersion {
+		t.Fatalf("expected version %q, got %v", arenaBinaryVersion, health["version"])
+	}
 
 	body, _ := json.Marshal(types.DuelPayload{
 		RaidID:          "test_1",
