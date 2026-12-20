@@ -42,6 +42,14 @@ func TestOverlayGameInitAndHelpers(t *testing.T) {
 	if c6 != 0 || sc6 != 0.50 || op6 != 0.15 {
 		t.Fatalf("expected 6th click wrap to stealth (0, 0.50, 0.15), got (%d, %.2f, %.2f)", c6, sc6, op6)
 	}
+	nonStealth, err := newOverlayGame(types.DuelPayload{
+		RaidID: "ov_2", DurationMs: 5000, AttackerSpecie: "pikachu", DefenderSpecie: "charmander",
+		Opacity: 1.0, SpriteScale: 1.0,
+	}, 1920, 1080)
+	if err != nil || nonStealth.revealClicks != 5 || nonStealth.opacity != 1.0 || nonStealth.spriteScale != 1.0 {
+		t.Fatalf("expected non-stealth Opacity=1.0 to start at revealClicks=5, got clicks=%d opacity=%.2f scale=%.2f err=%v",
+			nonStealth.revealClicks, nonStealth.opacity, nonStealth.spriteScale, err)
+	}
 	if !isValidPNG([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}) {
 		t.Fatalf("expected valid PNG header to pass")
 	}
