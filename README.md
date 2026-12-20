@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**Turn every line of code into a living adventure!** Build a **PixiJS WebGL2 2.5D Pokémon garden** inside VS Code, earn XP and Auto-Duels from your Git commits and AI token milestones, and watch your coworkers' Pokémon clash in **live 60 FPS transparent desktop battles** for **500-coin wagers** — with zero focus stealing, office-friendly **Stealth Mode**, zero-setup **Office LAN P2P**, and optional Cloudflare Workers + D1 sync.
+**Not a game—a 100% passive developer productivity & code-quality engine.** While you write clean code, hit `pylint >= 9.3`, pass `> 80%` Docker test coverage, pass `pre-commit`, and refactor cleanly (`<= 200` lines), your **PixiJS WebGL2 2.5D Pokémon garden**, **Arena Charge**, and **60 FPS transparent desktop battles** advance automatically in the background—without lifting a finger. Includes office-safe **Stealth-First Mode** (5-click progressive reveal), zero-setup **Office LAN P2P**, and optional **Cloudflare Workers + D1** sync.
 
 🌐 **Product Website:** [wpokemon.wisrovi.dev](https://wpokemon.wisrovi.dev/) · 📦 **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)
 
@@ -22,7 +22,7 @@
   <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/arena-battle-demo.gif" alt="wPokemon Live Desktop Battle Arena" width="680" />
 </p>
 
-*Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Click any Pokémon mid-fight to drop to maximum stealth (`0.14` opacity), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
+*Real-time anime-style elemental duels (`10s–20s` configurable) float transparently over your desktop without interrupting your coding or terminal. Battles spawn ultra-stealthy (`0.15` opacity, `0.50` scale) so they never distract you; click any Pokémon up to 5 times to progressively reveal it to full visibility (`1.0`), click `x Hide` or press `Ctrl+Alt+H` to dismiss instantly, or battle right inside your garden when the native binary isn't installed.*
 
 ### Feature Walkthroughs
 
@@ -42,10 +42,10 @@
 
 ## Why Install wPokemon with Your Team?
 
-- **Code to Power Up**: Every file save, Git commit (with `+25%` Conventional Commits bonus), branch switch, push, and passing test task earns **Gold, XP, and Friendship**—rewarding real engineering habits without taking you out of your editor.
+- **100% Passive Progression (Advance Without Lifting a Finger)**: Every file save, clean refactor (`<= 200` lines, zero lint suppressions), `pylint >= 9.3`, Docker test run with `> 80%` coverage, `pre-commit` pass, and Conventional Commit (`+25%` bonus) automatically earns **Arena Charge, Gold, XP, and Sprite Coins**—an added positive stimulus rewarding real engineering quality without taking you out of your editor.
 - **Zero-Setup Office LAN Raids (`500$` Wagers)**: Enter a shared Group Name in **Team Sync & Raids** and your VS Code instances automatically discover teammates on the same LAN or Docker host. **Important:** for LAN duels to work, **more than one computer (or VS Code instance) must be connected on the same local network** with the same Group Name; otherwise there will be no opponent to battle. Send your **`★` Leader** out (leaving an animated raid flag in your garden), watch the **live elemental duel** (`10s–20s` configurable via `arenaBattleMinSeconds` / `arenaBattleMaxSeconds`) in the **Native Desktop Arena** (or inside your Farm), and bring your Pokémon home with **`+500$` Gold & XP**!
-- **Office-Friendly Stealth Mode**: Enabled by default (`pokemon-pets.nativeArenaStealth: true`), duels start discreetly in the bottom zone (`0.85` scale, `0.55` opacity). Click any fighting Pokémon to drop to maximum stealth (`0.40` scale, `0.14` opacity, no HUD), or hide immediately with **`x Hide`**, VS Code's **`Ocultar Duelo`** status button, or `Ctrl+Alt+H`.
-- **Stay in Flow**: Designed for real workdays—autonomous auto-feeding, Pomodoro Focus Timer (`+50$ & Rare Candy`), and `⚡ FLOW` keystroke streaks keep your team progressing in the background while you ship code.
+- **Office-Friendly Stealth-First Mode (5-Click Progressive Reveal)**: Duels start ultra-discreetly (`0.50` scale, `0.15` opacity, minimal HUD) so you never have to stop coding to hide them. Click any fighting Pokémon 1–5 times to progressively reveal it up to full size (`1.0` scale, `1.0` opacity), or hide immediately with the panic corner, VS Code's **`Ocultar Duelo`** status button, or `Ctrl+Alt+H`.
+- **Stay in Flow & Anti-Burnout**: Designed for real workdays—autonomous auto-feeding, automatic toast suppression during `⚡ FLOW` keystroke streaks, ambient weather synced to your workspace quality gates, and an automatic `rested` defender buff when you take a real 5–10 min break after `>= 60` min of Flow.
 
 ## Repository Structure
 
