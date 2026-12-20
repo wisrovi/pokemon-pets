@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.9.2",
+    "version": "1.9.3",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -288,6 +288,16 @@
                     "type": "string",
                     "default": "http://127.0.0.1:47840",
                     "description": "Local HTTP URL for the optional non-intrusive Native Arena overlay binary. When unreachable, duels run inside the farm view."
+                },
+                "pokemon-pets.nativeArenaAutoStart": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatically start the Native Arena binary in the background on supported local desktop platforms when VS Code opens."
+                },
+                "pokemon-pets.nativeArenaAutoDownload": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatically download and verify the Native Arena binary into ~/.wpokemon/bin if missing when auto-start is enabled."
                 },
                 "pokemon-pets.nativeArenaStealth": {
                     "type": "boolean",
