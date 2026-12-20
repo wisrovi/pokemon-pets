@@ -5,7 +5,7 @@ import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantIns
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
 import { resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 
 function getUiFlags() {
@@ -1323,6 +1323,12 @@ function ensureUnifiedTick(): void {
                 if (!res) { return; }
                 if (res.justSwitched) {
                     await webview.refreshViews();
+                    if (!studyManager?.isBaselineMode()) {
+                        void triggerNativeArenaAutoStart();
+                    } else {
+                        const url = getNativeArenaUrl();
+                        if (url) { void fetch(`${url.replace(/\/$/, '')}/duel/hide`, { method: 'POST' }).catch(() => {}); }
+                    }
                     void vscode.window.showInformationMessage(
                         `🔬 wPokemon Study Phase 2 started! Mode is now: ${res.studyMode === 'baseline' ? 'Control (Baseline)' : 'Normal (wPokemon Active)'}.`,
                     );
@@ -3927,6 +3933,26 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
         saveManager.maxPokemon = readMaxPokemon();
         // Existing pets stay in both the save and view; only additions are capped.
     }
+    if (event.affectsConfiguration('pokemon-pets.nativeArenaAutoStart')
+        || event.affectsConfiguration('pokemon-pets.nativeArenaAutoDownload')
+        || event.affectsConfiguration('pokemon-pets.nativeArenaUrl')) {
+        void triggerNativeArenaAutoStart();
+    }
+}
+
+async function triggerNativeArenaAutoStart(): Promise<void> {
+    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const res = await ensureNativeArenaRunning({
+        nativeArenaUrl: getNativeArenaUrl(),
+        autoStart: cfg.get<boolean>('nativeArenaAutoStart', true),
+        autoDownload: cfg.get<boolean>('nativeArenaAutoDownload', true),
+        isBaselineMode: studyManager?.isBaselineMode() ?? false,
+        remoteName: (vscode.env as unknown as { remoteName?: string }).remoteName,
+        logFn: msg => log(msg),
+    });
+    if (res.status === 'started' || res.status === 'already_running') {
+        refreshNativeArenaStatus();
+    }
 }
 
 // ── Activation / Deactivation ───────────────────────────────────────────
@@ -4239,6 +4265,13 @@ export function activate(context: vscode.ExtensionContext): void {
             );
             if (prevBaseline !== studyManager.isBaselineMode()) {
                 await webview.refreshViews?.();
+                if (studyManager.isBaselineMode()) {
+                    const url = getNativeArenaUrl();
+                    if (url) { void fetch(`${url.replace(/\/$/, '')}/duel/hide`, { method: 'POST' }).catch(() => {}); }
+                }
+            }
+            if (!studyManager.isBaselineMode()) {
+                void triggerNativeArenaAutoStart();
             }
             if (studyManager.getConsent() === 'unset' && !shuttingDown) {
                 studyOptInTimer = setTimeout(async () => {
@@ -4332,6 +4365,9 @@ export function activate(context: vscode.ExtensionContext): void {
     const nativeArenaPollTimer = setInterval(() => {
         if (typeof webview?.isWebviewVisible === 'function' && webview.isWebviewVisible()) { refreshNativeArenaStatus(); }
     }, 15_000);
+    if (!studyManager) {
+        void triggerNativeArenaAutoStart();
+    }
     const aiMilestonePollTimer = setInterval(() => {
         try { evaluateAiMilestonesAndAutoDuel(); } catch { /* ignore */ }
     }, 60_000);
