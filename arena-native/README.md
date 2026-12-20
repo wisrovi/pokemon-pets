@@ -1,6 +1,6 @@
 # wPokemon Native Arena Binary (`arena-native`)
 
-Standalone single-file Go binary for Linux and Windows that runs wPokemon's decoupled external Battle Arena (`http://127.0.0.1:47840`), rendering an **always-on-top, click-through, non-focus-stealing transparent 60 FPS Ebitengine overlay** directly over your desktop without interrupting your active editor or terminal.
+Standalone single-file Go binary for Linux and Windows that runs wPokemon's decoupled external Battle Arena (`http://127.0.0.1:47840`), rendering an **always-on-top, click-through, non-focus-stealing transparent 60 FPS Ebitengine overlay** directly over your desktop without interrupting your active editor or terminal. Duels spawn **stealth-first** (`0.15` opacity, `0.50` scale, minimal HUD) and progressively reveal to full visibility (`1.0` opacity, `1.0` scale) over 5 clicks on any fighter.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/arena-battle-demo.gif" alt="wPokemon Live Desktop Battle Arena" width="680" />
