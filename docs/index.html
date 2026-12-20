@@ -18,7 +18,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "wPokemon",
-    "softwareVersion": "1.9.1",
+    "softwareVersion": "1.9.3",
     "operatingSystem": "Linux, Windows, macOS, VS Code, code-server",
     "applicationCategory": "DeveloperApplication",
     "url": "https://wpokemon.wisrovi.dev/",
@@ -228,7 +228,7 @@
       <a class="brand" id="brandHome">
         <img src="./media/icon.png" alt="wPokemon logo" class="brand-icon" />
         <span class="brand-title">wPokemon</span>
-        <span class="brand-badge">v1.9.1</span>
+        <span class="brand-badge">v1.9.3</span>
       </a>
       <div class="nav-right">
         <nav class="tabs-nav" aria-label="Sections">
@@ -251,10 +251,10 @@
     <section id="tab-overview" class="tab-panel active">
       <div class="hero">
         <div>
-          <div class="eyebrow" data-i18n="hero_eye">100% Passive Productivity Engine · Not a Game · Zero Distraction</div>
-          <h1 data-i18n="hero_h1">Not a Game. Your <span class="grad">Code Quality</span> Advances Everything Without Lifting a Finger.</h1>
+          <div class="eyebrow" data-i18n="hero_eye">100% Passive Developer Productivity Extension · Not a Game</div>
+          <h1 data-i18n="hero_h1">A <span class="grad">Productivity Extension</span> Built to Boost Your Output Without Lifting a Finger.</h1>
           <p data-i18n="hero_p">
-            <strong>wPokemon</strong> is a <strong>developer productivity &amp; engineering quality companion</strong>—not a manual game. You never stop coding to play: clean refactors (<code>&le;200</code> lines), <code>pylint &ge; 9.3</code>, Docker test coverage <code>&gt;80%</code>, <code>pre-commit</code> passes, and Flow streaks automatically evolve your squad in the background as a positive stimulus for writing better code.
+            <strong>wPokemon</strong> is strictly a <strong>developer productivity &amp; code-quality extension</strong>—never a game distraction. Designed to <strong>measurably increase your daily coding output, Flow consistency, and QA pass rate</strong>, it rewards clean refactors (<code>&le;200</code> lines), <code>pylint &ge; 9.3</code>, Docker test coverage <code>&gt;80%</code>, and <code>pre-commit</code> passes automatically in the background, and even auto-starts the Native Arena binary silently on supported desktops.
           </p>
           <div class="hero-actions">
             <a class="cta-btn" style="padding:0.78rem 1.4rem; font-size:0.94rem;" href="https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon" target="_blank" rel="noopener" data-i18n="cta_mp">Install on VS Code Marketplace</a>
@@ -285,7 +285,7 @@
         <div class="metric-card"><div class="metric-val">0%</div><div class="metric-lbl" data-i18n="kpi_1">Manual Playing Required</div></div>
         <div class="metric-card"><div class="metric-val">&ge;9.3 / &gt;80%</div><div class="metric-lbl" data-i18n="kpi_2">Pylint &amp; Docker Coverage Gates</div></div>
         <div class="metric-card"><div class="metric-val">0.15 &rarr; 1.0</div><div class="metric-lbl" data-i18n="kpi_3">Stealth-First 5-Click Reveal</div></div>
-        <div class="metric-card"><div class="metric-val">956 / 956</div><div class="metric-lbl" data-i18n="kpi_4">Docker Unit Tests Passing</div></div>
+        <div class="metric-card"><div class="metric-val">957 / 957</div><div class="metric-lbl" data-i18n="kpi_4">Docker Unit Tests Passing</div></div>
       </div>
 
       <div class="banner-box">
@@ -316,6 +316,25 @@
 
       <div class="grid-2">
         <article class="card">
+          <span class="card-tag">Narrated Overview (English)</span>
+          <h3>100% Passive Productivity Explained (EN)</h3>
+          <p>Watch how clean refactors, <code>pylint &ge; 9.3</code>, Docker test coverage, and auto-started stealth battles work together without taking you out of your editor.</p>
+          <video class="gallery-img" controls preload="metadata" poster="./media/productivity-hero.png">
+            <source src="./media/wpokemon-short-en.mp4" type="video/mp4" />
+          </video>
+        </article>
+        <article class="card">
+          <span class="card-tag">Resumen Narrado (Espa&ntilde;ol)</span>
+          <h3>Productividad 100% Pasiva en VS Code (ES)</h3>
+          <p>Descubre c&oacute;mo tu calidad de c&oacute;digo y tus rachas de Flow hacen avanzar todo autom&aacute;ticamente en segundo plano sin mover un dedo.</p>
+          <video class="gallery-img" controls preload="metadata" poster="./media/productivity-hero.png">
+            <source src="./media/wpokemon-short-es.mp4" type="video/mp4" />
+          </video>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
           <span class="card-tag">Autonomous Background Sidebar</span>
           <h3>PixiJS WebGL2 Living Garden</h3>
           <p>Runs quietly in your VS Code Explorer while you ship code—auto-feeding, harvesting, and evolving as your commits and test runs accumulate.</p>
@@ -330,7 +349,7 @@
       </div>
 
       <table>
-        <thead><tr><th>Capability</th><th>Classic Pet Widgets</th><th>wPokemon v1.9.1</th></tr></thead>
+        <thead><tr><th>Capability</th><th>Classic Pet Widgets</th><th>wPokemon v1.9.3</th></tr></thead>
         <tbody>
           <tr><td>Rendering Engine</td><td>Flat Canvas 2D sprites</td><td><strong>PixiJS v8 WebGL2</strong> (Parallax, GLSL Water, Additive Lights, Eco Fallback)</td></tr>
           <tr><td>Team Multiplayer</td><td>Single-player only</td><td><strong>Office LAN P2P (47835)</strong> + <strong>Cloudflare Workers &amp; D1</strong> + Android</td></tr>
@@ -536,6 +555,7 @@ Start-ScheduledTask -TaskName "wPokemonNativeArena"</pre>
           <tr><td><code>pokemon-pets.defaultBallTier</code></td><td><code>"poke"</code></td><td>Default ball tier (<code>poke</code>, <code>great</code>, <code>ultra</code>, <code>master</code>)</td></tr>
           <tr><td><code>pokemon-pets.weather</code> / <code>season</code> / <code>timeOfDayMode</code></td><td><code>"auto"</code></td><td>Override garden weather, seasonal particles, or day/night lighting</td></tr>
           <tr><td><code>pokemon-pets.gameSpeed</code></td><td><code>1</code></td><td>Simulation speed multiplier (<code>1</code>, <code>2</code>, or <code>4</code>)</td></tr>
+          <tr><td><code>pokemon-pets.nativeArenaAutoStart</code></td><td><code>true</code></td><td>Auto-starts &amp; auto-downloads (<code>nativeArenaAutoDownload</code>) the Native Arena binary silently on supported local desktops</td></tr>
           <tr><td><code>pokemon-pets.nativeArenaStealth</code></td><td><code>true</code></td><td>Prudent translucent office-safe arena defaults</td></tr>
           <tr><td><code>pokemon-pets.aiCritBonusCapPct</code></td><td><code>10</code></td><td>Maximum cumulative AI token Crit bonus in Arena duels</td></tr>
         </tbody>
@@ -643,9 +663,9 @@ Start-ScheduledTask -TaskName "wPokemonNativeArena"</pre>
           t_over: 'Overview', t_garden: 'WebGL2 Garden', t_arena: 'Native Arena & LAN', t_prod: 'Productivity & AI', t_inst: 'Install & Config', t_papers: 'Research Papers',
           papers_h2: 'Scientific Research &amp; IEEE Whitepapers',
           papers_sub: 'Reproducible benchmarks, multi-process state locking ablations, and hybrid WebGL2 + native daemon profiling published in IEEE double-column format (English &amp; Spanish).',
-          hero_eye: '100% Passive Productivity Engine · Not a Game · Zero Distraction',
-          hero_h1: 'Not a Game. Your <span class="grad">Code Quality</span> Advances Everything Without Lifting a Finger.',
-          hero_p: '<strong>wPokemon</strong> is a <strong>developer productivity &amp; engineering quality companion</strong>—not a manual game. You never stop coding to play: clean refactors (<code>&le;200</code> lines), <code>pylint &ge; 9.3</code>, Docker test coverage <code>&gt;80%</code>, <code>pre-commit</code> passes, and Flow streaks automatically evolve your squad in the background as a positive stimulus for writing better code.',
+          hero_eye: '100% Passive Developer Productivity Extension · Not a Game',
+          hero_h1: 'A <span class="grad">Productivity Extension</span> Built to Boost Your Output Without Lifting a Finger.',
+          hero_p: '<strong>wPokemon</strong> is strictly a <strong>developer productivity &amp; code-quality extension</strong>—never a game distraction. Designed to <strong>measurably increase your daily coding output, Flow consistency, and QA pass rate</strong>, it rewards clean refactors (<code>&le;200</code> lines), <code>pylint &ge; 9.3</code>, Docker test coverage <code>&gt;80%</code>, and <code>pre-commit</code> passes automatically in the background, and even auto-starts the Native Arena binary silently on supported desktops.',
           cta_mp: 'Install on VS Code Marketplace', cta_gh: 'View Source on GitHub',
           kpi_1: 'Manual Playing Required', kpi_2: 'Pylint &amp; Docker Coverage Gates', kpi_3: 'Stealth-First 5-Click Reveal', kpi_4: 'Docker Unit Tests Passing'
         },
@@ -653,9 +673,9 @@ Start-ScheduledTask -TaskName "wPokemonNativeArena"</pre>
           t_over: 'Resumen', t_garden: 'Jardín WebGL2', t_arena: 'Arena Nativa y LAN', t_prod: 'Productividad e IA', t_inst: 'Instalación y Config', t_papers: 'Papers Científicos',
           papers_h2: 'Investigación Científica y Whitepapers IEEE',
           papers_sub: 'Benchmarks reproducibles, estudios de ablación de bloqueo multi-proceso y profiling híbrido WebGL2 + daemon nativo en formato IEEE doble columna (Inglés y Español).',
-          hero_eye: 'Motor 100% Pasivo de Productividad · No es un Juego · Cero Distracciones',
-          hero_h1: 'No es un Juego. Tu <span class="grad">Calidad de Código</span> Hace Avanzar Todo sin Mover un Dedo.',
-          hero_p: '<strong>wPokemon</strong> es una herramienta de <strong>productividad y calidad de ingeniería</strong>, no una web de juegos. Nunca dejas de programar: refactorizaciones limpias (<code>&le;200</code> líneas), <code>pylint &ge; 9.3</code>, tests Docker con <code>&gt;80%</code> de cobertura, <code>pre-commit</code> en verde y rachas de Flow hacen progresar a tu equipo automáticamente en segundo plano como estímulo positivo a tu productividad.',
+          hero_eye: 'Extensión 100% Pasiva de Productividad · No es un Juego',
+          hero_h1: 'Una <span class="grad">Extensión de Productividad</span> para Aumentar tu Rendimiento sin Mover un Dedo.',
+          hero_p: '<strong>wPokemon</strong> es una <strong>extensión de productividad y calidad de código</strong>, nunca un juego que te distraiga. Está diseñada para <strong>impulsar de forma medible tu ritmo de código, racha de Flow y tasa de QA en verde</strong>: refactorizaciones limpias (<code>&le;200</code> líneas), <code>pylint &ge; 9.3</code>, cobertura Docker <code>&gt;80%</code> y <code>pre-commit</code> hacen avanzar todo en segundo plano, arrancando incluso la Arena Nativa automáticamente en equipos compatibles.',
           cta_mp: 'Instalar en VS Code Marketplace', cta_gh: 'Ver Código en GitHub',
           kpi_1: 'Juego Manual Necesario', kpi_2: 'Umbrales Pylint y Cobertura Docker', kpi_3: 'Sigilo por Defecto (5 Clics)', kpi_4: 'Tests Unitarios en Docker'
         }
