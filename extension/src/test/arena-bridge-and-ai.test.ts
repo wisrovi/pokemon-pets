@@ -4,7 +4,14 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'vitest';
-import { routeDuel, getNativeArenaInstallInfo } from '../arena-bridge';
+import {
+    routeDuel,
+    getNativeArenaInstallInfo,
+    getNativeArenaPlatformSupport,
+    parseLocalhostArenaUrl,
+    isValidExecutablePayload,
+    ensureNativeArenaRunning,
+} from '../arena-bridge';
 import { evaluateLocalAiFocus, DAILY_AI_FOCUS_COINS } from '../ai-usage';
 import { getTypeEffectiveness, getSignatureMove } from '../elemental';
 
@@ -95,5 +102,91 @@ describe('Arena Bridge, AI Focus Buff, and 18-Type Chart', () => {
         assert.strictEqual(getTypeEffectiveness('electric', ['ground']), 0.35);
         assert.strictEqual(getSignatureMove('charizard', 'fire'), 'Blast Burn');
         assert.strictEqual(getSignatureMove('pikachu', 'electric'), 'Volt Tackle');
+    });
+
+    /**
+     * Verifies cross-platform safety guards, ELF/PE executable validation,
+     * atomic auto-download, and detached spawn deduplication in ensureNativeArenaRunning.
+     */
+    it('safely validates platforms, downloads, and auto-starts native arena binary', async () => {
+        assert.strictEqual(getNativeArenaPlatformSupport('linux', 'x64', { DISPLAY: ':0' }).supported, true);
+        assert.strictEqual(getNativeArenaPlatformSupport('linux', 'x64', {}).supported, false);
+        assert.strictEqual(getNativeArenaPlatformSupport('darwin', 'arm64', { DISPLAY: ':0' }).supported, false);
+        assert.strictEqual(getNativeArenaPlatformSupport('linux', 'arm64', { DISPLAY: ':0' }).supported, false);
+        assert.strictEqual(getNativeArenaPlatformSupport('linux', 'x64', { DISPLAY: ':0' }, 'ssh-remote').supported, false);
+        assert.strictEqual(getNativeArenaPlatformSupport('win32', 'x64', {}).supported, true);
+
+        assert.deepStrictEqual(parseLocalhostArenaUrl('http://127.0.0.1:47840'), { valid: true, port: 47840 });
+        assert.deepStrictEqual(parseLocalhostArenaUrl('http://localhost:47845'), { valid: true, port: 47845 });
+        assert.strictEqual(parseLocalhostArenaUrl('http://192.168.1.50:47840').valid, false);
+
+        const fakeElf = Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.alloc(128, 1)]);
+        const fakePe = Buffer.concat([Buffer.from([0x4d, 0x5a]), Buffer.alloc(128, 1)]);
+        assert.strictEqual(isValidExecutablePayload(fakeElf, 'linux', 64), true);
+        assert.strictEqual(isValidExecutablePayload(fakePe, 'win32', 64), true);
+        assert.strictEqual(isValidExecutablePayload(Buffer.from('<html>error</html>'), 'linux', 10), false);
+
+        const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wpoke-arena-auto-'));
+        try {
+            // Skips in Study Baseline
+            const baseRes = await ensureNativeArenaRunning({
+                nativeArenaUrl: 'http://127.0.0.1:47840',
+                autoStart: true,
+                autoDownload: true,
+                isBaselineMode: true,
+                platform: 'linux',
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+            });
+            assert.strictEqual(baseRes.status, 'skipped');
+
+            // Rejects corrupt HTML download without writing binary
+            const badDl = await ensureNativeArenaRunning({
+                nativeArenaUrl: 'http://127.0.0.1:47840',
+                autoStart: true,
+                autoDownload: true,
+                platform: 'linux',
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+                minBinaryBytes: 64,
+                healthFn: async () => false,
+                downloadFn: async () => Buffer.from('<html>502 Bad Gateway</html>' + 'x'.repeat(80)),
+            });
+            assert.strictEqual(badDl.status, 'failed');
+            assert.strictEqual(fs.existsSync(getNativeArenaInstallInfo('linux', undefined, tmpHome).binaryPath), false);
+
+            // Auto-downloads valid ELF, spawns once for concurrent calls, and becomes healthy
+            let spawned = 0;
+            let healthy = false;
+            const opts = {
+                nativeArenaUrl: 'http://127.0.0.1:47841',
+                autoStart: true,
+                autoDownload: true,
+                platform: 'linux' as const,
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+                minBinaryBytes: 64,
+                healthFn: async () => healthy,
+                downloadFn: async () => fakeElf,
+                spawnFn: (_bin: string, args: string[]) => {
+                    spawned++;
+                    assert.deepStrictEqual(args, ['-port', '47841']);
+                    healthy = true;
+                },
+            };
+            const [r1, r2] = await Promise.all([
+                ensureNativeArenaRunning(opts),
+                ensureNativeArenaRunning(opts),
+            ]);
+            assert.strictEqual(r1.status, 'started');
+            assert.strictEqual(r2.status, 'started');
+            assert.strictEqual(spawned, 1);
+            assert.strictEqual(fs.existsSync(getNativeArenaInstallInfo('linux', undefined, tmpHome).binaryPath), true);
+        } finally {
+            fs.rmSync(tmpHome, { recursive: true, force: true });
+        }
     });
 });
