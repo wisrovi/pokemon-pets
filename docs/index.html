@@ -477,6 +477,36 @@
       <pre>code --install-extension wpipe.wpokemon</pre>
 
       <div class="card" style="margin-top:1.5rem;">
+        <span class="card-tag">Background Daemon &amp; Auto-Start on Boot</span>
+        <h3>Run Native Arena Automatically in the Background</h3>
+        <p>Install <code>wpokemon-arena</code> once and configure your OS so it starts silently on every boot (port <code>47840</code>). Even if VS Code isn't focused, your passive desktop arena stays ready.</p>
+        <p style="margin-top:0.75rem;"><strong>Linux (<code>systemd --user</code>):</strong></p>
+        <pre>mkdir -p ~/.config/systemd/user ~/.wpokemon/bin
+cat &lt;&lt; 'EOF' &gt; ~/.config/systemd/user/wpokemon-arena.service
+[Unit]
+Description=wPokemon Native Desktop Arena Background Daemon
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.wpokemon/bin/wpokemon-arena
+Restart=on-failure
+RestartSec=3
+PassEnvironment=DISPLAY WAYLAND_DISPLAY XAUTHORITY
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload &amp;&amp; systemctl --user enable --now wpokemon-arena.service</pre>
+        <p style="margin-top:0.75rem;"><strong>Windows (PowerShell Task Scheduler):</strong></p>
+        <pre>$bin = "$env:USERPROFILE\.wpokemon\bin\wpokemon-arena.exe"
+$action = New-ScheduledTaskAction -Execute $bin
+$trigger = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "wPokemonNativeArena" -Action $action -Trigger $trigger -Force
+Start-ScheduledTask -TaskName "wPokemonNativeArena"</pre>
+      </div>
+
+      <div class="card" style="margin-top:1.5rem;">
         <span class="card-tag">Zero-Loss Migration</span>
         <h3>Automatic Import from <code>Anasfiguigui.pokemon-pets</code></h3>
         <p>First launch automatically detects your existing <code>globalStorage</code> save and migrates your coins, Pokémon, houses, plants, decorations, and settings.</p>
