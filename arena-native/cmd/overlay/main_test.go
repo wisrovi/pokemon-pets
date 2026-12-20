@@ -1,7 +1,10 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 	"wpokemon-arena/types"
 )
 
@@ -34,6 +37,29 @@ func TestOverlayGameInitAndHelpers(t *testing.T) {
 	c, sc, op, hud := advanceRevealStep(5, 1.0)
 	if c != 5 || sc != 1.0 || op != 1.0 || hud != 1.0 {
 		t.Fatalf("expected 5-click full reveal (5, 1.0, 1.0, 1.0), got (%d, %.2f, %.2f, %.2f)", c, sc, op, hud)
+	}
+	c6, sc6, op6, _ := advanceRevealStep(6, 1.0)
+	if c6 != 0 || sc6 != 0.50 || op6 != 0.15 {
+		t.Fatalf("expected 6th click wrap to stealth (0, 0.50, 0.15), got (%d, %.2f, %.2f)", c6, sc6, op6)
+	}
+	if !isValidPNG([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}) {
+		t.Fatalf("expected valid PNG header to pass")
+	}
+	if isValidPNG([]byte("<html>error</html>000000")) {
+		t.Fatalf("expected HTML payload to fail PNG validation")
+	}
+	tmpDir := t.TempDir()
+	f1 := filepath.Join(tmpDir, "a.png")
+	f2 := filepath.Join(tmpDir, "b.png")
+	f3 := filepath.Join(tmpDir, "c.png")
+	_ = os.WriteFile(f1, []byte("1"), 0o644)
+	old := time.Now().Add(-2 * time.Hour)
+	_ = os.Chtimes(f1, old, old)
+	_ = os.WriteFile(f2, []byte("2"), 0o644)
+	_ = os.WriteFile(f3, []byte("3"), 0o644)
+	evictOldestSprites(tmpDir, 2, f3)
+	if _, err := os.Stat(f1); !os.IsNotExist(err) {
+		t.Fatalf("expected oldest sprite a.png to be evicted")
 	}
 	if directionFromVector(10, 2) != dirRight || directionFromVector(-10, 2) != dirLeft || directionFromVector(1, -10) != dirUp || directionFromVector(1, 10) != dirDown {
 		t.Fatalf("directionFromVector mapping mismatch")
