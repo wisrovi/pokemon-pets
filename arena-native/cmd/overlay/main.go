@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"wpokemon-arena/types"
 
@@ -61,6 +62,55 @@ func findSpritePath(specie, spriteHint string) string {
 	return resolveOrDownloadSprite(specie, spriteHint, "", "")
 }
 
+const maxCachedSprites = 80
+
+func isValidPNG(data []byte) bool {
+	if len(data) < 24 {
+		return false
+	}
+	return data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G' &&
+		data[4] == 0x0d && data[5] == 0x0a && data[6] == 0x1a && data[7] == 0x0a
+}
+
+func evictOldestSprites(dir string, maxFiles int, keep string) {
+	if maxFiles < 1 {
+		maxFiles = 1
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	type item struct {
+		path  string
+		mtime time.Time
+	}
+	var list []item
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".png") {
+			continue
+		}
+		full := filepath.Join(dir, e.Name())
+		if full == keep {
+			continue
+		}
+		if info, err := e.Info(); err == nil {
+			list = append(list, item{path: full, mtime: info.ModTime()})
+		}
+	}
+	total := len(list)
+	if keep != "" {
+		total++
+	}
+	if total <= maxFiles {
+		return
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].mtime.Before(list[j].mtime) })
+	toRemove := total - maxFiles
+	for i := 0; i < toRemove && i < len(list); i++ {
+		_ = os.Remove(list[i].path)
+	}
+}
+
 func resolveOrDownloadSprite(specie, spriteHint, spritePathHint, pmdID string) string {
 	if p := strings.TrimSpace(spritePathHint); p != "" {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -84,13 +134,20 @@ func resolveOrDownloadSprite(specie, spriteHint, spritePathHint, pmdID string) s
 	extDirs, _ := filepath.Glob(extPattern)
 	sort.Sort(sort.Reverse(sort.StringSlice(extDirs)))
 
-	searchDirs := append([]string{
+	searchDirs := []string{
 		filepath.Join(home, ".wpokemon", "sprites", "pokemons"),
 		filepath.Join(home, ".config", "Code", "User", "globalStorage", "wpipe.wpokemon", "sprites"),
-	}, extDirs...)
+		filepath.Join(home, ".local", "share", "code-server", "User", "globalStorage", "wpipe.wpokemon", "sprites"),
+	}
+	if cfgDir, cfgErr := os.UserConfigDir(); cfgErr == nil && cfgDir != "" {
+		searchDirs = append(searchDirs, filepath.Join(cfgDir, "Code", "User", "globalStorage", "wpipe.wpokemon", "sprites"))
+	}
+	searchDirs = append(searchDirs, extDirs...)
 	for _, dir := range searchDirs {
 		p := filepath.Join(dir, key+".png")
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			now := time.Now()
+			_ = os.Chtimes(p, now, now)
 			return p
 		}
 	}
@@ -106,12 +163,13 @@ func resolveOrDownloadSprite(specie, spriteHint, spritePathHint, pmdID string) s
 			if resp, err := client.Get(url); err == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
-					if data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20)); err == nil && len(data) > 64 {
+					if data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20)); err == nil && isValidPNG(data) {
 						if tmp, err := os.CreateTemp(cacheDir, key+".*.tmp"); err == nil {
 							tmpName := tmp.Name()
 							_, wErr := tmp.Write(data)
 							cErr := tmp.Close()
 							if wErr == nil && cErr == nil && os.Rename(tmpName, dest) == nil {
+								evictOldestSprites(cacheDir, maxCachedSprites, dest)
 								return dest
 							}
 							_ = os.Remove(tmpName)
@@ -322,6 +380,7 @@ type overlayGame struct {
 	targetScale  float64
 	opacity      float64
 	revealClicks int
+	lastClickAt  time.Time
 	bottomZone   bool
 	sfx         *soundFX
 	boldFace    *text.GoTextFace
@@ -455,8 +514,18 @@ func newOverlayGame(duel types.DuelPayload, scrW, scrH int) (*overlayGame, error
 	_, spScale, opacity, initialHudAlpha := advanceRevealStep(0, targetScale)
 	bottomZone := !strings.EqualFold(strings.TrimSpace(duel.ArenaZone), "full")
 
-	atkPath := resolveOrDownloadSprite(duel.AttackerSpecie, duel.AttackerSprite, duel.AttackerSpritePath, duel.AttackerPmdID)
-	defPath := resolveOrDownloadSprite(duel.DefenderSpecie, duel.DefenderSprite, duel.DefenderSpritePath, duel.DefenderPmdID)
+	var atkPath, defPath string
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		atkPath = resolveOrDownloadSprite(duel.AttackerSpecie, duel.AttackerSprite, duel.AttackerSpritePath, duel.AttackerPmdID)
+	}()
+	go func() {
+		defer wg.Done()
+		defPath = resolveOrDownloadSprite(duel.DefenderSpecie, duel.DefenderSprite, duel.DefenderSpritePath, duel.DefenderPmdID)
+	}()
+	wg.Wait()
 
 	sh := ebiten.NewImage(48, 16)
 	for sy := 0; sy < 16; sy++ {
@@ -589,7 +658,7 @@ func advanceRevealStep(clicks int, targetScale float64) (int, float64, float64, 
 		clicks = 0
 	}
 	if clicks > 5 {
-		clicks = 5
+		clicks = 0
 	}
 	if targetScale < 0.75 || targetScale > 2.2 {
 		targetScale = 1.0
@@ -1026,16 +1095,19 @@ func (g *overlayGame) Update() error {
 	if g.frame == 1 || g.frame == 2 || g.frame == 4 {
 		enforceNoFocus(g.prevFocus, "wPokemon Arena")
 	}
-	// Panic hide corner + progressive click-on-Pokemon reveal (5 clicks to 100% solid & normal scale)
+	// Panic hide corner + debounced progressive click-on-Pokemon reveal (5 clicks -> 1.0, 6th click -> 0.15 stealth)
 	if g.frame > 4 {
 		if cx, cy, clicked := getLeftClickPos(); clicked {
 			if cx >= g.scrW-84 && cy >= g.scrH-36 {
 				return ebiten.Termination
 			}
-			hitRadius := 58.0
-			if math.Hypot(float64(cx)-g.atk.x, float64(cy)-g.atk.y) <= hitRadius ||
-				math.Hypot(float64(cx)-g.def.x, float64(cy)-g.def.y) <= hitRadius {
-				g.revealClicks, g.spriteScale, g.opacity, g.hudAlpha = advanceRevealStep(g.revealClicks+1, g.targetScale)
+			if time.Since(g.lastClickAt) >= 180*time.Millisecond {
+				hitRadius := 58.0
+				if math.Hypot(float64(cx)-g.atk.x, float64(cy)-g.atk.y) <= hitRadius ||
+					math.Hypot(float64(cx)-g.def.x, float64(cy)-g.def.y) <= hitRadius {
+					g.lastClickAt = time.Now()
+					g.revealClicks, g.spriteScale, g.opacity, g.hudAlpha = advanceRevealStep(g.revealClicks+1, g.targetScale)
+				}
 			}
 		}
 	}
