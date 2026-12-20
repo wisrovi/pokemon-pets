@@ -1,3 +1,5 @@
+import * as childProcess from 'node:child_process';
+import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import * as os from 'node:os';
@@ -104,4 +106,210 @@ export function getNativeArenaInstallInfo(
         : `mkdir -p "${installDir}" && curl -fsSL "${downloadUrl}" -o "${binaryPath}" && chmod +x "${binaryPath}" && "${binaryPath}" &`;
 
     return { binaryName, installDir, binaryPath, downloadUrl, installCommand };
+}
+
+export interface PlatformSupportResult {
+    supported: boolean;
+    reason?: string;
+}
+
+export function getNativeArenaPlatformSupport(
+    platform: NodeJS.Platform = process.platform,
+    arch: string = process.arch,
+    env: NodeJS.ProcessEnv = process.env,
+    remoteName?: string,
+): PlatformSupportResult {
+    if (remoteName && remoteName.trim().length > 0) {
+        return { supported: false, reason: `remote-session:${remoteName}` };
+    }
+    if (platform === 'win32') {
+        if (arch !== 'x64' && arch !== 'ia32') {
+            return { supported: false, reason: `unsupported-win-arch:${arch}` };
+        }
+        return { supported: true };
+    }
+    if (platform === 'linux') {
+        if (arch !== 'x64') {
+            return { supported: false, reason: `unsupported-linux-arch:${arch}` };
+        }
+        if (!env.DISPLAY && !env.WAYLAND_DISPLAY) {
+            return { supported: false, reason: 'headless-no-display' };
+        }
+        return { supported: true };
+    }
+    return { supported: false, reason: `unsupported-platform:${platform}-${arch}` };
+}
+
+export function parseLocalhostArenaUrl(baseUrl: string): { valid: boolean; port: number } {
+    try {
+        const parsed = new URL(baseUrl.trim());
+        const host = parsed.hostname.toLowerCase();
+        if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && host !== '[::1]') {
+            return { valid: false, port: 47840 };
+        }
+        const port = parsed.port ? Number(parsed.port) : (parsed.protocol === 'https:' ? 443 : 80);
+        if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+            return { valid: false, port: 47840 };
+        }
+        return { valid: true, port };
+    } catch {
+        return { valid: false, port: 47840 };
+    }
+}
+
+export function isValidExecutablePayload(
+    bytes: Buffer,
+    platform: NodeJS.Platform = process.platform,
+    minBytes = 1_000_000,
+): boolean {
+    if (!bytes || bytes.length < minBytes || bytes.length < 4) { return false; }
+    if (platform === 'win32') {
+        return bytes[0] === 0x4d && bytes[1] === 0x5a; // MZ
+    }
+    return bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46; // \x7fELF
+}
+
+function downloadBinaryBytes(url: string, timeoutMs = 15_000, maxRedirects = 5): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        const mod = url.startsWith('http://') ? http : https;
+        const req = mod.get(url, { timeout: timeoutMs, headers: { 'User-Agent': 'wpokemon-arena-bridge/1.0' } }, res => {
+            if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                if (maxRedirects <= 0) {
+                    reject(new Error('Too many redirects'));
+                    return;
+                }
+                try {
+                    const nextUrl = new URL(res.headers.location, url).toString();
+                    downloadBinaryBytes(nextUrl, timeoutMs, maxRedirects - 1).then(resolve, reject);
+                } catch (err) {
+                    reject(err);
+                }
+                return;
+            }
+            if (res.statusCode !== 200) {
+                res.resume();
+                reject(new Error(`HTTP ${res.statusCode ?? 500}`));
+                return;
+            }
+            const chunks: Buffer[] = [];
+            res.on('data', c => chunks.push(Buffer.from(c)));
+            res.on('end', () => resolve(Buffer.concat(chunks)));
+        });
+        req.on('error', reject);
+        req.on('timeout', () => req.destroy(new Error('Binary download timeout')));
+    });
+}
+
+export interface EnsureNativeArenaOptions {
+    nativeArenaUrl: string;
+    autoStart: boolean;
+    autoDownload: boolean;
+    isBaselineMode?: boolean;
+    platform?: NodeJS.Platform;
+    arch?: string;
+    env?: NodeJS.ProcessEnv;
+    remoteName?: string;
+    homeDir?: string;
+    minBinaryBytes?: number;
+    healthFn?: (url: string) => Promise<boolean>;
+    downloadFn?: (url: string) => Promise<Buffer>;
+    spawnFn?: (binPath: string, args: string[]) => void;
+    logFn?: (msg: string) => void;
+}
+
+export interface EnsureNativeArenaResult {
+    status: 'already_running' | 'started' | 'skipped' | 'failed';
+    reason?: string;
+}
+
+const inFlightStarts = new Map<string, Promise<EnsureNativeArenaResult>>();
+
+/**
+ * Safely auto-downloads (if missing) and starts the local Native Arena binary
+ * in the background on supported desktop platforms, without blocking VS Code.
+ */
+export function ensureNativeArenaRunning(opts: EnsureNativeArenaOptions): Promise<EnsureNativeArenaResult> {
+    if (!opts.autoStart) {
+        return Promise.resolve({ status: 'skipped', reason: 'autostart-disabled' });
+    }
+    if (opts.isBaselineMode) {
+        return Promise.resolve({ status: 'skipped', reason: 'study-baseline' });
+    }
+    const local = parseLocalhostArenaUrl(opts.nativeArenaUrl);
+    if (!local.valid) {
+        return Promise.resolve({ status: 'skipped', reason: 'non-localhost-url' });
+    }
+    const platform = opts.platform ?? process.platform;
+    const arch = opts.arch ?? process.arch;
+    const support = getNativeArenaPlatformSupport(platform, arch, opts.env ?? process.env, opts.remoteName);
+    if (!support.supported) {
+        return Promise.resolve({ status: 'skipped', reason: support.reason });
+    }
+
+    const key = opts.nativeArenaUrl.trim();
+    const existing = inFlightStarts.get(key);
+    if (existing) { return existing; }
+
+    const task = (async (): Promise<EnsureNativeArenaResult> => {
+        const healthFn = opts.healthFn ?? checkNativeArenaHealth;
+        try {
+            if (await healthFn(key)) {
+                return { status: 'already_running' };
+            }
+
+            const info = getNativeArenaInstallInfo(platform, undefined, opts.homeDir ?? os.homedir());
+            if (!fs.existsSync(info.binaryPath)) {
+                if (!opts.autoDownload) {
+                    return { status: 'skipped', reason: 'binary-missing-autodownload-off' };
+                }
+                const dlFn = opts.downloadFn ?? downloadBinaryBytes;
+                const bytes = await dlFn(info.downloadUrl);
+                if (!isValidExecutablePayload(bytes, platform, opts.minBinaryBytes ?? 1_000_000)) {
+                    return { status: 'failed', reason: 'invalid-binary-payload' };
+                }
+                fs.mkdirSync(info.installDir, { recursive: true });
+                const tmpPath = `${info.binaryPath}.${process.pid}.${Date.now()}.tmp`;
+                try {
+                    fs.writeFileSync(tmpPath, bytes);
+                    if (platform !== 'win32') {
+                        fs.chmodSync(tmpPath, 0o755);
+                    }
+                    fs.renameSync(tmpPath, info.binaryPath);
+                } catch (err) {
+                    try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+                    throw err;
+                }
+            } else if (platform !== 'win32') {
+                try { fs.chmodSync(info.binaryPath, 0o755); } catch { /* ignore */ }
+            }
+
+            const spawnFn = opts.spawnFn ?? ((bin: string, args: string[]) => {
+                const child = childProcess.spawn(bin, args, {
+                    detached: true,
+                    stdio: 'ignore',
+                    windowsHide: true,
+                });
+                child.unref();
+            });
+            spawnFn(info.binaryPath, ['-port', String(local.port)]);
+
+            for (let i = 0; i < 10; i++) {
+                await new Promise(r => setTimeout(r, 250));
+                if (await healthFn(key)) {
+                    return { status: 'started' };
+                }
+            }
+            return { status: 'failed', reason: 'health-timeout-after-spawn' };
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            opts.logFn?.(`Native Arena auto-start skipped/failed: ${msg}`);
+            return { status: 'failed', reason: msg };
+        } finally {
+            inFlightStarts.delete(key);
+        }
+    })();
+
+    inFlightStarts.set(key, task);
+    return task;
 }
