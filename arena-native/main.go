@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -12,12 +13,16 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"sync"
+	"syscall"
 	"time"
 	"wpokemon-arena/types"
 )
+
+const arenaBinaryVersion = "1.9.2"
 
 //go:embed embed_overlay.bin
 var embeddedOverlay []byte
@@ -27,6 +32,7 @@ type ArenaServer struct {
 	activeDuel    *types.DuelPayload
 	activeCmd     *exec.Cmd
 	duelActive    bool
+	duelGen       uint64
 	duelsReceived int
 	lastSummary   string
 }
@@ -41,6 +47,7 @@ func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"ok":       true,
 		"mode":     "native-overlay",
 		"platform": runtime.GOOS,
+		"version":  arenaBinaryVersion,
 	})
 }
 
@@ -71,20 +78,32 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.mu.Lock()
+	if a.activeCmd != nil && a.activeCmd.Process != nil {
+		_ = a.activeCmd.Process.Kill()
+		a.activeCmd = nil
+	}
+	a.duelGen++
+	gen := a.duelGen
 	a.duelsReceived++
 	a.duelActive = true
 	a.activeDuel = &payload
 	a.lastSummary = fmt.Sprintf("%s (%s) vs %s (%s) [%s]", payload.AttackerPetName, payload.AttackerOwner, payload.DefenderPetName, payload.DefenderOwner, payload.Weather)
 	a.mu.Unlock()
 
-	go func(d types.DuelPayload, durationMs int) {
-		a.showOverlayIfDisplay(&d, durationMs)
-		time.Sleep(time.Duration(durationMs) * time.Millisecond)
+	go func(d types.DuelPayload, durationMs int, duelGeneration uint64) {
+		if cmd := a.showOverlayIfDisplay(&d, durationMs); cmd != nil {
+			_ = cmd.Wait()
+		} else {
+			time.Sleep(time.Duration(durationMs) * time.Millisecond)
+		}
 		a.mu.Lock()
-		a.duelActive = false
-		a.activeDuel = nil
+		if a.duelGen == duelGeneration {
+			a.duelActive = false
+			a.activeDuel = nil
+			a.activeCmd = nil
+		}
 		a.mu.Unlock()
-	}(payload, dur)
+	}(payload, dur, gen)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "raidId": payload.RaidID})
@@ -96,6 +115,7 @@ func (a *ArenaServer) handleDuelHide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mu.Lock()
+	a.duelGen++
 	if a.activeCmd != nil && a.activeCmd.Process != nil {
 		_ = a.activeCmd.Process.Kill()
 		a.activeCmd = nil
@@ -127,20 +147,20 @@ func ensureOverlayBinary() string {
 	return outPath
 }
 
-func (a *ArenaServer) showOverlayIfDisplay(d *types.DuelPayload, durationMs int) {
+func (a *ArenaServer) showOverlayIfDisplay(d *types.DuelPayload, durationMs int) *exec.Cmd {
 	hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
 	if !hasGui {
-		return
+		return nil
 	}
 	binPath := ensureOverlayBinary()
 	if binPath == "" {
-		return
+		return nil
 	}
 	copyDuel := *d
 	copyDuel.DurationMs = durationMs
 	payloadBytes, err := json.Marshal(copyDuel)
 	if err != nil {
-		return
+		return nil
 	}
 	cmd := exec.Command(binPath)
 	cmd.Stdin = bytes.NewReader(payloadBytes)
@@ -148,8 +168,21 @@ func (a *ArenaServer) showOverlayIfDisplay(d *types.DuelPayload, durationMs int)
 		a.mu.Lock()
 		a.activeCmd = cmd
 		a.mu.Unlock()
-		go func() { _ = cmd.Wait() }()
+		return cmd
 	}
+	return nil
+}
+
+func (a *ArenaServer) shutdown() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.duelGen++
+	if a.activeCmd != nil && a.activeCmd.Process != nil {
+		_ = a.activeCmd.Process.Kill()
+		a.activeCmd = nil
+	}
+	a.duelActive = false
+	a.activeDuel = nil
 }
 
 func newMux(srv *ArenaServer) *http.ServeMux {
@@ -172,8 +205,20 @@ func main() {
 	}
 	srv := &ArenaServer{}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
-	log.Printf("wPokemon Native Arena listening on http://%s", addr)
-	if err := http.ListenAndServe(addr, newMux(srv)); err != nil {
+	httpSrv := &http.Server{Addr: addr, Handler: newMux(srv)}
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sigCh
+		srv.shutdown()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = httpSrv.Shutdown(ctx)
+	}()
+
+	log.Printf("wPokemon Native Arena v%s listening on http://%s", arenaBinaryVersion, addr)
+	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
 }
