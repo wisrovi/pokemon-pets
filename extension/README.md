@@ -2,9 +2,15 @@
 
 <div align="center">
 
-**Not a game—a 100% passive developer productivity & code-quality engine.** While you write clean code, hit `pylint >= 9.3`, pass `> 80%` Docker test coverage, pass `pre-commit`, and refactor cleanly (`<= 200` lines), your **PixiJS WebGL2 2.5D Pokémon garden**, **Arena Charge**, and **60 FPS transparent desktop battles** advance automatically in the background—without lifting a finger. Includes office-safe **Stealth-First Mode** (5-click progressive reveal), zero-setup **Office LAN P2P**, and optional **Cloudflare Workers + D1** sync.
+**Not a game—a 100% passive developer productivity & code-quality extension.** Designed to **boost your coding productivity, Flow consistency, and engineering quality** without distracting you: while you write clean code, hit `pylint >= 9.3`, pass `> 80%` Docker test coverage, pass `pre-commit`, and refactor cleanly (`<= 200` lines), your **PixiJS WebGL2 2.5D garden**, **Arena Charge**, and **60 FPS transparent desktop battles** advance automatically in the background—without lifting a finger. The Native Arena binary **auto-downloads and auto-starts in the background** on supported local desktops (`nativeArenaAutoStart: true`), with office-safe **Stealth-First Mode** (5-click progressive reveal), zero-setup **Office LAN P2P**, and optional **Cloudflare Workers + D1** sync.
 
-🌐 **Product Website:** [wpokemon.wisrovi.dev](https://wpokemon.wisrovi.dev/) · 📦 **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon)
+🌐 **Product Website:** [wpokemon.wisrovi.dev](https://wpokemon.wisrovi.dev/) · 📦 **Marketplace:** [wpipe.wpokemon](https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon) · 🎬 **Narrated Videos:** [English MP4](https://wpokemon.wisrovi.dev/media/wpokemon-short-en.mp4) · [Español MP4](https://wpokemon.wisrovi.dev/media/wpokemon-short-es.mp4)
+
+### 100% Passive Productivity Loop (Zero Distraction)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/docs/media/productivity-hero.gif" alt="wPokemon 100% Passive Developer Productivity Demo" width="680" />
+</p>
 
 ### PixiJS WebGL2 2.5D Garden (Day, Night & Dynamic Lighting)
 
