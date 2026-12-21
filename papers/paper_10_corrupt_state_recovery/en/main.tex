@@ -1,0 +1,118 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Corrupt-State Recovery and Deterministic Schema Sanitization in Local IDE Storage: Crash-Safe Persistence in wPokemon\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Abrupt IDE shutdowns, concurrent editor windows, and schema drift frequently corrupt local JSON state files, causing silent progress loss or crash loops on startup. We present the crash-safe persistence and deterministic schema sanitization engine of wPokemon (\texttt{SaveManager}), which combines exclusive temp-file atomic writes (\texttt{wx} + \texttt{renameSync}), a three-tier backup fallback chain (\texttt{.bak} $\rightarrow$ \texttt{.session.bak} $\rightarrow$ \texttt{.tmp}), forensic archival of damaged files, anti-downgrade version guards, and 14 type-safe schema validators. Across $N=200$ real disk persistence cycles on Node.js v22.20.0, atomic \texttt{saveGame()} completes in $0.339\,\text{ms}$ mean ($p_{95}=0.490\,\text{ms}$) and \texttt{loadGame()} with full schema validation completes in $0.053\,\text{ms}$ mean ($p_{95}=0.115\,\text{ms}$). In a 7-scenario corruption and concurrency test matrix, \texttt{SaveManager} achieves $100\%$ recovery and conflict protection while 500\,ms debounced coalescing reduces 100 rapid mutations to 1 disk write ($99.0\%$ I/O reduction).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Crash Consistency, Atomic File Persistence, Schema Sanitization, JSON State Recovery, IDE Extensions, Fault Tolerance.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Long-lived IDE extensions persist user state locally in JSON files. In practice, three failure modes threaten that state: (1) mid-write process termination leaving a truncated JSON file; (2) concurrent editor windows overwriting newer state on disk; and (3) schema drift, legacy typos, or out-of-bounds values breaking startup invariants.
+
+Writing directly via \texttt{fs.writeFileSync} truncates the target file before flushing new bytes, guaranteeing data loss if the host crashes mid-write \cite{pillai2014all}. Similarly, falling back to an empty state whenever \texttt{JSON.parse} throws silently wipes months of accumulated developer telemetry \cite{meyer2014perceptions,parnin2011resumption}. \texttt{SaveManager} eliminates silent data loss through four invariants:
+\begin{enumerate}
+    \item \textbf{Exclusive Atomic Writes:} Writes to a UUID-suffixed temporary file with \texttt{flag: 'wx', flush: true} followed by POSIX \texttt{fs.renameSync}.
+    \item \textbf{Three-Tier Recovery + Forensic Archival:} On primary corruption, falls back across \texttt{.bak}, \texttt{.session.bak}, and \texttt{.tmp}, archiving the damaged primary as \texttt{save.before-repair.<ts>.<uuid>.json}.
+    \item \textbf{External-Modification \& Anti-Downgrade Guards:} Compares \texttt{diskSnapshot} before writing and throws \texttt{SaveVersionError} when encountering newer \texttt{SAVE\_VERSION} files.
+    \item \textbf{14 Deterministic Validators:} Clamps economy bounds, strips unknown retired IDs, and migrates legacy preset typos before persisting.
+\end{enumerate}
+
+\section{Related Work}
+Pillai et al.\ demonstrated that application-level crash consistency requires explicit write ordering, atomic rename semantics, and careful recovery paths across file systems \cite{pillai2014all}. Lamport's ordering principles highlight why concurrent writers must detect stale state before mutating shared storage \cite{lamport1978time}. Within software engineering tools \cite{pedreira2015gamification,meyer2014perceptions}, local persistence engines rarely document deterministic sanitization guarantees; \texttt{SaveManager} pairs crash-safe file replacement with strict schema repair.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p10_arch} outlines the load, recovery, validation, and atomic write pipeline.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_recovery_pipeline.pdf}}
+\caption{Crash-safe persistence pipeline: corrupt primaries trigger fallback recovery and forensic archival, followed by 14 deterministic schema validators and atomic \texttt{renameSync}.}
+\label{fig:p10_arch}
+\end{figure}
+
+\subsection{Atomic Replacement and Backup Rotation}
+\texttt{atomicWrite(file, json)} creates \texttt{\$\{file\}.\$\{UUID\}.tmp} using \texttt{flag: 'wx'} so concurrent writers cannot collide on the same temporary path, flushes buffers, and atomically swaps via \texttt{fs.renameSync}. Before overwriting a valid \texttt{save.json}, \texttt{writeToDisk()} rotates a session-initial copy (\texttt{.session.bak}) once per session and updates \texttt{.bak} on every valid change, ensuring a corrupt primary never overwrites healthy backups.
+
+\subsection{Stale-Write Rejection and Schema Repair}
+Prior to writing, \texttt{writeToDisk()} acquires \texttt{SaveLock} on \texttt{.guard} and verifies that the on-disk file still equals \texttt{this.diskSnapshot}. Any external modification sets \texttt{writeBlocked = true} and aborts without overwriting. During \texttt{loadGame()}, 14 validators clamp \texttt{money} to $[0, 999{,}999{,}999]$, bound house levels to $[1, 3]$, repair legacy \texttt{OBJECCT\_12} typos, and strip unknown achievement or form keys.
+
+\section{Experimental Setup and Implementation}
+We benchmarked the compiled \texttt{SaveManager} module (\texttt{extension/out/save-manager.js}) on Node.js v22.20.0 against real temporary directories on disk. First, we executed $200$ consecutive \texttt{saveGame()} cycles followed by $200$ \texttt{loadGame()} cycles on a rich state containing $6$ pets, houses, gyms, decorations, and inventory items. Second, we constructed a 7-scenario fault-injection matrix covering truncated primaries, cascaded backup fallbacks, future-version anti-downgrade, external modification conflicts, schema sanitization, and 500\,ms debounce coalescing across $100$ mutations.
+
+\section{Results and Discussion}
+\subsection{Disk Persistence Latency and Debounce Ablation}
+\Cref{tab:p10_io} and \Cref{fig:p10_ablation} show the real disk I/O measurements. Atomic \texttt{saveGame()} (including backup rotation, lock acquisition, flush, and \texttt{renameSync}) averages $0.339\,\text{ms}$ ($p_{50}=0.318\,\text{ms}$, $p_{95}=0.490\,\text{ms}$). Full \texttt{loadGame()} with 14-pass schema validation averages $0.053\,\text{ms}$ ($p_{95}=0.115\,\text{ms}$). In the debounce ablation, coalescing $100$ rapid \texttt{updateMoney} mutations through \texttt{scheduleSave()} ($500\,\text{ms}$ window) produces exactly $1$ atomic disk write ($99.0\%$ I/O reduction).
+
+\begin{table}[htbp]
+\caption{Real Disk Persistence Latency ($N = 200$ Cycles, Node.js v22.20.0)}
+\label{tab:p10_io}
+\centering
+\setlength{\tabcolsep}{3.0pt}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Operation & Mean (ms) & $p_{50}$ (ms) & $p_{95}$ (ms) & $p_{99}$ (ms) \\
+\midrule
+\texttt{atomicSaveGame} & 0.339 & 0.318 & 0.490 & 0.804 \\
+\texttt{loadAndValidate} & 0.053 & 0.041 & 0.115 & 0.261 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_recovery.pdf}}
+\caption{Persistence evaluation: (a) sub-millisecond atomic save and load validation; (b) 500\,ms debounced coalescing cuts 100 mutations to 1 disk write ($99.0\%$).}
+\label{fig:p10_ablation}
+\end{figure}
+
+\subsection{Fault-Injection Matrix}
+Across all seven fault-injection scenarios (\texttt{S1}--\texttt{S7}), \texttt{SaveManager} passed $100\%$ of assertions: truncated primaries recovered cleanly from \texttt{.bak} while archiving $1$ forensic copy (\texttt{S1}); cascaded corruption fell back to \texttt{.session.bak} (\texttt{S2}) and \texttt{.tmp} (\texttt{S3}); future \texttt{SAVE\_VERSION} files blocked downgrade (\texttt{S4}); external disk edits triggered write rejection (\texttt{S5}); and out-of-bounds money, invalid houses, \texttt{OBJECCT\_12} typos, and forged achievement keys were deterministically sanitized (\texttt{S6}).
+
+\subsection{Threats to Validity}
+Our benchmarks ran on a Linux local filesystem where \texttt{fs.renameSync} provides atomic intra-directory replacement. On network-mounted filesystems (e.g., SMB/NFS) lacking strict POSIX rename atomicity or advisory lock coherence, concurrent multi-host writes could still experience race windows if \texttt{.guard} creation is not atomic on the server.
+
+\section{Data and Code Availability}
+The persistence engine (\texttt{extension/\allowbreak src/\allowbreak save-manager.ts}), recovery test suite (\texttt{extension/\allowbreak src/\allowbreak test/\allowbreak save-recovery.test.ts}), and benchmark script (\texttt{evidencias/\allowbreak bench\_paper10.js}) are available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics}
+Forensic archival (\texttt{save.before-repair.*}) and non-destructive stale-write refusal protect users against irreversible state loss caused by IDE crashes or cloud-sync conflicts.
+
+\section{Conclusion and Future Work}
+Combining \texttt{wx} temp-file atomic replacement, three-tier backup fallback, external-edit detection, and 14 deterministic schema validators yields sub-millisecond persistence ($0.339\,\text{ms}$ save, $0.053\,\text{ms}$ load) with $100\%$ recovery across tested corruption modes. Future work will integrate CRC32 checksum headers for faster pre-parse integrity checks.
+
+\section*{Acknowledgment}
+The author thanks the open-source contributors of the \texttt{wisrovi-suit} ecosystem.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
