@@ -1,0 +1,44 @@
+{
+  "environment": {
+    "node": "v22.20.0"
+  },
+  "binary_header_validation": {
+    "total_checks": 25000,
+    "true_positives": 10000,
+    "true_negatives": 15000,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "accuracy_pct": 100,
+    "latency": {
+      "n": 5000,
+      "mean_us": 0.086,
+      "p50_us": 0.022,
+      "p95_us": 0.09,
+      "p99_us": 0.248
+    }
+  },
+  "sprite_cache_lru": {
+    "total_sprites_requested": 300,
+    "lru_cap": 80,
+    "lru_retained_files": 80,
+    "unbounded_retained_files": 300,
+    "disk_reduction_pct": 73.33,
+    "lru_elapsed_ms": 86.74,
+    "unbounded_elapsed_ms": 127.5
+  },
+  "hotswap_409_guard": {
+    "active_duel_upgrade_attempts": 50,
+    "guarded_409_blocked": 50,
+    "guarded_duels_interrupted": 0,
+    "unguarded_kill_duels_interrupted": 50,
+    "idle_clean_shutdowns": 50,
+    "health_version_detected": "1.9.2",
+    "shutdown_probe_latency": {
+      "n": 50,
+      "mean_us": 606.301,
+      "p50_us": 345.657,
+      "p95_us": 1041.492,
+      "p99_us": 9159.033
+    }
+  }
+}
