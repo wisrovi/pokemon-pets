@@ -1,0 +1,99 @@
+{
+  "environment": {
+    "node": "v22.20.0"
+  },
+  "progressive_reveal_steps": [
+    {
+      "input_click": 0,
+      "clicks": 0,
+      "scale": 0.5,
+      "opacity": 0.15,
+      "hudAlpha": 0.2
+    },
+    {
+      "input_click": 1,
+      "clicks": 1,
+      "scale": 0.6,
+      "opacity": 0.32,
+      "hudAlpha": 0.36
+    },
+    {
+      "input_click": 2,
+      "clicks": 2,
+      "scale": 0.7,
+      "opacity": 0.49,
+      "hudAlpha": 0.52
+    },
+    {
+      "input_click": 3,
+      "clicks": 3,
+      "scale": 0.8,
+      "opacity": 0.66,
+      "hudAlpha": 0.68
+    },
+    {
+      "input_click": 4,
+      "clicks": 4,
+      "scale": 0.9,
+      "opacity": 0.83,
+      "hudAlpha": 0.84
+    },
+    {
+      "input_click": 5,
+      "clicks": 5,
+      "scale": 1,
+      "opacity": 1,
+      "hudAlpha": 1
+    },
+    {
+      "input_click": 6,
+      "clicks": 0,
+      "scale": 0.5,
+      "opacity": 0.15,
+      "hudAlpha": 0.2
+    }
+  ],
+  "ablation_init_modes": {
+    "stealth_first_default": {
+      "clicks": 0,
+      "scale": 0.5,
+      "opacity": 0.15,
+      "hudAlpha": 0.2,
+      "clicks_to_full": 5,
+      "route_latency": {
+        "n": 40,
+        "mean_ms": 0.703,
+        "p50_ms": 0.663,
+        "p95_ms": 1.224,
+        "p99_ms": 1.501
+      }
+    },
+    "non_stealth_override": {
+      "clicks": 5,
+      "scale": 1,
+      "opacity": 1,
+      "hudAlpha": 1,
+      "clicks_to_full": 0,
+      "route_latency": {
+        "n": 40,
+        "mean_ms": 0.632,
+        "p50_ms": 0.654,
+        "p95_ms": 0.818,
+        "p99_ms": 0.942
+      }
+    },
+    "offline_fallback": {
+      "fallback_invoked": 1,
+      "latency_ms": 0.401
+    }
+  },
+  "go_endpoint_test_passed": true,
+  "go_endpoint_test_duration_s": 0.002,
+  "hide_native_arena_latency": {
+    "n": 60,
+    "mean_ms": 0.593,
+    "p50_ms": 0.364,
+    "p95_ms": 1.172,
+    "p99_ms": 9.557
+  }
+}
