@@ -1,0 +1,40 @@
+{
+  "runtime": "v22.20.0",
+  "ablation_etag_polling_100": {
+    "with_etag": {
+      "polls_304": 99,
+      "polls_200": 1,
+      "d1_reads": 124,
+      "d1_writes": 19,
+      "payload_bytes": 653,
+      "mean_us": 218.05,
+      "p50_us": 136.49,
+      "p95_us": 617.05,
+      "p99_us": 2243.42
+    },
+    "without_etag": {
+      "polls_200": 100,
+      "d1_reads": 716,
+      "payload_bytes": 65440,
+      "mean_us": 194.58,
+      "p50_us": 175.86,
+      "p95_us": 305.84,
+      "p99_us": 662.68
+    },
+    "d1_read_reduction_pct": 82.68,
+    "bandwidth_reduction_pct": 99
+  },
+  "delta_cloud_save": {
+    "full_snapshot_bytes": 2255,
+    "delta_patch_bytes": 80,
+    "payload_reduction_pct": 96.45,
+    "delta_status": 200,
+    "oversized_status": 413
+  },
+  "quota_protection": {
+    "max_events_per_day": 120,
+    "total_requests": 125,
+    "accepted_200": 120,
+    "rejected_429": 5
+  }
+}
