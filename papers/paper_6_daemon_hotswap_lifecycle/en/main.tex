@@ -1,0 +1,122 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Zero-Downtime Hot-Swapping and Binary Integrity Validation for Cross-Platform IDE Companion Daemons\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Distributing standalone native companion binaries alongside Visual Studio Code extensions introduces operational failure modes: truncated HTTP downloads, HTML error pages saved as executables, unbounded sprite caches, and forceful process termination during active sessions. We present the cross-platform daemon lifecycle and storage engine implemented in wPokemon v1.9.3 (\texttt{arena-bridge.ts}, \texttt{sprite-cache.ts}, and \texttt{arena-native}). The architecture combines atomic temporary-file downloads, \texttt{ELF}/\texttt{PE} magic-byte verification (\texttt{isValidExecutablePayload}), version-negotiated hot-swapping guarded by \texttt{HTTP 409 Conflict} during active duels, and a bounded 80-file LRU sprite cache. Across $25{,}000$ binary payload checks, magic-header validation achieves $100\%$ accuracy ($0$ false positives, $0$ false negatives) at $0.086\,\mu\text{s}$ mean latency ($p_{95}=0.090\,\mu\text{s}$). Under $50$ active-duel upgrade attempts, the \texttt{409} guard blocks $50/50$ unsafe restarts ($0\%$ interrupted duels vs.\ $100\%$ under unguarded kills) while completing $50/50$ idle shutdowns cleanly ($p_{50}=345.66\,\mu\text{s}$). Meanwhile, \texttt{SpriteCache} LRU eviction reduces retained files across $300$ requests by $73.33\%$ ($80$ vs.\ $300$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Daemon Lifecycle, Hot-Swapping, Binary Validation, ELF, PE, LRU Cache, IDE Extensions.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Offloading heavy rendering from Electron Webviews to a native Go/Ebitengine daemon (\texttt{wpokemon-arena}) keeps IDE frame budgets intact \cite{horak2018comparing,mobeen2012high}, yet shipping native binaries inside a JavaScript extension creates brittle deployment edges. Packaging both Linux and Windows executables inside a single VSIX bloats extension downloads, while fetching binaries at runtime risks saving HTML 404 captives or partial buffers over flaky corporate proxies.
+
+A second hazard emerges during extension upgrades. When a user updates the extension to v1.9.3 while an older v1.9.2 daemon is already running on port \texttt{47840}, blindly issuing \texttt{SIGKILL} aborts active battles and leaves stale state, whereas skipping the upgrade leaves version skew \cite{lamport1978time,meyer2014perceptions}.
+
+We solve both problems through a four-stage lifecycle:
+\begin{enumerate}
+    \item \textbf{Platform \& URL Guarding:} \texttt{getNativeArenaPlatformSupport} and \texttt{parseLocalhostArenaUrl} restrict auto-start to local x64/ia32 desktop sessions and loopback hosts.
+    \item \textbf{Atomic Binary Integrity:} Downloads stage to PID-scoped temporary files and must pass a $1\,\text{MB}$ floor plus \texttt{ELF} (\texttt{0x7F ELF}) or \texttt{PE} (\texttt{MZ}) header validation before atomic rename.
+    \item \textbf{Conflict-Guarded Hot-Swap:} \texttt{ensureNativeArenaRunning} compares \texttt{/health} \texttt{version} against \texttt{NATIVE\_ARENA\_EXPECTED\_VERSION} and sends \texttt{POST /shutdown}, which returns \texttt{409 Conflict} whenever an active duel is in progress.
+    \item \textbf{Bounded SpriteCache LRU:} \texttt{SpriteCache} deduplicates concurrent fetches and evicts oldest \texttt{.png} files above an 80-sprite cap.
+\end{enumerate}
+
+\section{Related Work}
+Distributed state consistency and safe transition protocols underpin reliable background services \cite{lamport1978time,shapiro2011conflict,almeida2018delta}. On the graphics side, browser-sandboxed canvases suffer scaling limits under high entity counts \cite{horak2018comparing,mobeen2012high}, motivating native companion processes. In developer tooling, unplanned interruptions and broken toolchains impose steep resumption costs \cite{parnin2011resumption,mark2008cost}. Unlike ad-hoc spawn scripts, wPokemon treats the companion daemon as a versioned, conflict-aware service with deterministic binary verification.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p6_arch} outlines the cross-platform upgrade and cache-management pipeline shared by \texttt{arena-bridge.ts} and \texttt{arena-native}.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_hotswap_arch.pdf}}
+\caption{Cross-platform daemon lifecycle: atomic \texttt{ELF}/\texttt{PE} verification, \texttt{409}-guarded \texttt{POST /shutdown} hot-swap, and 80-file LRU sprite eviction.}
+\label{fig:p6_arch}
+\end{figure}
+
+\subsection{Atomic Staging and Magic-Header Verification}
+Before replacing an outdated binary, the extension verifies both payload size ($\ge 1{,}000{,}000\,\text{bytes}$) and platform magic bytes: \texttt{0x7F 0x45 0x4C 0x46} on Linux (\texttt{ELF}) or \texttt{0x4D 0x5A} (\texttt{MZ}) on Windows (\texttt{PE}). Payloads failing either check are unlinked immediately from temporary staging without touching the active executable.
+
+\subsection{Version-Negotiated Hot-Swap (\texttt{409 Conflict})}
+When \texttt{checkNativeArenaHealthInfo} detects a running daemon whose semantic version differs from \texttt{1.9.3}, the host invokes \texttt{requestNativeArenaShutdown}. Inside \texttt{arena-native}, a mutex-protected duel counter rejects shutdown requests with \texttt{HTTP 409} while a battle is live, deferring the swap until the arena returns to idle.
+
+\section{Experimental Setup and Implementation}
+All benchmarks ran on Node.js v22.20.0 against \texttt{extension/out/arena-bridge.js} and \texttt{extension/out/sprite-cache.js}. First, we evaluated \texttt{isValidExecutablePayload} across $N=5{,}000$ batches ($25{,}000$ total checks) spanning valid $1\,\text{MiB}$ ELF/PE payloads, HTML 404 pages, $4$-byte truncated headers, and ZIP archives. Second, we tested \texttt{SpriteCache} across $300$ sequential sprite fetches comparing an 80-file LRU cap against an unbounded 500-file configuration. Third, we ran $100$ upgrade probes ($50$ during active duels, $50$ while idle) against an HTTP server implementing \texttt{/health} and \texttt{POST /shutdown} (\texttt{409} vs.\ \texttt{200}).
+
+\section{Results and Discussion}
+\subsection{Binary Validation Accuracy and Latency}
+\Cref{tab:p6_val} summarizes the binary integrity results. Across $25{,}000$ checks, \texttt{isValidExecutablePayload} achieved $100\%$ accuracy ($10{,}000$ true positives, $15{,}000$ true negatives, $0$ false positives/negatives) with a median latency of $0.022\,\mu\text{s}$ ($mean=0.086\,\mu\text{s}$, $p_{95}=0.090\,\mu\text{s}$, $p_{99}=0.248\,\mu\text{s}$).
+
+\begin{table}[htbp]
+\caption{Lifecycle, Integrity, and Hot-Swap Benchmark Summary}
+\label{tab:p6_val}
+\centering
+\setlength{\tabcolsep}{1.5pt}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Subsystem Metric & Measured Result & Latency ($p_{50}$ / $p_{95}$) \\
+\midrule
+ELF/PE Header Guard ($25\text{k}$ checks) & $100\%$ accuracy & $0.022$ / $0.090\,\mu\text{s}$ \\
+\texttt{409} Guard (Active Duels, $n=50$) & $0/50$ interrupted & $345.66$ / $1041.49\,\mu\text{s}$ \\
+Idle Clean Shutdown ($n=50$) & $50/50$ succeeded & -- \\
+\texttt{SpriteCache} LRU (cap=$80$) & $80/300$ retained & $86.74\,\text{ms}$ total \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study: Hot-Swap Guard and LRU Eviction}
+\Cref{fig:p6_ablation} presents both ablation experiments. Without the \texttt{409 Conflict} guard, issuing forceful restarts across $50$ active-duel upgrade attempts interrupts $50/50$ duels ($100\%$ disruption). With the \texttt{409} guard, $50/50$ active upgrades defer safely ($0\%$ disruption) while $50/50$ idle shutdowns complete cleanly. For storage, \texttt{SpriteCache} LRU eviction caps retained files at $80$ across $300$ sprite requests ($73.33\%$ disk file reduction) and completes in $86.74\,\text{ms}$ versus $127.50\,\text{ms}$ unbounded.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_lifecycle.pdf}}
+\caption{(a) Active-duel disruption rate (Unguarded SIGKILL vs.\ 409-guarded \texttt{/shutdown}). (b) Retained sprite files across 300 requests.}
+\label{fig:p6_ablation}
+\end{figure}
+
+\subsection{Threats to Validity}
+Magic-byte and size checks detect truncated downloads and HTML error responses rather than adversarial cryptographic tampering; future releases can layer SHA-256 manifest signatures over the same atomic staging step.
+
+\section{Data and Code Availability Statement}
+All source code, unit tests, and \texttt{bench\_paper6.js} are available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3). Reproducing \Cref{tab:p6_val} requires executing \texttt{node} on \texttt{papers/\allowbreak paper\_6\_daemon\_hotswap\_lifecycle/\allowbreak evidencias/\allowbreak bench\_paper6.js}.
+
+\section{Broader Impact and Ethics Statement}
+Restricting daemon communication to loopback addresses (\texttt{127.0.0.1}/\texttt{localhost}) prevents remote network exposure, while bounded LRU caching prevents unbounded disk growth on developer laptops.
+
+\section{Conclusion and Future Work}
+Combining atomic \texttt{ELF}/\texttt{PE} header validation, \texttt{409}-guarded \texttt{/shutdown} hot-swapping, and 80-file LRU sprite eviction eliminates active-duel upgrade disruption and cuts cache footprint by $73.33\%$. Future work will integrate signed SHA-256 checksums into \texttt{/health} and download manifests.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for cross-platform build and test infrastructure.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
