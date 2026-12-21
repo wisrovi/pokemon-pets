@@ -1,0 +1,126 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[spanish]{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Gamificación pasiva ponderada por calidad y salvaguardas anti-burnout en IDEs: integración de puertas de calidad de terminal en la telemetría del desarrollador\\
+\thanks{Con el respaldo de wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, España \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Recompensar el recuento bruto de \textit{commits} o pulsaciones de teclado dentro de un Entorno de Desarrollo Integrado (IDE) desencadena la Ley de Goodhart: los desarrolladores pueden manipular las métricas con \textit{commits} triviales o trabajar en exceso sin tomar descansos reparadores. Presentamos una arquitectura de telemetría pasiva ponderada por calidad en wPokemon v1.9.3 que acopla el análisis no intrusivo de flujos de terminal (\texttt{QualityGatesObserver}), la carga de duelos acotada por enfriamiento (\texttt{ArenaChargeTracker}) y un detector de descanso anti-burnout (\texttt{AntiBurnoutRestTracker}). A través de $N=10\,000$ evaluaciones de puertas estáticas y de terminal en Node.js v22, el análisis de resultados de comandos se ejecuta en $0{,}427\,\mu\text{s}$ de media ($p_{95}=0{,}485\,\mu\text{s}$), el escaneo de omisiones prohibidas en $1{,}140\,\mu\text{s}$ y la verificación de dependencias flotantes en $1{,}217\,\mu\text{s}$. En una ablación de \textit{spam} de 120 \textit{commits} durante 60 minutos, las salvaguardas de enfriamiento suprimen el $90{,}00\%$ de la carga inflada ($240$ frente a $2\,400$) y reducen los duelos espurios de $24$ a $2$, mientras que una sesión de 71 minutos regulada por calidad con una pausa de 6 minutos acumula $594$ de carga ($5$ duelos) y desbloquea la mejora pasiva de defensor \texttt{rested}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Puertas de Calidad de Software, Ley de Goodhart, Gamificación Pasiva, Anti-Burnout, Telemetría de Terminal, Visual Studio Code.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Cuando las herramientas de productividad miden únicamente el volumen, las métricas dejan rápidamente de reflejar la calidad de la ingeniería, una manifestación clásica de la Ley de Goodhart \cite{strathern1997improving}. Contar guardados de archivos o \textit{commits} de Git en bruto fomenta \textit{micro-commits} fragmentados, ignora fallos de \textit{linters} o pruebas y recompensa silenciosamente las sesiones maratonianas de programación sin pausas.
+
+Simultáneamente, imponer reglas de calidad mediante ventanas emergentes bloqueantes en el IDE destruye el flujo del desarrollador \cite{mark2008cost,parnin2011resumption}. Los ingenieros perciben la productividad como un progreso ininterrumpido acompañado de retroalimentación significativa \cite{meyer2014perceptions}.
+
+Para alinear la telemetría motivacional con la higiene real del código y un ritmo sostenible, wPokemon v1.9.3 introduce tres mecanismos pasivos:
+\begin{enumerate}
+    \item \textbf{Puertas de Calidad de Terminal (\texttt{QualityGatesObserver}):} Lee de forma asíncrona los flujos de salida de ejecución de \textit{shell} en VS Code para detectar pruebas superadas, cobertura $\ge 80\%$ y puntuaciones de Pylint $\ge 9{,}3/10$, penalizando a la vez las omisiones en línea de \textit{lint}/seguridad y las dependencias sin fijar.
+    \item \textbf{Carga Ponderada por Calidad (\texttt{ArenaChargeTracker}):} Sustituye los contadores planos de eventos por tiempos de enfriamiento por evento y mayores pesos para puertas verificadas de \textit{lint} ($+30$), cobertura ($+40$) y refactorización limpia ($+35$), limitados por un enfriamiento global de duelo de 15 minutos.
+    \item \textbf{Salvaguarda Anti-Burnout (\texttt{AntiBurnoutRestTracker}):} Exige una pausa genuina de $5\text{--}10$ minutos tras $\ge 60$ minutos de flujo continuo antes de otorgar una mejora pasiva de defensor \texttt{rested}.
+\end{enumerate}
+
+\section{Trabajo Relacionado}
+Deterding et al.\ definieron la gamificación como la aplicación de elementos de juego en contextos no lúdicos \cite{deterding2011game}, mientras que Hamari et al.\ demostraron que los resultados dependen de la alineación con el dominio \cite{hamari2014does}. Pedreira et al.\ cartografiaron la gamificación en ingeniería de software y observaron un fuerte sesgo hacia puntos de actividad bruta en lugar de calidad de análisis estático \cite{pedreira2015gamification}. La teoría del flujo \cite{csikszentmihalyi1990flow} destaca la retroalimentación oportuna sin intrusión cognitiva. A diferencia de complementos previos de IDE que cuentan \textit{commits} a ciegas, wPokemon pondera la telemetría mediante puertas de calidad automatizadas y recompensa explícitamente los intervalos de descanso.
+
+\section{Arquitectura Propuesta y Metodología}
+La \Cref{fig:p5_arch} ilustra el flujo de telemetría ponderada por calidad desde la captura del flujo de terminal hasta la persistencia en Cloudflare D1.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_quality_arch.pdf}}
+\caption{Flujo de telemetría ponderada por calidad: \texttt{QualityGatesObserver} analiza los flujos de terminal y alimenta a \texttt{ArenaChargeTracker} y \texttt{AntiBurnoutRestTracker}, acotados por enfriamiento.}
+\label{fig:p5_arch}
+\end{figure}
+
+\subsection{Puertas de Calidad Estáticas y de Terminal}
+\texttt{QualityGatesObserver} evalúa dos señales pasivas. Primero, al guardar archivos, \texttt{countForbiddenBypasses} escanea los búferes de código fuente frente a nueve expresiones regulares de supresión (p.\ ej., \texttt{\# pylint: disable}, \texttt{\# nosec}, \texttt{\# noqa}, \texttt{\# type: ignore}), mientras que \texttt{countFloatingRequirements} marca las entradas sin fijar en \texttt{requirements.txt}. Segundo, \texttt{parseCommandOutcome} inspecciona los flujos de salida del \textit{shell} de terminal en busca de conjuntos de pruebas superados, porcentajes de cobertura ($\ge 80\%$) y puntuaciones de Pylint ($\ge 9{,}3$). Los archivos que superan las $200$ líneas de Python o contienen omisiones pierden las bonificaciones de refactorización limpia.
+
+\subsection{Carga Acotada por Enfriamiento y Anti-Burnout}
+Cada evento de calidad $e$ actualiza la carga de arena acotada $Q \in [0, 200]$ solo si $t - t_{\text{last}}(e) \ge \Delta_e$:
+\begin{equation}
+    Q_{t} = \min\Big(200,\; Q_{t-1} + \text{round}\big(a_e \cdot \text{clip}(m, 0, 2)\big)\Big)
+\end{equation}
+donde $a_{\text{commit}} = 20$ ($\Delta = 5\,\text{min}$) frente a $a_{\text{coverage}} = 40$ y $a_{\text{lint}} = 30$. Los duelos no pueden activarse más rápido que $\Delta_{\text{global}} = 15\,\text{min}$. De forma independiente, \texttt{AntiBurnoutRestTracker} registra la duración continua de flujo ($T_{\text{flow}} \ge 60\,\text{min}$) y desbloquea la mejora \texttt{rested} únicamente cuando el tiempo de pausa inactiva alcanza $T_{\text{break}} \ge 5\,\text{min}$.
+
+\section{Configuración Experimental e Implementación}
+Todas las pruebas de rendimiento se ejecutaron en Node.js v22.20.0 sobre los módulos compilados en \texttt{extension/out/quality-gates.js} y \texttt{extension/out/arena-charge.js}. Medimos $N = 10\,000$ iteraciones de \texttt{parseCommandOutcome}, \texttt{countForbiddenBypasses} y \texttt{countFloatingRequirements}. Para la ablación de \textit{spam} de Goodhart, simulamos $120$ \textit{commits} rápidos durante $60$ minutos ($1$ cada $30\,\text{s}$) comparando un contador ingenuo no ponderado ($+20$ por \textit{commit}) frente a \texttt{ArenaChargeTracker}. Finalmente, simulamos una sesión de programación sostenible de $71$ minutos ($65\,\text{min}$ de flujo con pasadas periódicas de \textit{lint}, cobertura y refactorización limpia) seguida de un descanso de $6$ minutos o una pausa de $1$ minuto.
+
+\section{Resultados y Discusión}
+\subsection{Sobrecarga del Analizador de Puertas}
+La \Cref{tab:p5_lat} presenta la latencia de ejecución por llamada a lo largo de $10\,000$ evaluaciones. Los tres analizadores de calidad se completan en aproximadamente un microsegundo o menos en $p_{95}$, garantizando cero retraso perceptible al guardar archivos o procesar fragmentos del flujo de terminal.
+
+\begin{table}[htbp]
+\caption{Latencia de Evaluación de Puertas de Calidad ($N = 10\,000$)}
+\label{tab:p5_lat}
+\centering
+\setlength{\tabcolsep}{2.0pt}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Función de Puerta & Media ($\mu$s) & $p_{50}$ ($\mu$s) & $p_{95}$ ($\mu$s) & $p_{99}$ ($\mu$s) \\
+\midrule
+\texttt{parseCommandOutcome} & 0,427 & 0,250 & 0,485 & 1,316 \\
+\texttt{countForbiddenBypasses} & 1,140 & 0,902 & 1,487 & 2,555 \\
+\texttt{countFloatingRequirements} & 1,217 & 0,891 & 1,789 & 3,421 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Estudio de Ablación: Spam de Goodhart frente a Flujo Ponderado por Calidad}
+La \Cref{fig:p5_ablation} contrasta la explotación por \textit{spam} de \textit{commits} frente al ritmo regulado por calidad. Sin enfriamientos, $120$ \textit{commits} rápidos inflan la carga a $2\,400$ y disparan $24$ duelos en una hora. Con \texttt{ArenaChargeTracker} activado, la carga acumulada por \textit{spam} desciende a $240$ ($90{,}00\%$ de supresión) y los duelos se reducen a $2$. Por el contrario, una sesión sostenible de $71$ minutos que combina pulsos de flujo con pasadas de \textit{lint}, cobertura y refactorización limpia obtiene legítimamente $594$ de carga ($5$ duelos). Bajo \texttt{AntiBurnoutRestTracker}, tomar un descanso de $6$ minutos tras $65$ minutos de flujo activa \texttt{rested = true}, mientras que una pausa de $1$ minuto mantiene \texttt{rested = false}.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_quality.pdf}}
+\caption{(a) Carga de arena bajo \textit{spam} de 120 \textit{commits} (Ingenuo frente a Protegido por Enfriamiento) y una sesión de 71 min regulada por calidad. (b) Latencia del analizador en microsegundos.}
+\label{fig:p5_ablation}
+\end{figure}
+
+\subsection{Amenazas a la Validez}
+Nuestro analizador de terminal se basa en concordancia mediante expresiones regulares sobre salidas estándar de herramientas (\texttt{pytest}, \texttt{pylint}, \texttt{coverage}); los envoltorios personalizados de CI que suprimen líneas de resumen requieren patrones adaptadores. Además, la ablación de \textit{spam} modela intervalos sintéticos de \textit{commits} en lugar de registros de desarrolladores de varios meses.
+
+\section{Declaración de Disponibilidad de Datos y Código}
+El código fuente, las pruebas unitarias y \texttt{bench\_paper5.js} están alojados en \url{https://github.com/wisrovi/pokemon-pets} bajo Licencia Dual (PolyForm Noncommercial / AGPLv3). Reproducir la \Cref{tab:p5_lat} requiere ejecutar \texttt{node} sobre \texttt{papers/\allowbreak paper\_5\_quality\_gates\_antiburnout/\allowbreak evidencias/\allowbreak bench\_paper5.js}.
+
+\section{Impacto Social y Declaración Ética}
+Recompensar pausas verificadas mediante \texttt{AntiBurnoutRestTracker} desalienta activamente patrones insalubres de sobrecarga laboral (\textit{crunch}), mientras que el análisis local de terminal mantiene los registros de compilación propietarios en la estación de trabajo del desarrollador.
+
+\section{Conclusión y Trabajo Futuro}
+Integrar puertas de calidad de terminal y enfriamientos anti-burnout en la telemetría pasiva del IDE suprime el $90{,}00\%$ de la manipulación por \textit{spam} de \textit{commits} con un coste de análisis inferior al microsegundo. El trabajo futuro evaluará multiplicadores de jefe a nivel de equipo persistidos en Cloudflare D1 a lo largo de cohortes de 4 semanas.
+
+\section*{Agradecimientos}
+El autor agradece al proyecto \texttt{wisrovi-suit} por las especificaciones de las puertas de QA y la infraestructura de pruebas.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
