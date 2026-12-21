@@ -11,6 +11,7 @@ import {
     parseLocalhostArenaUrl,
     isValidExecutablePayload,
     ensureNativeArenaRunning,
+    hideNativeArena,
 } from '../arena-bridge';
 import { evaluateLocalAiFocus, DAILY_AI_FOCUS_COINS } from '../ai-usage';
 import { getTypeEffectiveness, getSignatureMove } from '../elemental';
@@ -185,6 +186,31 @@ describe('Arena Bridge, AI Focus Buff, and 18-Type Chart', () => {
             assert.strictEqual(r2.status, 'started');
             assert.strictEqual(spawned, 1);
             assert.strictEqual(fs.existsSync(getNativeArenaInstallInfo('linux', undefined, tmpHome).binaryPath), true);
+
+            // Upgrades outdated binary when expectedVersion changes
+            let upgradedDl = 0;
+            let healthyUp = false;
+            const upRes = await ensureNativeArenaRunning({
+                nativeArenaUrl: 'http://127.0.0.1:47842',
+                autoStart: true,
+                autoDownload: true,
+                expectedVersion: '1.9.3',
+                platform: 'linux',
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+                minBinaryBytes: 64,
+                healthFn: async () => healthyUp,
+                downloadFn: async () => { upgradedDl++; return fakeElf; },
+                spawnFn: () => { healthyUp = true; },
+            });
+            assert.strictEqual(upRes.status, 'started');
+            assert.strictEqual(upgradedDl, 1);
+            assert.strictEqual(
+                fs.readFileSync(path.join(getNativeArenaInstallInfo('linux', undefined, tmpHome).installDir, '.wpokemon-arena.version'), 'utf8'),
+                '1.9.3',
+            );
+            assert.strictEqual(await hideNativeArena('http://127.0.0.1:47842'), false);
         } finally {
             fs.rmSync(tmpHome, { recursive: true, force: true });
         }
