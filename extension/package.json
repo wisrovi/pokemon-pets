@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.9.5",
+    "version": "1.9.6",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -70,7 +70,7 @@
         "configuration": {
             "title": "wPokemon",
             "properties": {
-                "pokemon-pets.background": {
+                "wpokemon.background": {
                     "type": "string",
                     "default": "Pokemon_grass",
                     "enum": [
@@ -89,7 +89,7 @@
                     ],
                     "description": "The background theme for the window."
                 },
-                "pokemon-pets.scale": {
+                "wpokemon.scale": {
                     "type": "string",
                     "default": "Medium",
                     "enum": [
@@ -99,7 +99,7 @@
                     ],
                     "description": "The size of the pets."
                 },
-                "pokemon-pets.menuScale": {
+                "wpokemon.menuScale": {
                     "type": "string",
                     "default": "Default",
                     "enum": [
@@ -109,24 +109,24 @@
                     ],
                     "description": "The size of the in-game menus."
                 },
-                "pokemon-pets.wild": {
+                "wpokemon.wild": {
                     "type": "boolean",
                     "default": true,
                     "description": "Toggles if wild Pokémon can spawn."
                 },
-                "pokemon-pets.maxPokemon": {
+                "wpokemon.maxPokemon": {
                     "type": "number",
                     "default": 6,
                     "minimum": 1,
-                    "maximum": 12,
-                    "description": "Maximum number of Pokémon you can have at once (1–12)."
+                    "maximum": 100,
+                    "description": "Maximum number of Pokémon you can have at once (1–100)."
                 },
-                "pokemon-pets.dayNightCycle": {
+                "wpokemon.dayNightCycle": {
                     "type": "boolean",
                     "default": true,
                     "description": "Enables the day/night cycle that tints the background based on the time of day."
                 },
-                "pokemon-pets.filter": {
+                "wpokemon.filter": {
                     "type": "string",
                     "default": "None",
                     "enum": [
@@ -139,253 +139,253 @@
                     ],
                     "description": "Visual filter applied to the game scene. Only affects the pixel art, not the UI."
                 },
-                "pokemon-pets.syncSaveBackup": {
+                "wpokemon.syncSaveBackup": {
                     "type": "boolean",
                     "default": true,
                     "description": "Back up your save through VS Code Settings Sync so your Pokémon follow you to other machines. The backup is restored automatically on a fresh install."
                 },
-                "pokemon-pets.telemetry": {
+                "wpokemon.telemetry": {
                     "type": "boolean",
                     "default": false,
                     "description": "Enable local telemetry to track your personal stats (Pokémon added, candy fed, gold earned, etc.). All data stays in your save file - nothing is sent externally."
                 },
-                "pokemon-pets.rewards.enabled": {
+                "wpokemon.rewards.enabled": {
                     "type": "boolean",
                     "default": true,
                     "description": "Enable coding activity rewards - earn gold and friendship for your Pokémon as you code."
                 },
-                "pokemon-pets.rewards.saveGold": {
+                "wpokemon.rewards.saveGold": {
                     "type": "number",
                     "default": 2,
                     "minimum": 0,
                     "maximum": 1000,
                     "description": "Gold earned per file save."
                 },
-                "pokemon-pets.rewards.savesPerFriendship": {
+                "wpokemon.rewards.savesPerFriendship": {
                     "type": "number",
                     "default": 10,
                     "minimum": 1,
                     "maximum": 1000,
                     "description": "Number of file saves needed to grant +1 friendship to a random pet."
                 },
-                "pokemon-pets.rewards.saveCooldownSeconds": {
+                "wpokemon.rewards.saveCooldownSeconds": {
                     "type": "number",
                     "default": 120,
                     "minimum": 0,
                     "maximum": 3600,
                     "description": "Per-file cooldown in seconds - repeated saves of the same file within this window are ignored."
                 },
-                "pokemon-pets.rewards.commitGold": {
+                "wpokemon.rewards.commitGold": {
                     "type": "number",
                     "default": 100,
                     "minimum": 0,
                     "maximum": 10000,
                     "description": "Gold earned per Git commit. Set to 0 to disable commit rewards."
                 },
-                "pokemon-pets.rewards.pushGold": {
+                "wpokemon.rewards.pushGold": {
                     "type": "number",
                     "default": 200,
                     "minimum": 0,
                     "maximum": 10000,
                     "description": "Gold earned per Git push."
                 },
-                "pokemon-pets.rewards.pushCandy": {
+                "wpokemon.rewards.pushCandy": {
                     "type": "number",
                     "default": 1,
                     "minimum": 0,
                     "maximum": 100,
                     "description": "Candy given to a random pet per Git push."
                 },
-                "pokemon-pets.rewards.pushFriendship": {
+                "wpokemon.rewards.pushFriendship": {
                     "type": "number",
                     "default": 5,
                     "minimum": 0,
                     "maximum": 255,
                     "description": "Friendship added to all pets per Git push."
                 },
-                "pokemon-pets.nightStartHour": {
+                "wpokemon.nightStartHour": {
                     "type": "integer",
                     "default": 20,
                     "minimum": 0,
                     "maximum": 23,
                     "description": "Hour of day (0-23) when nightfall begins."
                 },
-                "pokemon-pets.nightEndHour": {
+                "wpokemon.nightEndHour": {
                     "type": "integer",
                     "default": 6,
                     "minimum": 0,
                     "maximum": 23,
                     "description": "Hour of day (0-23) when daytime begins."
                 },
-                "pokemon-pets.syncBackend": {
+                "wpokemon.syncBackend": {
                     "type": "string",
                     "enum": ["lan", "cloudflare", "off"],
                     "default": "lan",
                     "description": "Multiplayer sync backend: 'lan' (zero-server office P2P), 'cloudflare' (Worker + D1), or 'off'."
                 },
-                "pokemon-pets.cloudWorkerUrl": {
+                "wpokemon.cloudWorkerUrl": {
                     "type": "string",
                     "default": "https://wpokemon-team-worker.wisrovi-rodriguez.workers.dev",
                     "description": "Cloudflare Worker URL for automatic team multiplayer & Cloud Save."
                 },
-                "pokemon-pets.teamCode": {
+                "wpokemon.teamCode": {
                     "type": "string",
                     "default": "TEAM1",
                     "description": "Team code shared with teammates for automatic Raider battles, Boss Raids, and Missions."
                 },
-                "pokemon-pets.arenaBattleMinSeconds": {
+                "wpokemon.arenaBattleMinSeconds": {
                     "type": "number",
                     "default": 10,
                     "minimum": 5,
                     "maximum": 180,
                     "description": "Minimum duration in seconds for each Pokémon duel (default 10)."
                 },
-                "pokemon-pets.arenaBattleMaxSeconds": {
+                "wpokemon.arenaBattleMaxSeconds": {
                     "type": "number",
                     "default": 20,
                     "minimum": 5,
                     "maximum": 180,
                     "description": "Maximum duration in seconds for each Pokémon duel (default 20)."
                 },
-                "pokemon-pets.arenaBattleDurationSeconds": {
+                "wpokemon.arenaBattleDurationSeconds": {
                     "type": "number",
                     "default": 0,
                     "minimum": 0,
                     "maximum": 180,
                     "description": "Exact duration in seconds of each Pokémon duel (0 = random between arenaBattleMinSeconds and arenaBattleMaxSeconds, default 10s to 20s)."
                 },
-                "pokemon-pets.trainerId": {
+                "wpokemon.trainerId": {
                     "type": "string",
                     "default": "",
                     "description": "Unique Trainer ID for Cloudflare Worker team sync."
                 },
-                "pokemon-pets.trainerName": {
+                "wpokemon.trainerName": {
                     "type": "string",
                     "default": "",
                     "description": "Display name shown on Raider labels (e.g. 'William')."
                 },
-                "pokemon-pets.showFlowXpBar": {
+                "wpokemon.showFlowXpBar": {
                     "type": "boolean",
                     "default": true,
                     "description": "Show the compact clock, XP bar, and Flow Mode indicator in the garden HUD."
                 },
-                "pokemon-pets.enablePetChat": {
+                "wpokemon.enablePetChat": {
                     "type": "boolean",
                     "default": false,
                     "description": "Show the Talk chat button in the Pokémon right-click menu."
                 },
-                "pokemon-pets.enablePetRename": {
+                "wpokemon.enablePetRename": {
                     "type": "boolean",
                     "default": false,
                     "description": "Show the Rename button in the Pokémon right-click menu."
                 },
-                "pokemon-pets.enableLocalSpar": {
+                "wpokemon.enableLocalSpar": {
                     "type": "boolean",
                     "default": false,
                     "description": "Show the local Spar button in the Pokémon right-click menu."
                 },
-                "pokemon-pets.nativeArenaUrl": {
+                "wpokemon.nativeArenaUrl": {
                     "type": "string",
                     "default": "http://127.0.0.1:47840",
                     "description": "Local HTTP URL for the optional non-intrusive Native Arena overlay binary. When unreachable, duels run inside the farm view."
                 },
-                "pokemon-pets.nativeArenaAutoStart": {
+                "wpokemon.nativeArenaAutoStart": {
                     "type": "boolean",
                     "default": true,
                     "description": "Automatically start the Native Arena binary in the background on supported local desktop platforms when VS Code opens."
                 },
-                "pokemon-pets.nativeArenaAutoDownload": {
+                "wpokemon.nativeArenaAutoDownload": {
                     "type": "boolean",
                     "default": true,
                     "description": "Automatically download and verify the Native Arena binary into ~/.wpokemon/bin if missing when auto-start is enabled."
                 },
-                "pokemon-pets.nativeArenaStealth": {
+                "wpokemon.nativeArenaStealth": {
                     "type": "boolean",
                     "default": true,
                     "description": "Enable discreet stealth mode for Native Desktop Arena duels (false = normal 1.0x size, 1.0 opacity, full screen)."
                 },
-                "pokemon-pets.nativeArenaScale": {
+                "wpokemon.nativeArenaScale": {
                     "type": "number",
                     "default": 0.85,
                     "minimum": 0.4,
                     "maximum": 2.0,
                     "description": "Zoom/size scale (0.4 to 2.0) for Pokémon in the Native Desktop Arena overlay (default 0.85; drops to 0.40 when clicked during a duel)."
                 },
-                "pokemon-pets.nativeArenaOpacity": {
+                "wpokemon.nativeArenaOpacity": {
                     "type": "number",
                     "default": 0.55,
                     "minimum": 0.14,
                     "maximum": 1.0,
                     "description": "Opacity (0.14 to 1.0) of the Native Desktop Arena overlay (default 0.55 in stealth mode; drops to 0.14 when clicked during a duel)."
                 },
-                "pokemon-pets.nativeArenaZone": {
+                "wpokemon.nativeArenaZone": {
                     "type": "string",
                     "enum": ["full", "bottom"],
                     "default": "bottom",
                     "description": "Where Native Arena duels roam: 'bottom' (lower half only, default stealth) or 'full' (whole primary monitor)."
                 },
-                "pokemon-pets.autoDuelCommitThreshold": {
+                "wpokemon.autoDuelCommitThreshold": {
                     "type": "number",
                     "default": 200,
                     "minimum": 0,
                     "maximum": 5000,
                     "description": "Automatically launch an Arena duel every N Git commits (default 200; 0 = disabled)."
                 },
-                "pokemon-pets.autoDuelAiTokensThreshold": {
+                "wpokemon.autoDuelAiTokensThreshold": {
                     "type": "number",
                     "default": 50000,
                     "minimum": 0,
                     "maximum": 2000000,
                     "description": "Estimated local AI agent tokens per milestone to auto-launch an Arena duel and grant +1% Crit (default 50000; 0 = disabled)."
                 },
-                "pokemon-pets.aiCritBonusCapPct": {
+                "wpokemon.aiCritBonusCapPct": {
                     "type": "number",
                     "default": 10,
                     "minimum": 0,
                     "maximum": 30,
                     "description": "Maximum cumulative AI token Crit bonus percentage in Arena duels (default 10%)."
                 },
-                "pokemon-pets.defaultBallTier": {
+                "wpokemon.defaultBallTier": {
                     "type": "string",
                     "enum": ["poke", "great", "ultra", "master"],
                     "default": "poke",
                     "description": "Default Poké Ball tier used when throwing Poké Balls in the garden."
                 },
-                "pokemon-pets.weather": {
+                "wpokemon.weather": {
                     "type": "string",
                     "enum": ["auto", "clear", "rain", "snow", "blossom"],
                     "default": "auto",
                     "description": "Garden weather mode (auto rotates weather naturally)."
                 },
-                "pokemon-pets.season": {
+                "wpokemon.season": {
                     "type": "string",
                     "enum": ["auto", "spring", "summer", "autumn", "winter"],
                     "default": "auto",
                     "description": "Garden season visual effect (auto follows the current month)."
                 },
-                "pokemon-pets.timeOfDayMode": {
+                "wpokemon.timeOfDayMode": {
                     "type": "string",
                     "enum": ["auto", "day", "night"],
                     "default": "auto",
                     "description": "Garden day/night lighting override (auto follows the clock)."
                 },
-                "pokemon-pets.gameSpeed": {
+                "wpokemon.gameSpeed": {
                     "type": "number",
                     "enum": [1, 2, 4],
                     "default": 1,
                     "description": "Garden simulation speed multiplier (1x, 2x, or 4x)."
                 },
-                "pokemon-pets.soundSfx": {
+                "wpokemon.soundSfx": {
                     "type": "boolean",
                     "default": false,
                     "description": "Enable retro chiptune sound effects in the garden."
                 },
-                "pokemon-pets.loFiBgm": {
+                "wpokemon.loFiBgm": {
                     "type": "boolean",
                     "default": false,
                     "description": "Enable ambient lo-fi background music in the garden."
                 },
-                "pokemon-pets.graphicsQuality": {
+                "wpokemon.graphicsQuality": {
                     "type": "string",
                     "enum": ["high", "eco"],
                     "default": "high",
@@ -395,7 +395,7 @@
         },
         "commands": [
             {
-                "command": "pokemon-pets.toggleAutoFeed",
+                "command": "wpokemon.toggleAutoFeed",
                 "title": "Auto Feed/Harvest: OFF",
                 "icon": {
                     "light": "media/icons/light/switch-off.svg",
@@ -403,7 +403,7 @@
                 }
             },
             {
-                "command": "pokemon-pets.toggleAutoFeedOff",
+                "command": "wpokemon.toggleAutoFeedOff",
                 "title": "Auto Feed/Harvest: ON",
                 "icon": {
                     "light": "media/icons/light/switch-on.svg",
@@ -411,7 +411,7 @@
                 }
             },
             {
-                "command": "pokemon-pets.addPet",
+                "command": "wpokemon.addPet",
                 "title": "Add Pokémon",
                 "icon": {
                     "light": "media/icons/light/add.svg",
@@ -419,7 +419,7 @@
                 }
             },
             {
-                "command": "pokemon-pets.removePet",
+                "command": "wpokemon.removePet",
                 "title": "Remove Pokémon",
                 "icon": {
                     "light": "media/icons/light/remove.svg",
@@ -427,7 +427,7 @@
                 }
             },
             {
-                "command": "pokemon-pets.toggleTopBar",
+                "command": "wpokemon.toggleTopBar",
                 "title": "Wallet toggler",
                 "icon": {
                     "light": "media/icons/light/wallet.svg",
@@ -435,12 +435,12 @@
                 }
             },
             {
-                "command": "pokemon-pets.buildMode",
+                "command": "wpokemon.buildMode",
                 "title": "Build Mode",
                 "icon": "$(tools)"
             },
             {
-                "command": "pokemon-pets.actions",
+                "command": "wpokemon.actions",
                 "title": "Menus & Actions",
                 "icon": {
                     "light": "media/icons/light/actions.svg",
@@ -448,7 +448,7 @@
                 }
             },
             {
-                "command": "pokemon-pets.settings",
+                "command": "wpokemon.settings",
                 "title": "Pokemon Pets Settings",
                 "icon": {
                     "light": "media/icons/light/settings.svg",
@@ -456,107 +456,107 @@
                 }
             },
             {
-                "command": "pokemon-pets.openSaveFile",
+                "command": "wpokemon.openSaveFile",
                 "title": "Pokemon Pets: Open save file (JSON)"
             },
             {
-                "command": "pokemon-pets.reloadSaveFile",
+                "command": "wpokemon.reloadSaveFile",
                 "title": "Pokemon Pets: Reload save file"
             },
             {
-                "command": "pokemon-pets.exportSave",
+                "command": "wpokemon.exportSave",
                 "title": "Pokemon Pets: Export save to clipboard"
             },
             {
-                "command": "pokemon-pets.importSave",
+                "command": "wpokemon.importSave",
                 "title": "Pokemon Pets: Import save from clipboard"
             },
             {
-                "command": "pokemon-pets.exportPokemon",
+                "command": "wpokemon.exportPokemon",
                 "title": "Pokemon Pets: Export Pokémon gift code"
             },
             {
-                "command": "pokemon-pets.importPokemon",
+                "command": "wpokemon.importPokemon",
                 "title": "Pokemon Pets: Import Pokémon gift code"
             },
             {
-                "command": "pokemon-pets.showStats",
+                "command": "wpokemon.showStats",
                 "title": "Pokemon Pets: Show stats"
             },
             {
-                "command": "pokemon-pets.studyStatus",
+                "command": "wpokemon.studyStatus",
                 "title": "wPokemon: Study Status / Opt-in"
             },
             {
-                "command": "pokemon-pets.unlockExtendedPokemon",
+                "command": "wpokemon.unlockExtendedPokemon",
                 "title": "wPokemon: Unlock Extended Pokémon (Sprite Coins)"
             },
             {
-                "command": "pokemon-pets.renamePet",
+                "command": "wpokemon.renamePet",
                 "title": "Pokemon Pets: Rename Pokémon"
             },
             {
-                "command": "pokemon-pets.openGardenTab",
+                "command": "wpokemon.openGardenTab",
                 "title": "Pokemon Pets: Open Garden in Editor Tab",
                 "icon": "$(screen-full)"
             },
             {
-                "command": "pokemon-pets.configureKeybindings",
+                "command": "wpokemon.configureKeybindings",
                 "title": "wPokemon: Configure Keybindings"
             },
             {
-                "command": "pokemon-pets.installNativeArena",
+                "command": "wpokemon.installNativeArena",
                 "title": "wPokemon: Install / Start Native Arena Overlay"
             },
             {
-                "command": "pokemon-pets.hideArena",
+                "command": "wpokemon.hideArena",
                 "title": "wPokemon: Hide / Boss Stealth Arena"
             },
             {
-                "command": "pokemon-pets.importLegacySave",
+                "command": "wpokemon.importLegacySave",
                 "title": "wPokemon: Import Farm from Pokemon-Pets (Anasfiguigui)"
             }
         ],
         "menus": {
             "view/title": [
                 {
-                    "command": "pokemon-pets.addPet",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.addPet",
+                    "when": "view == wpokemon",
                     "group": "navigation@0"
                 },
                 {
-                    "command": "pokemon-pets.removePet",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.removePet",
+                    "when": "view == wpokemon",
                     "group": "navigation@1"
                 },
                 {
-                    "command": "pokemon-pets.toggleAutoFeed",
-                    "when": "view == pokemon-pets && !pokemon-pets.autoFeedOn",
+                    "command": "wpokemon.toggleAutoFeed",
+                    "when": "view == wpokemon && !wpokemon.autoFeedOn",
                     "group": "navigation@2"
                 },
                 {
-                    "command": "pokemon-pets.toggleAutoFeedOff",
-                    "when": "view == pokemon-pets && pokemon-pets.autoFeedOn",
+                    "command": "wpokemon.toggleAutoFeedOff",
+                    "when": "view == wpokemon && wpokemon.autoFeedOn",
                     "group": "navigation@2"
                 },
                 {
-                    "command": "pokemon-pets.toggleTopBar",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.toggleTopBar",
+                    "when": "view == wpokemon",
                     "group": "navigation@3"
                 },
                 {
-                    "command": "pokemon-pets.buildMode",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.buildMode",
+                    "when": "view == wpokemon",
                     "group": "navigation@4"
                 },
                 {
-                    "command": "pokemon-pets.actions",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.actions",
+                    "when": "view == wpokemon",
                     "group": "navigation@5"
                 },
                 {
-                    "command": "pokemon-pets.settings",
-                    "when": "view == pokemon-pets",
+                    "command": "wpokemon.settings",
+                    "when": "view == wpokemon",
                     "group": "navigation@6"
                 }
             ]
@@ -564,7 +564,7 @@
         "views": {
             "explorer": [
                 {
-                    "id": "pokemon-pets",
+                    "id": "wpokemon",
                     "name": "wPokemon",
                     "icon": "media/icons/icon.png",
                     "contextualTitle": "Pokemon pets for VSCode",
@@ -574,7 +574,7 @@
         },
         "keybindings": [
             {
-                "command": "pokemon-pets.hideArena",
+                "command": "wpokemon.hideArena",
                 "key": "ctrl+alt+h",
                 "mac": "cmd+alt+h"
             }
