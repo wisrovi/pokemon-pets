@@ -389,13 +389,16 @@
             }
 
             // Drifting clouds (#8), Golden Hour (#11), Morning Mist (#20), Night Shooting Stars (#13)
+            const showCloudShadows = !(typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && Game.getGroundMinY() === 0);
             if (!isNight) {
-                for (let k = 0; k < 2; k++) {
-                    const cx = (((this._frame * (0.16 + k * 0.06)) + k * 210) % (sw + 140)) - 70;
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.045)';
-                    ctx.beginPath();
-                    ctx.ellipse(cx, sh * (0.35 + k * 0.28), 55 - k * 10, 17, 0, 0, Math.PI * 2);
-                    ctx.fill();
+                if (showCloudShadows) {
+                    for (let k = 0; k < 2; k++) {
+                        const cx = (((this._frame * (0.16 + k * 0.06)) + k * 210) % (sw + 140)) - 70;
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.045)';
+                        ctx.beginPath();
+                        ctx.ellipse(cx, sh * (0.35 + k * 0.28), 55 - k * 10, 17, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 }
                 if (hour >= 18 && hour <= 20) {
                     ctx.fillStyle = 'rgba(249, 115, 22, 0.07)';
