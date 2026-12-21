@@ -418,7 +418,7 @@ function getActiveRaiderRarity(): RarityTier {
 }
 
 function syncAmbientWeatherFromGates(): void {
-    if (!webview || studyManager?.isBaselineMode()) { return; }
+    if (!webview) { return; }
     const weatherPref = vscode.workspace.getConfiguration('pokemon-pets').get<string>('weather', 'auto');
     if (weatherPref !== 'auto') { return; }
     const status = qualityGates.getStatus();
@@ -455,7 +455,6 @@ function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): vo
         saveManager.scheduleSave();
         if (studyManager?.isBaselineMode()) {
             studyManager.recordShadowDuel();
-            return;
         }
         void handleForceRaid();
     }
@@ -492,7 +491,6 @@ function evaluateAiMilestonesAndAutoDuel(): void {
     if (!canEditGame() || !extensionGlobalState) { return; }
     const aiEval = evaluateLocalAiFocus(extensionGlobalState.get<string>('wpokemon.aiFocusDay'));
     studyManager?.recordAiTokens(aiEval.estimatedTokens);
-    if (studyManager?.isBaselineMode()) { return; }
     if (aiEval.dailyCoinsReward > 0) {
         void extensionGlobalState.update('wpokemon.aiFocusDay', aiEval.todayKey);
         saveManager.updateMoney(saveManager.save.money + aiEval.dailyCoinsReward);
@@ -534,14 +532,12 @@ function handleGitCommitDetected(commitMessage?: string): void {
     const cfg = getRewardsConfig();
     const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg, commitMessage);
     if (!reward) { return; }
-    if (!studyManager?.isBaselineMode()) {
-        applyReward(reward);
-        bumpProgress('commits');
-        cloudSync?.queueActivity({ commits: 1 });
-        vscode.window.showInformationMessage(
-            isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
-        );
-    }
+    applyReward(reward);
+    bumpProgress('commits');
+    cloudSync?.queueActivity({ commits: 1 });
+    vscode.window.showInformationMessage(
+        isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
+    );
     checkCommitAutoDuel();
 }
 
@@ -560,7 +556,6 @@ function handleGitPushDetected(): void {
     if (!canEditGame()) { return; }
     studyManager?.recordPush();
     chargeArenaAndMaybeDuel('push');
-    if (studyManager?.isBaselineMode()) { return; }
     const cfg = getRewardsConfig();
     const reward = rewardsTracker.onGitPush(saveManager.save.pets.length, cfg);
     if (!reward) { return; }
@@ -1291,49 +1286,37 @@ function ensureUnifiedTick(): void {
         hadCodingActivityThisTick = false;
 
         const focusPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
-        if (!studyManager?.isBaselineMode()) {
-            if (flow.inFlow && focusPet) {
-                grantPetXp(focusPet, flow.bonusXp);
-                saveManager.scheduleSave();
-                nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
-                chargeArenaAndMaybeDuel('flow');
-            }
-            const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
-            webview.postMessage({
-                type: 'flow_state',
-                active: flow.inFlow,
-                velocity: flow.velocity,
-                showHud,
-                petName: focusPet?.name ?? '',
-                level: focusPet ? getPetLevel(focusPet) : 1,
-                xp: focusPet ? Math.max(0, Math.floor(focusPet.xp ?? 0)) : 0,
-            });
+        if (flow.inFlow && focusPet) {
+            grantPetXp(focusPet, flow.bonusXp);
+            saveManager.scheduleSave();
+            nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
+            chargeArenaAndMaybeDuel('flow');
         }
+        const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
+        webview.postMessage({
+            type: 'flow_state',
+            active: flow.inFlow,
+            velocity: flow.velocity,
+            showHud,
+            petName: focusPet?.name ?? '',
+            level: focusPet ? getPetLevel(focusPet) : 1,
+            xp: focusPet ? Math.max(0, Math.floor(focusPet.xp ?? 0)) : 0,
+        });
 
         // Gym passive training & periodic NPC challenger defense
-        if (!studyManager?.isBaselineMode()) {
-            tickGyms();
-            // Conservative Cloud Team Sync (focused window only, ETag cached)
-            void syncCloudTick();
-        }
+        tickGyms();
+        // Conservative Cloud Team Sync (focused window only, ETag cached)
+        void syncCloudTick();
 
         // Flush controlled study metrics every 15 ticks (~15 min)
         if (unifiedTickCounter % 15 === 0 && studyManager?.isParticipating()) {
             void studyManager.flushDelta().then(async res => {
                 if (!res) { return; }
                 if (res.justSwitched) {
-                    await webview.refreshViews();
-                    if (!studyManager?.isBaselineMode()) {
-                        void triggerNativeArenaAutoStart();
-                    } else {
-                        const url = getNativeArenaUrl();
-                        if (url) { void hideNativeArena(url); }
-                    }
                     void vscode.window.showInformationMessage(
-                        `🔬 wPokemon Study Phase 2 started! Mode is now: ${res.studyMode === 'baseline' ? 'Control (Baseline)' : 'Normal (wPokemon Active)'}.`,
+                        `🔬 wPokemon Study Phase 2 started! Your garden and arena remain fully active.`,
                     );
                 } else if (res.justCompleted) {
-                    await webview.refreshViews();
                     saveManager.updateMoney(saveManager.save.money + 1000);
                     webview.postMessage({ type: 'money', value: saveManager.save.money });
                     void vscode.window.showInformationMessage(
@@ -2716,7 +2699,6 @@ async function syncCloudTick(force = false): Promise<void> {
 async function handleForceRaid(message?: any): Promise<void> {
     if (studyManager?.isBaselineMode()) {
         studyManager.recordShadowDuel();
-        return;
     }
     if (getSyncBackend() === 'lan') {
         const cfg = vscode.workspace.getConfiguration('pokemon-pets');
@@ -4236,22 +4218,10 @@ export function activate(context: vscode.ExtensionContext): void {
     arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
     spriteCache = new SpriteCache(context.globalStorageUri.fsPath);
     getExtendedCatalog(context.extensionUri);
-    webview.setBaselineProvider?.(() => {
-        if (!studyManager || !studyManager.isBaselineMode()) { return null; }
-        const st = studyManager.getRemoteState();
-        const activeDays = st.phase === 1 ? st.activeDaysPhase1 : st.activeDaysPhase2;
-        return {
-            active: true,
-            activeDays,
-            targetDays: st.targetActiveDays,
-            cohort: st.cohort,
-        };
-    });
     // Non-blocking startup config refresh (stale-while-revalidate)
     if (!process.env.VITEST) {
         void (async () => {
             if (!studyManager) { return; }
-            const prevBaseline = studyManager.isBaselineMode();
             const st = await studyManager.refreshConfig();
             const cfg = vscode.workspace.getConfiguration('pokemon-pets');
             await studyManager.applyRemoteDefaults(
@@ -4264,31 +4234,21 @@ export function activate(context: vscode.ExtensionContext): void {
                 },
                 (key, val) => cfg.update(key, val, vscode.ConfigurationTarget.Global),
             );
-            if (prevBaseline !== studyManager.isBaselineMode()) {
-                await webview.refreshViews?.();
-                if (studyManager.isBaselineMode()) {
-                    const url = getNativeArenaUrl();
-                    if (url) { void hideNativeArena(url); }
-                }
-            }
-            if (!studyManager.isBaselineMode()) {
-                void triggerNativeArenaAutoStart();
-            }
+            void triggerNativeArenaAutoStart();
             if (studyManager.getConsent() === 'unset' && !shuttingDown) {
                 studyOptInTimer = setTimeout(async () => {
                     studyOptInTimer = undefined;
                     if (!studyManager || shuttingDown || studyManager.getConsent() !== 'unset') { return; }
                     const pick = await vscode.window.showInformationMessage(
-                        '🔬 Join the anonymous 1-month wPokemon productivity study? (10 active days Normal + 10 active days Control, zero source code or prompts collected).',
+                        '🔬 Join the anonymous 1-month wPokemon productivity study? Your garden and arena stay fully active (zero source code or prompts collected).',
                         'Participate',
                         'No, thanks',
                     );
                     if (pick === 'Participate') {
                         const enrolled = await studyManager.enroll(saveManager.save.pets.length > 0);
                         if (enrolled) {
-                            await webview.refreshViews?.();
                             void vscode.window.showInformationMessage(
-                                `✅ Study started! Cohort ${enrolled.cohort} · Phase 1 (${enrolled.studyMode}).`,
+                                `✅ Study started! Cohort ${enrolled.cohort} · Your garden and arena remain active.`,
                             );
                         }
                     } else if (pick === 'No, thanks') {
@@ -4615,7 +4575,6 @@ export function activate(context: vscode.ExtensionContext): void {
             if (doc.uri.fsPath.toLowerCase().startsWith(context.globalStorageUri.fsPath.toLowerCase() + path.sep)) { return; }
             hadCodingActivityThisTick = true;
             studyManager?.recordSave();
-            if (studyManager?.isBaselineMode()) { return; }
             const cfg = getRewardsConfig();
             const codingReward = rewardsTracker.onFileSave(
                 doc.uri.toString(), saveManager.save.pets.length, cfg,
@@ -4643,7 +4602,6 @@ export function activate(context: vscode.ExtensionContext): void {
             handleGateCommandOutcome(taskLabel, '', e.exitCode);
             if (!passed) { return; }
             chargeArenaAndMaybeDuel('task');
-            if (studyManager?.isBaselineMode()) { return; }
             const reward = rewardsTracker.onTaskSuccess(saveManager.save.pets.length, getRewardsConfig());
             if (reward) {
                 applyReward(reward);
@@ -4699,11 +4657,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (reward) {
                     studyManager?.recordErrorCleared();
                     chargeArenaAndMaybeDuel('errors');
-                    if (!studyManager?.isBaselineMode()) {
-                        applyReward(reward);
-                        cloudSync?.queueActivity({ bugFixes: 1 });
-                        webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
-                    }
+                    applyReward(reward);
+                    cloudSync?.queueActivity({ bugFixes: 1 });
+                    webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
                 }
             });
         })()] : []),
