@@ -58,7 +58,6 @@
 
 - [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + PixiJS WebGL2 + Canvas 2D + FarmFX + LAN P2P + `./extension/run_tests_docker.sh`)
 - [`arena-native/`](arena-native/README.md) — **wPokemon Native Desktop Arena** (Go 1.22 + Ebitengine 60 FPS transparent overlay + `./arena-native/run_tests_docker.sh`)
-- [`android-app/`](android-app/README.md) — **wPokemon Android Companion** (Kotlin + Jetpack Compose + Cloudflare Worker client + `./android-app/run_tests_docker.sh` + [`demo_android.webm`](android-app/demo_android.webm))
 - [`worker/`](worker/README.md) — **Cloudflare Worker + D1 Backend** (Serverless squad sync, ETag `304` caching, raids, bosses, and missions)
 - [`docs/`](docs/index.html) — **Product Marketing Site** ([wpokemon.wisrovi.dev](https://wpokemon.wisrovi.dev/))
 
@@ -160,7 +159,6 @@ Then run: **Focus on Pokemon Pets View**.
 ## Repository Structure
 
 - [`extension/`](extension/README.md) — **wPokemon VS Code Extension** (TypeScript + HTML5 Canvas 2D + LAN P2P + `./extension/run_tests_docker.sh`)
-- [`android-app/`](android-app/README.md) — **wPokemon Android Companion** (Kotlin + Jetpack Compose + Cloudflare Worker client + `./android-app/run_tests_docker.sh` + [`demo_android.webm`](android-app/demo_android.webm))
 - [`worker/`](worker/README.md) — **Cloudflare Worker + D1 Backend** (Serverless squad sync, ETag `304` caching, raids, bosses, and missions)
 
 ## Key Technologies and Libraries
