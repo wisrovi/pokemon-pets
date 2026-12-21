@@ -225,9 +225,13 @@ function applyUiFlags(flags) {
     const renameBtn = document.getElementById('petHudRenameBtn');
     const talkBtn = document.getElementById('petHudTalkBtn');
     const sparBtn = document.getElementById('petHudSparBtn');
+    const forceRaidBtn = document.getElementById('petHudForceRaidBtn');
+    const tourneyBtn = document.getElementById('actionsTournamentBtn');
     if (renameBtn) { renameBtn.hidden = !uiFlags.enablePetRename; }
     if (talkBtn) { talkBtn.hidden = !uiFlags.enablePetChat; }
     if (sparBtn) { sparBtn.hidden = !uiFlags.enableLocalSpar; }
+    if (forceRaidBtn) { forceRaidBtn.hidden = !uiFlags.enableLocalSpar; }
+    if (tourneyBtn) { tourneyBtn.hidden = !uiFlags.enableLocalSpar; }
 }
 
 function applyPreferences(prefs) {
@@ -724,15 +728,17 @@ function openGymMenu(gymObj) {
     info.innerText = `Prestige: ${gymObj.prestige} · Wins: ${gymObj.wins} · Medals: ${gymObj.medals} 🏅\nDefenders (${gymObj.assignedPets.length}/3): ${gymObj.assignedPets.join(', ') || 'None'}`;
     content.appendChild(info);
 
-    const battleBtn = document.createElement('button');
-    battleBtn.type = 'button';
-    battleBtn.classList.add('menuButton');
-    battleBtn.innerText = '⚔ Challenge NPC Challenger';
-    battleBtn.onclick = () => {
-        Menus.close();
-        vscode.postMessage({ type: 'gym_challenge', gymId: gymObj.gymId });
-    };
-    content.appendChild(battleBtn);
+    if (uiFlags.enableLocalSpar) {
+        const battleBtn = document.createElement('button');
+        battleBtn.type = 'button';
+        battleBtn.classList.add('menuButton');
+        battleBtn.innerText = '⚔ Challenge NPC Challenger';
+        battleBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'gym_challenge', gymId: gymObj.gymId });
+        };
+        content.appendChild(battleBtn);
+    }
 
     if (gymObj.level < 3) {
         const upCost = gymObj.level === 1 ? 400 : 800;
@@ -3414,7 +3420,7 @@ function openPetInspectHud(petIndex) {
         leaderBtn.title = isLeader ? 'Leader & Raider Active' : 'Set as Leader & Raider';
         leaderBtn.style.opacity = isLeader ? '1' : '0.75';
     }
-    if (forceRaidBtn) { forceRaidBtn.hidden = false; }
+    if (forceRaidBtn) { forceRaidBtn.hidden = !uiFlags.enableLocalSpar; }
 
     const pd = pokedexData[petIndex];
     if (pd) {
