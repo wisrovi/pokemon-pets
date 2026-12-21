@@ -1,0 +1,127 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\crefname{figure}{Figura}{Figuras}
+\crefname{table}{Tabla}{Tablas}
+\raggedbottom
+
+\begin{document}
+
+\title{Sincronización Serverless en el Borde y Caché Condicional ETag 304 sobre Cloudflare D1: Replicación de Estado Segura por Cuota para Equipos de IDE\\
+\thanks{Financiado por wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, España \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Las bases de datos serverless de nivel gratuito imponen cuotas diarias estrictas de lectura y escritura de filas que los bucles de sondeo ingenuos agotan en cuestión de horas. Presentamos la arquitectura de sincronización en el borde de wPokemon (\texttt{worker/src/index.ts} y \texttt{CloudSyncService}), que combina verificación portadora SHA-256 sin contraseña, una caché ETag \texttt{teamVersions} dentro del isolate que responde HTTP \texttt{304 Not Modified} sin consultas a base de datos, cargas de guardado en la nube con parches delta y límites diarios por entrenador sobre Cloudflare D1. En una prueba de 100 sondeos con 4 mutaciones de estado intermedias en Node.js v22.20.0, el almacenamiento en caché condicional \texttt{If-None-Match} sirve $99$ respuestas como HTTP \texttt{304}, reduciendo las lecturas en D1 de $716$ a $124$ ($82{,}68\%$ de reducción) y el volumen de carga HTTP de $65\,440$ bytes a $653$ bytes ($99{,}00\%$ de reducción). Los parches delta de guardado en la nube reducen la carga de subida de $2\,255$ bytes a $80$ bytes ($96{,}45\%$ de reducción), mientras que la limitación de tasa en el servidor aplica \texttt{MAX\_EVENTS\_PER\_DAY = 120} rechazando ráfagas excedentes con HTTP \texttt{429}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Computación Serverless en el Borde, Cloudflare D1, Caché HTTP ETag, Sincronización Delta, Limitación de Tasa, Extensiones de IDE.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Las herramientas de desarrollo distribuidas que sincronizan clasificaciones de equipo, hitos compartidos y copias de seguridad en la nube entre instancias de editores enfrentan un problema de costo asimétrico. Los sondeos de lectura ocurren con mucha mayor frecuencia que las mutaciones reales de estado. Cuando una extensión de IDE sondea un backend SQL serverless cada 15 segundos entre decenas de desarrolladores, las consultas \texttt{SELECT} incondicionales agotan rápidamente las cuotas gratuitas de lectura incluso cuando ningún compañero ha realizado confirmaciones de código.
+
+El consenso distribuido pesado o los brókeres WebSocket persistentes introducen una complejidad operativa que los desarrolladores individuales y los equipos pequeños rara vez desean mantener \cite{lamport1978time,shapiro2011conflict}. En su lugar, el almacenamiento en caché condicional HTTP estándar \cite{fielding2022rfc9110} combinado con cargas útiles de estado delta \cite{almeida2018delta} puede eliminar lecturas redundantes de base de datos manteniendo el backend sin estado y económico.
+
+Para hacer sostenible la sincronización de equipos sobre infraestructura serverless de costo cero, wPokemon implementa cuatro mecanismos:
+\begin{enumerate}
+    \item \textbf{Ruta Rápida ETag en Isolate:} El Worker de Cloudflare mantiene una etiqueta de versión por equipo en \texttt{teamVersions}. Las cabeceras \texttt{If-None-Match} coincidentes devuelven HTTP \texttt{304} de inmediato sin consultar D1.
+    \item \textbf{Identidad SHA-256 sin Contraseña:} Los entrenadores se autentican mediante \texttt{SHA-256(trainerId:token)} calculado con Web Crypto (\texttt{crypto.subtle.digest}) y derivado automáticamente del usuario y nombre de host del sistema operativo.
+    \item \textbf{Fusión Delta de Guardado en la Nube:} \texttt{POST /api/save/sync} acepta objetos parciales \texttt{\{ patch \}} acotados a $256\,\text{KB}$ (\texttt{262\,144} bytes) y los fusiona en el servidor dentro de \texttt{cloud\_save\_json}.
+    \item \textbf{Limitación de Tasa Segura por Cuota:} \texttt{rate\_limits} registra lotes diarios de eventos por entrenador (\texttt{MAX\_EVENTS\_PER\_DAY = 120}) y aplica enfriamientos de incursión (\texttt{900}\,s).
+\end{enumerate}
+
+\section{Trabajo Relacionado}
+Fielding et al.\ estandarizaron las etiquetas de entidad fuertes y débiles (\texttt{ETag}) y la semántica de \texttt{If-None-Match} en el RFC 9110 para evitar transferir representaciones sin cambios \cite{fielding2022rfc9110}. Almeida et al.\ formalizaron la replicación de estado delta, demostrando que enviar solo fragmentos de estado mutados reduce la sobrecarga de red frente a transferencias de estado completo \cite{almeida2018delta}. Los tipos de datos replicados libres de conflictos \cite{shapiro2011conflict} abordan la divergencia multimaestro, mientras que nuestra carga de trabajo se centra en la agregación por equipo con persistencia autoritativa SQLite en D1. En la gamificación de la ingeniería de software \cite{pedreira2015gamification,meyer2014perceptions}, los backends ligeros de telemetría deben evitar añadir latencia o carga de alojamiento al flujo de trabajo del desarrollador.
+
+\section{Arquitectura Propuesta y Metodología}
+La \Cref{fig:p8_arch} ilustra el flujo de peticiones entre \texttt{CloudSyncService} en el host de la extensión del IDE y \texttt{handleWorkerRequest} en el borde de Cloudflare.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_edge_sync_arch.pdf}}
+\caption{Canalización de sincronización en el borde: las cabeceras \texttt{If-None-Match} coincidentes cortocircuitan en el isolate del Worker (\texttt{304 Not Modified}) con cero lecturas en D1.}
+\label{fig:p8_arch}
+\end{figure}
+
+\subsection{Invalidación Condicional por ETag}
+En \texttt{GET /api/team/sync}, el Worker consulta \texttt{getTeamVersion(teamCode)} en el mapa \texttt{teamVersions} del isolate. Si la cabecera \texttt{If-None-Match} del cliente coincide, el manejador devuelve inmediatamente \texttt{304 Not Modified} con cuerpo vacío. Solo un fallo de caché dispara las seis consultas D1 sobre \texttt{team\_bosses}, \texttt{team\_missions}, \texttt{raids} pendientes y resueltos, la clasificación top-10 de \texttt{trainers} y los \texttt{tournaments} diarios. Cualquier punto de entrada mutante (\texttt{/api/auth/register}, \texttt{/api/teams/create}, \texttt{/api/teams/join} o lotes de eventos) invoca \texttt{bumpTeamVersion}, invalidando etiquetas obsoletas.
+
+\subsection{Control en Cliente, Guardados Delta y Cuotas}
+En el cliente, \texttt{CloudSyncService.pollTeamSync} aplica dos guardas previas antes de emitir cualquier llamada de red: la ventana debe estar enfocada o el webview visible, y el tiempo transcurrido desde \texttt{lastPollAt} debe superar \texttt{POLL\_MIN\_INTERVAL\_MS} ($15\,\text{s}$). Para la persistencia en la nube, \texttt{POST /api/save/sync} rechaza cargas superiores a $262\,144$ bytes con HTTP \texttt{413} y fusiona diccionarios parciales \texttt{patch} en el objeto JSON almacenado. Finalmente, \texttt{POST /api/events/batch} consulta \texttt{rate\_limits} para \texttt{(trainer\_id, day\_key)} y devuelve HTTP \texttt{429} cuando \texttt{event\_count >= 120}.
+
+\section{Configuración Experimental e Implementación}
+Evaluamos el manejador exacto del Worker (\texttt{worker/src/index.ts}, empaquetado mediante \texttt{esbuild} para Node.js v22.20.0) acoplado al módulo compilado \texttt{CloudSyncService} (\texttt{extension/out/cloud-sync.js}). Un adaptador instrumentado en memoria \texttt{D1DatabaseLike} registró cada llamada \texttt{first()}, \texttt{all()} y \texttt{run()}. Evaluamos tres cargas de trabajo: (1) una ablación de sincronización de 100 sondeos con 4 mutaciones de actividad comparando el sondeo condicional con ETag frente al sondeo incondicional \texttt{200 OK}; (2) cargas de guardado en la nube de instantánea completa frente a parche delta más una prueba de desbordamiento de $270\,000$ bytes; y (3) una ráfaga de 125 peticiones frente a \texttt{MAX\_EVENTS\_PER\_DAY = 120}.
+
+\section{Resultados y Discusión}
+\subsection{Estudio de Ablación: ETag 304 Condicional vs.\ Sondeo Incondicional}
+La \Cref{tab:p8_ablation} y la \Cref{fig:p8_ablation} resumen la ablación de 100 sondeos. El sondeo incondicional ejecuta $716$ consultas de lectura en D1 y transfiere $65\,440$ bytes de JSON. Habilitar \texttt{If-None-Match} en \texttt{CloudSyncService} sirve $99$ de $100$ sondeos como HTTP \texttt{304}, reduciendo las lecturas en D1 a $124$ ($82{,}68\%$ de reducción) y los bytes de carga HTTP a $653$ ($99{,}00\%$ de reducción). La latencia media del manejador en proceso se mantiene por debajo del milisegundo en ambos modos ($218{,}05\,\mu\text{s}$ frente a $194{,}58\,\mu\text{s}$).
+
+\begin{table}[htbp]
+\caption{Ablación de Sincronización de 100 Sondeos con 4 Mutaciones (Node.js v22.20.0)}
+\label{tab:p8_ablation}
+\centering
+\setlength{\tabcolsep}{2.2pt}
+\scriptsize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Modo de Sondeo & Aciertos 304 & 200 OK & Lecturas D1 & Carga (B) & Media ($\mu$s) \\
+\midrule
+Incondicional (\texttt{200}) & 0 & 100 & 716 & 65\,440 & 194,58 \\
+Condicional (ETag) & 99 & 1 & 124 & 653 & 218,05 \\
+\midrule
+\textbf{Reducción} & -- & -- & \textbf{82,68\%} & \textbf{99,00\%} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_d1_etag.pdf}}
+\caption{Resultados de ablación: (a) ETag \texttt{304} reduce las consultas de lectura D1 en $82{,}68\%$; (b) el parcheo delta reduce las cargas de guardado en la nube en $96{,}45\%$.}
+\label{fig:p8_ablation}
+\end{figure}
+
+\subsection{Guardado Delta en la Nube y Límites de Cuota Diaria}
+Subir un guardado completo de 6 mascotas y 24 decoraciones requiere $2\,255$ bytes, mientras que un \texttt{patch} delta que actualiza dinero e inventario ocupa $80$ bytes, una reducción de carga del $96{,}45\%$ devolviendo HTTP \texttt{200}. Enviar un bloque de $270\,000$ bytes dispara HTTP \texttt{413} antes de que ocurra cualquier escritura en D1. Bajo la prueba de ráfaga de 125 peticiones, exactamente $120$ peticiones tienen éxito (\texttt{200 OK}) y las $5$ restantes son rechazadas (\texttt{429}).
+
+\subsection{Amenazas a la Validez}
+En despliegues multirregión en el borde, los isolates de Cloudflare Worker no comparten una única instancia global de \texttt{Map}; por tanto, \texttt{teamVersions} actúa como una caché blanda por isolate. En arranques en frío o enrutamiento entre POP, un cliente retrocede limpiamente a una única lectura D1 \texttt{200 OK} y restablece su ETag. Nuestro adaptador D1 instrumentado mide conteos exactos de sentencias SQL y tiempo de CPU del manejador en lugar de la latencia de ida y vuelta WAN.
+
+\section{Disponibilidad de Datos y Código}
+El código fuente del Worker (\texttt{worker/src/index.ts}), el esquema SQLite D1 (\texttt{worker/schema.sql}), el módulo de sincronización en cliente (\texttt{extension/src/cloud-sync.ts}) y el script de benchmark (\texttt{evidencias/\allowbreak bench\_paper8.js}) están disponibles públicamente en \url{https://github.com/wisrovi/pokemon-pets} bajo Doble Licencia (PolyForm Noncommercial / AGPLv3).
+
+\section{Impacto Amplio y Ética}
+La autenticación sin contraseña derivada del sistema operativo elimina la fricción de almacenar credenciales, pero conlleva riesgo de colisión si dos compañeros comparten nombres de usuario cortos y nombres de host idénticos; los usuarios pueden sobrescribir \texttt{trainerId} en la configuración. Los topes diarios estrictos y los límites de carga de $256\,\text{KB}$ previenen tanto bucles accidentales del IDE como el agotamiento malicioso de cuotas en niveles serverless compartidos.
+
+\section{Conclusión y Trabajo Futuro}
+Combinar una ruta rápida HTTP \texttt{304} dentro del isolate con guardados delta en la nube y límites diarios de tasa en D1 hace viable la sincronización multidesarrollador en IDE sobre infraestructura de borde gratuita, reduciendo las lecturas en D1 en $82{,}68\%$ y el ancho de banda de sondeo en $99{,}00\%$. El trabajo futuro evaluará Durable Objects para la consistencia de invalidación ETag entre POP.
+
+\section*{Agradecimientos}
+El autor agradece a los contribuyentes de código abierto del ecosistema \texttt{wisrovi-suit}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
