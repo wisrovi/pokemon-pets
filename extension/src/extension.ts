@@ -9,7 +9,7 @@ import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNat
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 
 function getUiFlags() {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     return {
         enablePetChat: cfg.get<boolean>('enablePetChat', false),
         enablePetRename: cfg.get<boolean>('enablePetRename', false),
@@ -18,7 +18,7 @@ function getUiFlags() {
 }
 
 function getWebviewPreferences() {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     return {
         defaultBallTier: cfg.get<string>('defaultBallTier', 'poke'),
         weather: cfg.get<string>('weather', 'auto'),
@@ -32,11 +32,11 @@ function getWebviewPreferences() {
 }
 
 function getNativeArenaUrl(): string {
-    return (vscode.workspace.getConfiguration('pokemon-pets').get<string>('nativeArenaUrl', 'http://127.0.0.1:47840') ?? '').trim();
+    return (vscode.workspace.getConfiguration('wpokemon').get<string>('nativeArenaUrl', 'http://127.0.0.1:47840') ?? '').trim();
 }
 
 function getNativeArenaDisplayOptions(): { spriteScale: number; opacity: number; arenaZone: string } {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const stealth = cfg.get<boolean>('nativeArenaStealth', true);
     if (!stealth) {
         return {
@@ -73,7 +73,7 @@ function showActiveDuelControls(durationMs: number): void {
         hideDuelStatusBarItem.text = '$(eye-closed) Ocultar Duelo';
         hideDuelStatusBarItem.tooltip = 'Hide active Pokémon duel overlay / farm duel (Ctrl+Alt+H)';
         hideDuelStatusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-        hideDuelStatusBarItem.command = 'pokemon-pets.hideArena';
+        hideDuelStatusBarItem.command = 'wpokemon.hideArena';
     }
     hideDuelStatusBarItem.show();
     webview?.postMessage({ type: 'duel_active_state', active: true });
@@ -116,7 +116,7 @@ import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
 
-let config = vscode.workspace.getConfiguration('pokemon-pets');
+let config = vscode.workspace.getConfiguration('wpokemon');
 let webview: WebViewProvider;
 let saveManager: SaveManager;
 let telemetry: TelemetryService;
@@ -182,7 +182,7 @@ function registerGameCommand(command: string, handler: () => void | Promise<void
 
 function syncAutoFeedState(): void {
     autoFeedEnabled = saveManager?.save?.autoFeed ?? false;
-    void vscode.commands.executeCommand('setContext', 'pokemon-pets.autoFeedOn', autoFeedEnabled);
+    void vscode.commands.executeCommand('setContext', 'wpokemon.autoFeedOn', autoFeedEnabled);
 }
 
 /** Interval between stamina drain ticks (6 minutes → 10 stamina/hour). */
@@ -208,7 +208,7 @@ const PLAY_FRIENDSHIP = 1;
 /** Minimum time between play-session rewards (guards against message spam). */
 const PLAY_REWARD_COOLDOWN_MS = 30_000;
 /** globalState key holding the Settings-Sync save backup. */
-const SAVE_BACKUP_KEY = 'pokemon-pets.saveBackup';
+const SAVE_BACKUP_KEY = 'wpokemon.saveBackup';
 /** Backups larger than this are skipped to keep Settings Sync payloads small. */
 const SAVE_BACKUP_MAX_BYTES = 512 * 1024;
 /** Newly summoned/loaded pets start with 50–99 friendship. */
@@ -216,8 +216,8 @@ function randomStartingFriendship(): number {
     return 50 + Math.floor(Math.random() * 50);
 }
 /** Upper bounds on placeable entities (protects the save and the renderer). */
-const MAX_PLANTS = 100;
-const MAX_DECORATIONS = 500;
+const MAX_PLANTS = 500;
+const MAX_DECORATIONS = 5000;
 /** Highest decoration price accepted from the webview catalog. */
 const MAX_DECOR_PRICE = 100_000;
 
@@ -240,16 +240,32 @@ function isValidIndex(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-/** Reads and sanitizes the maxPokemon setting (guards against malformed values). */
+/** Reads and sanitizes the maxPokemon setting (inherits legacy pokemon-pets.maxPokemon if unset). */
 function readMaxPokemon(): number {
-    const raw = config.get<number>('maxPokemon', DEFAULT_MAX_POKEMONS);
+    const inspected = config.inspect?.<number>('maxPokemon');
+    const hasExplicitWpokemon = inspected && (
+        inspected.globalValue !== undefined
+        || inspected.workspaceValue !== undefined
+        || inspected.workspaceFolderValue !== undefined
+    );
+    let raw = config.get<number>('maxPokemon', DEFAULT_MAX_POKEMONS);
+    if (!hasExplicitWpokemon) {
+        const legacyCfg = vscode.workspace.getConfiguration?.('pokemon-pets');
+        const legacyInspected = legacyCfg?.inspect?.<number>('maxPokemon');
+        const legacyVal = legacyInspected?.workspaceFolderValue
+            ?? legacyInspected?.workspaceValue
+            ?? legacyInspected?.globalValue;
+        if (isFiniteNumber(legacyVal)) {
+            raw = legacyVal;
+        }
+    }
     if (!isFiniteNumber(raw)) { return DEFAULT_MAX_POKEMONS; }
     return Math.min(HARD_CAP_POKEMONS, Math.max(1, Math.floor(raw)));
 }
 
 /** Reads coding-reward settings from VS Code configuration. */
 function getRewardsConfig(): CodingRewardsConfig {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets.rewards');
+    const cfg = vscode.workspace.getConfiguration('wpokemon.rewards');
     return {
         enabled: cfg.get<boolean>('enabled', true),
         saveGold: cfg.get<number>('saveGold', 2),
@@ -371,7 +387,7 @@ function getAiCritBonusFraction(): number {
     const todayKey = new Date().toISOString().slice(0, 10);
     const st = extensionGlobalState?.get<AiMilestoneState>('wpokemon.aiMilestoneState');
     if (!st || st.day !== todayKey) { return 0; }
-    const capPct = Math.max(0, Math.min(30, Number(vscode.workspace.getConfiguration('pokemon-pets').get<number>('aiCritBonusCapPct', 10)) || 0));
+    const capPct = Math.max(0, Math.min(30, Number(vscode.workspace.getConfiguration('wpokemon').get<number>('aiCritBonusCapPct', 10)) || 0));
     return Math.min(capPct, Math.max(0, Number(st.critPct) || 0)) / 100;
 }
 
@@ -419,7 +435,7 @@ function getActiveRaiderRarity(): RarityTier {
 
 function syncAmbientWeatherFromGates(): void {
     if (!webview) { return; }
-    const weatherPref = vscode.workspace.getConfiguration('pokemon-pets').get<string>('weather', 'auto');
+    const weatherPref = vscode.workspace.getConfiguration('wpokemon').get<string>('weather', 'auto');
     if (weatherPref !== 'auto') { return; }
     const status = qualityGates.getStatus();
     webview.postMessage({ type: 'preferences', weather: status.fullGreen ? 'clear' : 'rain' });
@@ -496,7 +512,7 @@ function evaluateAiMilestonesAndAutoDuel(): void {
         saveManager.updateMoney(saveManager.save.money + aiEval.dailyCoinsReward);
         webview.postMessage({ type: 'money', value: saveManager.save.money });
     }
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const tokenThreshold = Number(cfg.get<number>('autoDuelAiTokensThreshold', 50000));
     if (!Number.isFinite(tokenThreshold) || tokenThreshold <= 0) { return; }
     const capPct = Math.max(0, Math.min(30, Number(cfg.get<number>('aiCritBonusCapPct', 10)) || 0));
@@ -739,7 +755,7 @@ function isPlantNearGreenhouse(plant: PlantInstance): boolean {
 let currentTimeScale = 1;
 
 function getNightHours(): { nightStartHour: number; nightEndHour: number } {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const start = cfg.get<number>('nightStartHour', 20);
     const end = cfg.get<number>('nightEndHour', 6);
     return {
@@ -1292,7 +1308,7 @@ function ensureUnifiedTick(): void {
             nextAutoRaidAtMs = Math.max(Date.now(), nextAutoRaidAtMs - 30_000);
             chargeArenaAndMaybeDuel('flow');
         }
-        const showHud = vscode.workspace.getConfiguration('pokemon-pets').get<boolean>('showFlowXpBar', true);
+        const showHud = vscode.workspace.getConfiguration('wpokemon').get<boolean>('showFlowXpBar', true);
         webview.postMessage({
             type: 'flow_state',
             active: flow.inFlow,
@@ -1532,7 +1548,7 @@ function handleMoveCapturedBall(message: any): void {
 async function handleSetNightHours(message: any): Promise<void> {
     if (!isFiniteNumber(message.nightStartHour)) { return; }
     const start = Math.max(0, Math.min(23, Math.floor(message.nightStartHour)));
-    await vscode.workspace.getConfiguration('pokemon-pets').update('nightStartHour', start, vscode.ConfigurationTarget.Global);
+    await vscode.workspace.getConfiguration('wpokemon').update('nightStartHour', start, vscode.ConfigurationTarget.Global);
     sendDayNightTint();
 }
 
@@ -2425,14 +2441,14 @@ function handleRemoveGym(message: any): void {
 }
 
 function getSyncBackend(): 'lan' | 'cloudflare' | 'off' {
-    const raw = (vscode.workspace.getConfiguration('pokemon-pets').get<string>('syncBackend', 'lan') ?? 'lan').trim().toLowerCase();
+    const raw = (vscode.workspace.getConfiguration('wpokemon').get<string>('syncBackend', 'lan') ?? 'lan').trim().toLowerCase();
     if (raw === 'cloudflare' || raw === 'off') { return raw; }
     return 'lan';
 }
 
 function readCloudConfig(): CloudConfig | null {
     if (getSyncBackend() !== 'cloudflare') { return null; }
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const defaults = getDefaultCloudIdentity();
     const workerUrl = (cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl;
     const teamCode = (cfg.get<string>('teamCode', '') ?? '').trim();
@@ -2446,7 +2462,7 @@ function readCloudConfig(): CloudConfig | null {
 }
 
 function getArenaBattleDurationMs(): number {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const exactSec = cfg.get<number>('arenaBattleDurationSeconds', 0);
     if (typeof exactSec === 'number' && Number.isFinite(exactSec) && exactSec > 0) {
         return Math.max(5000, Math.min(180_000, Math.round(exactSec * 1000)));
@@ -2701,7 +2717,7 @@ async function handleForceRaid(message?: any): Promise<void> {
         studyManager.recordShadowDuel();
     }
     if (getSyncBackend() === 'lan') {
-        const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+        const cfg = vscode.workspace.getConfiguration('wpokemon');
         const teamCode = (cfg.get<string>('teamCode', '') ?? '').trim();
         if (!teamCode) {
             const msg = 'Enter your Group Name in Team Sync first!';
@@ -2889,7 +2905,7 @@ function handleToggleRaider(message: any): void {
 }
 
 async function ensureAutoCloudConfig(teamCodeOverride?: string): Promise<void> {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const defaults = getDefaultCloudIdentity();
     const workerUrl = (cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl;
     const trainerId = (cfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId;
@@ -2909,7 +2925,7 @@ async function ensureAutoCloudConfig(teamCodeOverride?: string): Promise<void> {
 
 async function handleSaveCloudSetup(message: any): Promise<void> {
     const defaults = getDefaultCloudIdentity();
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const workerUrl = (typeof message.workerUrl === 'string' && message.workerUrl.trim())
         ? message.workerUrl.trim()
         : ((cfg.get<string>('cloudWorkerUrl', '') ?? '').trim() || defaults.workerUrl);
@@ -2944,7 +2960,7 @@ async function handleSaveCloudSetup(message: any): Promise<void> {
 
 async function handleRequestTeamSync(): Promise<void> {
     if (getSyncBackend() !== 'cloudflare') {
-        const vsCfg = vscode.workspace.getConfiguration('pokemon-pets');
+        const vsCfg = vscode.workspace.getConfiguration('wpokemon');
         const defaults = getDefaultCloudIdentity();
         const teamCode = (vsCfg.get<string>('teamCode', '') ?? '').trim();
         if (getSyncBackend() === 'lan' && lanP2P) {
@@ -2965,7 +2981,7 @@ async function handleRequestTeamSync(): Promise<void> {
     }
     const cfg = readCloudConfig();
     if (!cfg || !cloudSync?.isConfigured()) {
-        const vsCfg = vscode.workspace.getConfiguration('pokemon-pets');
+        const vsCfg = vscode.workspace.getConfiguration('wpokemon');
         const defaults = getDefaultCloudIdentity();
         webview.postMessage({
             type: 'team_sync_state',
@@ -3006,7 +3022,7 @@ async function handleCreateTeam(message: any): Promise<void> {
         return;
     }
     if (getSyncBackend() === 'lan') {
-        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', code, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('wpokemon').update('teamCode', code, vscode.ConfigurationTarget.Global);
         lanP2P?.broadcastBeacon();
         await handleRequestTeamSync();
         webview.postMessage({ type: 'show_message', text: `🌐 LAN Group '${code}' active!` });
@@ -3024,7 +3040,7 @@ async function handleCreateTeam(message: any): Promise<void> {
         return;
     }
     if (res.team?.code) {
-        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('wpokemon').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
     }
     webview.postMessage({ type: 'show_message', text: `✅ Group '${res.team?.name}' (${res.team?.code}) created & joined!` });
     await syncCloudTick(true);
@@ -3037,7 +3053,7 @@ async function handleJoinTeam(message: any): Promise<void> {
         return;
     }
     if (getSyncBackend() === 'lan') {
-        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', code, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('wpokemon').update('teamCode', code, vscode.ConfigurationTarget.Global);
         lanP2P?.broadcastBeacon();
         await handleRequestTeamSync();
         webview.postMessage({ type: 'show_message', text: `🌐 Joined LAN Group '${code}'!` });
@@ -3055,7 +3071,7 @@ async function handleJoinTeam(message: any): Promise<void> {
         return;
     }
     if (res.team?.code) {
-        await vscode.workspace.getConfiguration('pokemon-pets').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration('wpokemon').update('teamCode', res.team.code, vscode.ConfigurationTarget.Global);
     }
     webview.postMessage({ type: 'show_message', text: `✅ Joined group '${res.team?.name}' (${res.team?.code})!` });
     await syncCloudTick(true);
@@ -3376,8 +3392,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
             text: `⚡ Arena duels are 100% passive! Keep coding to fill Arena Charge (${cur}/${need}).`,
         });
     },
-    install_native_arena: () => { void vscode.commands.executeCommand('pokemon-pets.installNativeArena'); },
-    hide_arena: () => { void vscode.commands.executeCommand('pokemon-pets.hideArena'); },
+    install_native_arena: () => { void vscode.commands.executeCommand('wpokemon.installNativeArena'); },
+    hide_arena: () => { void vscode.commands.executeCommand('wpokemon.hideArena'); },
     save_cloud_setup: handleSaveCloudSetup,
     request_team_sync: handleRequestTeamSync,
     cloud_save_upload: handleCloudSaveUpload,
@@ -3434,7 +3450,7 @@ async function addPetCommand(): Promise<void> {
     const revision = ownershipRevision;
     if (saveManager.save.pets.length >= saveManager.maxPokemon) {
         vscode.window.showWarningMessage(
-            `You can only summon up to ${saveManager.maxPokemon} Pokémon at once. Remove one first.`,
+            `You can only summon up to ${saveManager.maxPokemon} Pokémon at once. Increase "wpokemon.maxPokemon" in Settings (up to 100) or remove one first.`,
         );
         return;
     }
@@ -3617,7 +3633,66 @@ function sanitizeImportedSave(clipText: string): Save {
             .filter((d: any) => typeof d === 'object' && d !== null && typeof d.category === 'string' && typeof d.name === 'string'
                 && typeof d.x === 'number' && Number.isFinite(d.x) && typeof d.y === 'number' && Number.isFinite(d.y))
             .slice(0, MAX_DECORATIONS)
-            .map((d: any) => ({ x: d.x, y: d.y, category: d.category, name: d.name }));
+            .map((d: any) => {
+                const dec: Decoration = { x: d.x, y: d.y, category: d.category, name: d.name };
+                if (typeof d.note === 'string' && d.note.trim()) {
+                    dec.note = d.note.trim().slice(0, 48);
+                }
+                return dec;
+            });
+    }
+    if (Array.isArray(imported.houses)) {
+        const validStyles = new Set(['wood', 'stone', 'tent']);
+        sanitized.houses = imported.houses
+            .filter((h: any) => typeof h === 'object' && h !== null && typeof h.id === 'string' && h.id.length > 0
+                && typeof h.x === 'number' && Number.isFinite(h.x) && typeof h.y === 'number' && Number.isFinite(h.y)
+                && typeof h.ownerName === 'string')
+            .map((h: any) => ({
+                id: h.id,
+                x: h.x,
+                y: h.y,
+                style: validStyles.has(h.style) ? h.style : 'wood',
+                ownerName: h.ownerName,
+                progress: typeof h.progress === 'number' && Number.isFinite(h.progress) ? Math.min(100, Math.max(0, Math.floor(h.progress))) : 0,
+                level: typeof h.level === 'number' && Number.isFinite(h.level) ? Math.max(1, Math.min(3, Math.floor(h.level))) : 1,
+            }));
+    }
+    if (Array.isArray(imported.gyms)) {
+        sanitized.gyms = imported.gyms
+            .filter((g: any) => typeof g === 'object' && g !== null && typeof g.id === 'string' && g.id.length > 0
+                && typeof g.x === 'number' && Number.isFinite(g.x) && typeof g.y === 'number' && Number.isFinite(g.y)
+                && typeof g.name === 'string')
+            .map((g: any) => ({ ...g }));
+    }
+    if (Array.isArray(imported.capturedBalls)) {
+        sanitized.capturedBalls = imported.capturedBalls
+            .filter((b: any) => typeof b === 'object' && b !== null && typeof b.id === 'string'
+                && typeof b.x === 'number' && Number.isFinite(b.x) && typeof b.y === 'number' && Number.isFinite(b.y)
+                && sanitizeImportedPet(b.pet) !== undefined)
+            .map((b: any) => ({ ...b, pet: sanitizeImportedPet(b.pet)! }));
+    }
+    if (Array.isArray(imported.storedBalls)) {
+        sanitized.storedBalls = (imported.storedBalls as unknown[])
+            .map(sanitizeImportedPet)
+            .filter((p): p is Pet => p !== undefined);
+    }
+    if (Array.isArray(imported.eggs)) {
+        sanitized.eggs = imported.eggs.filter((e: any) => typeof e === 'object' && e !== null && typeof e.specie === 'string');
+    }
+    if (Array.isArray(imported.layoutSlots)) {
+        sanitized.layoutSlots = imported.layoutSlots.filter((s: any) => typeof s === 'object' && s !== null && typeof s.name === 'string');
+    }
+    if (Array.isArray(imported.unlockedExtendedSpecies)) {
+        sanitized.unlockedExtendedSpecies = imported.unlockedExtendedSpecies.filter((s: unknown): s is string => typeof s === 'string');
+    }
+    if (typeof imported.spriteCoins === 'number' && Number.isFinite(imported.spriteCoins)) {
+        sanitized.spriteCoins = Math.max(0, Math.floor(imported.spriteCoins));
+    }
+    if (typeof imported.raidStars === 'number' && Number.isFinite(imported.raidStars)) {
+        sanitized.raidStars = Math.max(0, Math.floor(imported.raidStars));
+    }
+    if (typeof imported.defenseMedals === 'number' && Number.isFinite(imported.defenseMedals)) {
+        sanitized.defenseMedals = Math.max(0, Math.floor(imported.defenseMedals));
     }
     if (Array.isArray(imported.plants)) {
         sanitized.plants = imported.plants
@@ -3844,7 +3919,7 @@ async function importSaveCommand(): Promise<void> {
 function showStatsCommand(): void {
     if (!telemetry.isEnabled()) {
         vscode.window.showInformationMessage(
-            'Telemetry is disabled. Enable it in settings: pokemon-pets.telemetry',
+            'Telemetry is disabled. Enable it in settings: wpokemon.telemetry',
         );
         return;
     }
@@ -3858,7 +3933,7 @@ function toggleAutoFeedCommand(): void {
     autoFeedEnabled = !autoFeedEnabled;
     saveManager.save.autoFeed = autoFeedEnabled;
     saveManager.scheduleSave();
-    void vscode.commands.executeCommand('setContext', 'pokemon-pets.autoFeedOn', autoFeedEnabled);
+    void vscode.commands.executeCommand('setContext', 'wpokemon.autoFeedOn', autoFeedEnabled);
     vscode.window.showInformationMessage(`Auto Feed: ${autoFeedEnabled ? 'ON' : 'OFF'}`);
 }
 
@@ -3866,28 +3941,28 @@ function toggleAutoFeedCommand(): void {
 
 function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void {
     if (shuttingDown) { return; }
-    if (!event.affectsConfiguration('pokemon-pets')) { return; }
-    config = vscode.workspace.getConfiguration('pokemon-pets');
+    if (!event.affectsConfiguration('wpokemon')) { return; }
+    config = vscode.workspace.getConfiguration('wpokemon');
 
-    if (event.affectsConfiguration('pokemon-pets.background')) {
+    if (event.affectsConfiguration('wpokemon.background')) {
         webview.postMessage({ type: 'background', value: config.get('background') });
     }
-    if (event.affectsConfiguration('pokemon-pets.scale')) {
+    if (event.affectsConfiguration('wpokemon.scale')) {
         webview.postMessage({ type: 'scale', value: config.get('scale') });
     }
-    if (event.affectsConfiguration('pokemon-pets.menuScale')) {
+    if (event.affectsConfiguration('wpokemon.menuScale')) {
         webview.postMessage({ type: 'menu_scale', value: config.get('menuScale') });
     }
-    if (event.affectsConfiguration('pokemon-pets.filter')) {
+    if (event.affectsConfiguration('wpokemon.filter')) {
         webview.postMessage({ type: 'filter', value: config.get('filter') });
     }
-    if (event.affectsConfiguration('pokemon-pets.wild')) {
+    if (event.affectsConfiguration('wpokemon.wild')) {
         webview.postMessage({ type: 'wild_pokemons', value: config.get('wild') });
     }
-    if (event.affectsConfiguration('pokemon-pets.telemetry')) {
+    if (event.affectsConfiguration('wpokemon.telemetry')) {
         telemetry.setEnabled(config.get<boolean>('telemetry', false));
     }
-    if (event.affectsConfiguration('pokemon-pets.dayNightCycle')) {
+    if (event.affectsConfiguration('wpokemon.dayNightCycle')) {
         if (config.get<boolean>('dayNightCycle', true)) {
             sendDayNightTint();
             startDayNightTimer();
@@ -3896,34 +3971,34 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
             webview.postMessage({ type: 'day_night', timeOfDay: 'day', opacity: 0 });
         }
     }
-    if (event.affectsConfiguration('pokemon-pets.enablePetChat')
-        || event.affectsConfiguration('pokemon-pets.enablePetRename')
-        || event.affectsConfiguration('pokemon-pets.enableLocalSpar')) {
+    if (event.affectsConfiguration('wpokemon.enablePetChat')
+        || event.affectsConfiguration('wpokemon.enablePetRename')
+        || event.affectsConfiguration('wpokemon.enableLocalSpar')) {
         webview.postMessage({ type: 'ui_flags', uiFlags: getUiFlags() });
     }
-    if (event.affectsConfiguration('pokemon-pets.defaultBallTier')
-        || event.affectsConfiguration('pokemon-pets.weather')
-        || event.affectsConfiguration('pokemon-pets.season')
-        || event.affectsConfiguration('pokemon-pets.timeOfDayMode')
-        || event.affectsConfiguration('pokemon-pets.gameSpeed')
-        || event.affectsConfiguration('pokemon-pets.soundSfx')
-        || event.affectsConfiguration('pokemon-pets.loFiBgm')
-        || event.affectsConfiguration('pokemon-pets.graphicsQuality')) {
+    if (event.affectsConfiguration('wpokemon.defaultBallTier')
+        || event.affectsConfiguration('wpokemon.weather')
+        || event.affectsConfiguration('wpokemon.season')
+        || event.affectsConfiguration('wpokemon.timeOfDayMode')
+        || event.affectsConfiguration('wpokemon.gameSpeed')
+        || event.affectsConfiguration('wpokemon.soundSfx')
+        || event.affectsConfiguration('wpokemon.loFiBgm')
+        || event.affectsConfiguration('wpokemon.graphicsQuality')) {
         webview.postMessage({ type: 'preferences', preferences: getWebviewPreferences() });
     }
-    if (event.affectsConfiguration('pokemon-pets.maxPokemon')) {
+    if (event.affectsConfiguration('wpokemon.maxPokemon')) {
         saveManager.maxPokemon = readMaxPokemon();
         // Existing pets stay in both the save and view; only additions are capped.
     }
-    if (event.affectsConfiguration('pokemon-pets.nativeArenaAutoStart')
-        || event.affectsConfiguration('pokemon-pets.nativeArenaAutoDownload')
-        || event.affectsConfiguration('pokemon-pets.nativeArenaUrl')) {
+    if (event.affectsConfiguration('wpokemon.nativeArenaAutoStart')
+        || event.affectsConfiguration('wpokemon.nativeArenaAutoDownload')
+        || event.affectsConfiguration('wpokemon.nativeArenaUrl')) {
         void triggerNativeArenaAutoStart();
     }
 }
 
 async function triggerNativeArenaAutoStart(): Promise<void> {
-    const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
     const res = await ensureNativeArenaRunning({
         nativeArenaUrl: getNativeArenaUrl(),
         autoStart: cfg.get<boolean>('nativeArenaAutoStart', true),
@@ -3952,7 +4027,18 @@ export function activate(context: vscode.ExtensionContext): void {
     const legacyMigration = migrateLegacySaveIfNeeded(context.globalStorageUri.fsPath);
     if (legacyMigration.migrated) {
         log(`Migrated upstream save from ${legacyMigration.sourceFile}`);
-        void vscode.window.showInformationMessage('🎉 Welcome to wPokemon! Your farm, coins, and Pokémon were automatically migrated from Pokemon-Pets.');
+        void context.globalState?.update('wpokemon.legacyImported', true);
+        void vscode.window.showInformationMessage('🎉 Welcome to wPokemon! Your farm, decorations, coins, and Pokémon were automatically migrated from Pokemon-Pets.');
+    } else if (!context.globalState?.get<boolean>('wpokemon.legacyImported') && findLegacyStorageDir(context.globalStorageUri.fsPath)) {
+        void context.globalState?.update('wpokemon.legacyImported', true);
+        void vscode.window.showInformationMessage(
+            'Found an existing Pokemon-Pets (Anasfiguigui) farm with decorations & Pokémon. Import it into wPokemon?',
+            'Import Farm Now',
+        ).then(choice => {
+            if (choice === 'Import Farm Now') {
+                void vscode.commands.executeCommand('wpokemon.importLegacySave');
+            }
+        });
     }
     if (vscode.extensions?.getExtension?.(LEGACY_EXTENSION_ID) && !context.globalState?.get<boolean>('wpokemon.legacyNoticeShown')) {
         void context.globalState?.update('wpokemon.legacyNoticeShown', true);
@@ -4046,7 +4132,7 @@ export function activate(context: vscode.ExtensionContext): void {
     cloudSync = new CloudSyncService(() => readCloudConfig());
     lanP2P = new LanP2PService(
         () => {
-            const vsCfg = vscode.workspace.getConfiguration('pokemon-pets');
+            const vsCfg = vscode.workspace.getConfiguration('wpokemon');
             const defaults = getDefaultCloudIdentity();
             return {
                 teamCode: (vsCfg.get<string>('teamCode', '') ?? '').trim(),
@@ -4223,7 +4309,7 @@ export function activate(context: vscode.ExtensionContext): void {
         void (async () => {
             if (!studyManager) { return; }
             const st = await studyManager.refreshConfig();
-            const cfg = vscode.workspace.getConfiguration('pokemon-pets');
+            const cfg = vscode.workspace.getConfiguration('wpokemon');
             await studyManager.applyRemoteDefaults(
                 st.defaultConfig,
                 key => {
@@ -4336,7 +4422,7 @@ export function activate(context: vscode.ExtensionContext): void {
         { dispose: () => { clearInterval(nativeArenaPollTimer); clearInterval(aiMilestonePollTimer); clearActiveDuelControls(); hideDuelStatusBarItem?.dispose(); hideDuelStatusBarItem = undefined; } },
         webview,
         vscode.window.registerWebviewViewProvider(WebViewProvider.viewType, webview),
-        vscode.commands.registerCommand('pokemon-pets.hideArena', async () => {
+        vscode.commands.registerCommand('wpokemon.hideArena', async () => {
             clearActiveDuelControls();
             const url = getNativeArenaUrl();
             if (url) {
@@ -4344,7 +4430,7 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             webview.postMessage({ type: 'hide_farm_duel' });
         }),
-        vscode.commands.registerCommand('pokemon-pets.installNativeArena', async () => {
+        vscode.commands.registerCommand('wpokemon.installNativeArena', async () => {
             const url = getNativeArenaUrl();
             if (await checkNativeArenaHealth(url)) {
                 void vscode.window.showInformationMessage(`✅ Native Arena Overlay is already active at ${url}`);
@@ -4366,26 +4452,26 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.onDidChangeWindowState(state => gameSession?.setFocused(state.focused)),
 
         // Register commands
-        registerGameCommand('pokemon-pets.addPet', addPetCommand),
-        registerGameCommand('pokemon-pets.removePet', removePetCommand),
-        registerGameCommand('pokemon-pets.toggleAutoFeed', toggleAutoFeedCommand),
-        registerGameCommand('pokemon-pets.toggleAutoFeedOff', toggleAutoFeedCommand),
-        vscode.commands.registerCommand('pokemon-pets.buildMode', () => {
+        registerGameCommand('wpokemon.addPet', addPetCommand),
+        registerGameCommand('wpokemon.removePet', removePetCommand),
+        registerGameCommand('wpokemon.toggleAutoFeed', toggleAutoFeedCommand),
+        registerGameCommand('wpokemon.toggleAutoFeedOff', toggleAutoFeedCommand),
+        vscode.commands.registerCommand('wpokemon.buildMode', () => {
             webview.postMessage({ type: 'toggle_build_mode' });
         }),
-        vscode.commands.registerCommand('pokemon-pets.actions', () => {
+        vscode.commands.registerCommand('wpokemon.actions', () => {
             webview.postMessage({ type: 'actions' });
         }),
-        vscode.commands.registerCommand('pokemon-pets.openGardenTab', () => {
+        vscode.commands.registerCommand('wpokemon.openGardenTab', () => {
             void webview.openFullscreenTab();
         }),
-        vscode.commands.registerCommand('pokemon-pets.toggleTopBar', () => {
+        vscode.commands.registerCommand('wpokemon.toggleTopBar', () => {
             webview.postMessage({ type: 'toggle_topbar' });
         }),
-        vscode.commands.registerCommand('pokemon-pets.settings', () => {
+        vscode.commands.registerCommand('wpokemon.settings', () => {
             vscode.commands.executeCommand('workbench.action.openSettings', '@ext:wpipe.wpokemon');
         }),
-        registerGameCommand('pokemon-pets.importLegacySave', async () => {
+        registerGameCommand('wpokemon.importLegacySave', async () => {
             const legacyDir = findLegacyStorageDir(context.globalStorageUri.fsPath);
             if (!legacyDir) {
                 void vscode.window.showInformationMessage('No Anasfiguigui.pokemon-pets save was found in VS Code globalStorage.');
@@ -4416,10 +4502,10 @@ export function activate(context: vscode.ExtensionContext): void {
             evaluateAchievements();
             void vscode.window.showInformationMessage('✅ Imported your farm, coins, and Pokémon from Pokemon-Pets!');
         }),
-        vscode.commands.registerCommand('pokemon-pets.openSaveFile', () => {
+        vscode.commands.registerCommand('wpokemon.openSaveFile', () => {
             vscode.commands.executeCommand('vscode.open', vscode.Uri.file(saveManager.getSavePath()));
         }),
-        registerGameCommand('pokemon-pets.reloadSaveFile', () => {
+        registerGameCommand('wpokemon.reloadSaveFile', () => {
             // Discard pending in-memory writes - this command exists to pick
             // up external edits, so the disk is the source of truth here
             saveManager.cancelPendingSave();
@@ -4440,12 +4526,12 @@ export function activate(context: vscode.ExtensionContext): void {
             postBadgesData();
             void syncSaveBackup();
         }),
-        vscode.commands.registerCommand('pokemon-pets.exportSave', exportSaveCommand),
-        registerGameCommand('pokemon-pets.importSave', importSaveCommand),
-        vscode.commands.registerCommand('pokemon-pets.exportPokemon', exportPokemonCommand),
-        registerGameCommand('pokemon-pets.importPokemon', importPokemonCommand),
-        vscode.commands.registerCommand('pokemon-pets.showStats', showStatsCommand),
-        vscode.commands.registerCommand('pokemon-pets.studyStatus', async () => {
+        vscode.commands.registerCommand('wpokemon.exportSave', exportSaveCommand),
+        registerGameCommand('wpokemon.importSave', importSaveCommand),
+        vscode.commands.registerCommand('wpokemon.exportPokemon', exportPokemonCommand),
+        registerGameCommand('wpokemon.importPokemon', importPokemonCommand),
+        vscode.commands.registerCommand('wpokemon.showStats', showStatsCommand),
+        vscode.commands.registerCommand('wpokemon.studyStatus', async () => {
             if (!studyManager) { return; }
             const state = studyManager.getRemoteState();
             const consent = studyManager.getConsent();
@@ -4482,7 +4568,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 void vscode.window.showInformationMessage('You have opted out of the study. Normal wPokemon mode restored.');
             }
         }),
-        registerGameCommand('pokemon-pets.unlockExtendedPokemon', async () => {
+        registerGameCommand('wpokemon.unlockExtendedPokemon', async () => {
             if (saveManager.save.pets.length >= saveManager.maxPokemon) {
                 void vscode.window.showWarningMessage(
                     `Your garden is full (${saveManager.save.pets.length}/${saveManager.maxPokemon}). Store or remove a Pokémon first before adding an extended one.`,
@@ -4554,10 +4640,10 @@ export function activate(context: vscode.ExtensionContext): void {
                 void vscode.window.showInformationMessage(`✨ ${picked.species.name} joined your garden!`);
             }
         }),
-        vscode.commands.registerCommand('pokemon-pets.configureKeybindings', () =>
-            vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'pokemon-pets')
+        vscode.commands.registerCommand('wpokemon.configureKeybindings', () =>
+            vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'wpokemon')
         ),
-        registerGameCommand('pokemon-pets.renamePet', renamePetCommand),
+        registerGameCommand('wpokemon.renamePet', renamePetCommand),
 
         // ── Coding activity rewards ─────────────────────────────────────
         ...(typeof vscode.workspace.onDidChangeTextDocument === 'function'
