@@ -51,4 +51,11 @@ func TestNativeArenaEndpoints(t *testing.T) {
 	if int(stats["duelsReceived"].(float64)) != 1 {
 		t.Fatalf("expected duelsReceived=1, got %v", stats["duelsReceived"])
 	}
+
+	reqShut := httptest.NewRequest(http.MethodPost, "/shutdown", nil)
+	recShut := httptest.NewRecorder()
+	mux.ServeHTTP(recShut, reqShut)
+	if recShut.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict on /shutdown while duelActive, got %d", recShut.Code)
+	}
 }
