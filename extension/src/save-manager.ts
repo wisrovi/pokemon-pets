@@ -22,7 +22,7 @@ const KNOWN_FORM_NAMES: ReadonlySet<string> = new Set(
 );
 
 export const DEFAULT_MAX_POKEMONS = 6;
-export const HARD_CAP_POKEMONS = 12;
+export const HARD_CAP_POKEMONS = 100;
 
 /** Upper bound for the money balance (prevents overflow). */
 export const MAX_MONEY = 999_999_999;
