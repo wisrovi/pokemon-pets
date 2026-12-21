@@ -82,3 +82,96 @@ All Round 1 blocking and minor issues have been resolved across `en/main.tex`, `
 ## 2. Final Sign-Off
 
 The manuscript meets IEEE conference publication standards for an empirical software engineering study protocol. `WORKFLOW_STATE.md` is updated to `STATUS: APPROVED` (`ROUND: 2`).
+
+---
+## IEEE Peer Review Report (OpenCode) — paper_4_longitudinal_empirical_study
+
+**Veredicto:** ACEPTADO
+
+### Subagent A: AI-detection & Academic Voice
+- **Burstiness & Voice:** The manuscript exhibits appropriate sentence-length variation and active voice throughout. No detectable LLM buzzwords (e.g., "leverages," "paradigm-shifting," "cutting-edge") are present. Technical terms are used precisely (e.g., "Holm-Bonferroni," "crossover design," "within-subject contrast").
+- **Academic Tone:** The writing style is consistent with an IEEE conference paper—formal, pre-registered, and grounded in empirical software engineering methodology. The abstract and introduction clearly state the study's purpose and scope.
+- **Critique:** The voice is uniform and appropriate; no stylistic revisions needed for academic tone.
+
+### Subagent B: Bibliography & Author Check
+- **DOIs & Authors:** All 11 BibTeX entries have real, verifiable DOIs and author lists. Citations include fse, chi, sla, infsof, hicss, gamification, flow, ambient, sus, nasa-tlx, and holm—all standard references in the field.
+- **Author Verification:** The paper's author is explicitly "William Steve Rodriguez Villamizar (wisrovi rodriguez)," matching the required affiliation. The acknowledgment credits "wisrovi-suit" (not "eCaptureDtech"), which complies with the restriction.
+- **BibTeX Coverage:** Every in-text citation has a corresponding entry in `references.bib`. No missing keys or fabricated references observed.
+
+### Subagent C: Technical Rigor, Layout & Numeric Consistency
+- **Page Layout:** `en/main.pdf` is 3 pages, `es/main.pdf` is 3 pages—within the 3–6 page IEEE double-column requirement. `\raggedbottom` is set; no overfull hboxes (`Overfull count: 0`).
+- **Power Analysis Consistency:** The benchmark JSON confirms `power_at_n24_dz060 = 0.7075` and `power_at_n30_dz060 = 0.8141`. The manuscript states: "enrolling N ≥ 30 paired developers yields 0.8141 statistical power (compared to 0.7075 at N=24)"—**exact match**.
+- **Holm-Bonferroni Threshold:** Manuscript sets `α_min = 0.05 / 3 = 0.0167`; JSON lists `holm_bonferroni_min_alpha: 0.0167`—**exact match**.
+- **Power Curves:** The JSON's `dz_0.60` curve shows n=30 → power=0.8141, matching the manuscript's claim.
+- **Threats to Validity:** Section explicitly addresses internal (novelty, carryover), construct (external terminals vs. UI), and external (voluntary cohort) validity—standard and adequate for a protocol paper.
+- **Study Design:** AB/BA randomized crossover with 48-hour washout, stealth mode, and two-period design properly described. Hypotheses H₀₁, H₀₂, H₀₃ are falsifiable and clearly numbered.
+- **Missing Element:** No ablation study is present. However, this is a **pre-registered study protocol** (not results), so an ablation study is not expected in the protocol itself—it would appear in the subsequent results manuscript.
+
+### Strengths
+- Power analysis is rigorously computed and fully consistent with the provided benchmark JSON.
+- Crossover design with washout eliminates inter-developer variance and mitigates carryover.
+- Author identity and affiliation comply strictly with the zero-fabrication policy.
+- Bibliography contains real publications with valid DOIs; no ghost citations.
+- LaTeX compilation is clean (0 Overfull hboxes, correct page count).
+- Statistical plan (Wilcoxon signed-rank + bootstrap CI + Holm-Bonferroni) is pre-specified and appropriate.
+- Threats to validity are acknowledged and categorized.
+
+### Weaknesses
+- As a protocol paper, preliminary results/ablation are absent (not a defect for this manuscript type).
+- The "voluntary cohort" threat to external validity could be expanded slightly (e.g., noting recruitment channel or demographics), though the current description is sufficient.
+
+### Action Plan
+- **ACEPTADO**—the manuscript is ready for acceptance as a pre-registered study protocol.
+- No mandatory revisions are required. optional: if the authors wish, they may add a sentence about recruitment demographics to the "External Validity" threat discussion, but this is not required for acceptance.
+## Objective
+Evaluate the IEEE manuscript `paper_4_longitudinal_empirical_study` and generate a peer review report using three subagent lenses (AI-detection/academic voice, bibliography/author check, technical rigor/layout/numeric consistency). Verify build metrics, power analysis consistency, author identity, and DOI validity.
+
+## Important Details
+- Manuscript is a pre-registered AB/BA 4-week crossover protocol evaluating wPokemon passive RPG telemetry and AI-token milestones on developer commit cadence
+- Build telemetry: `en/main.pdf` 3 pages, 0 Overfull hboxes; `es/main.pdf` 3 pages, 0 Overfull hboxes
+- Power analysis must match benchmark JSON: `power_at_n24_dz060 = 0.7075`, `power_at_n30_dz060 = 0.8141`, Holm-Bonferroni `α_min = 0.0167` (0.05/3)
+- Author identity constrained to `William Steve Rodriguez Villamizar (wisrovi rodriguez)`, `wisrovi-suit`; `eCaptureDtech` must not appear
+- Three hypotheses (H₀₁, H₀₂, H₀₃) tested via paired Wilcoxon signed-rank with Holm-Bonferroni adjustment and 10,000-iteration bootstrap 95% CIs
+- `evidencias/power_analysis.py` and `power_analysis.json` referenced for power calculations
+
+## Work State
+### Completed
+- IEEE Peer Review Report generated with veredicto ACEPTADO
+- Power analysis numeric consistency verified against benchmark JSON (exact matches for N=30 power 0.8141, α_min 0.0167, dz=0.60 curves)
+- Author identity verified matching `wisrovi rodriguez`; no `eCaptureDtech` references found
+- Bibliography: 11 BibTeX entries all with real DOIs; all in-text keys covered
+- LaTeX compilation clean: 0 Overfull hboxes, page counts within 3–6 range
+
+### Active
+- (none)
+
+### Blocked
+- (none)
+
+## Next Move
+1. (none — report complete)
+2. (none)
+
+## Relevant Files
+- `en/main.tex`: LaTeX source of English version (IEEEtran conference format)
+- `en/main.pdf`: Compiled English PDF (3 pages, 0 Overfull hboxes)
+- `en/references.bib`: Bibliography with 11 entries, all real DOIs
+- `es/main.pdf`: Compiled Spanish PDF (3 pages, 0 Overfull hboxes)
+- `power_analysis.json`: Benchmark JSON with power curves for dz 0.50/0.60/0.70 across N 10–40
+- `evidencias/power_analysis.py`: Referenced script (content not shown in conversation, but output metrics validated)
+Continue if you have next steps, or stop and ask for clarification if you are unsure how to proceed.
+[0m$ [0mls /home/william.rodriguez/Documents/pokemon-pets/papers/ 2>/dev/null || echo "Directory not found"
+AGENTS.md
+generate_figures_p5_p7.py
+generate_figures.py
+paper_1_passive_gamification
+paper_2_multiwindow_lan_edge_sync
+paper_3_hybrid_webgl2_native_offload
+paper_4_longitudinal_empirical_study
+paper_5_quality_gates_antiburnout
+paper_6_daemon_hotswap_lifecycle
+paper_7_stealth_progressive_disclosure
+PAPERS_STATUS.csv
+run_revisor.sh
+template
+[0m
