@@ -401,7 +401,7 @@
             const groundWorldY = typeof Game.getGroundMinY === 'function' ? Game.getGroundMinY() : 48;
             const horizonY = Math.max(0, Math.round((groundWorldY - camY) * scale));
             this.#skyGraphics.clear();
-            if (!inArena) {
+            if (!inArena && horizonY > 0) {
                 this.#skyGraphics.rect(0, 0, w, horizonY).fill({ color: sky.top });
                 this.#skyGraphics.rect(0, Math.round(horizonY * 0.42), w, horizonY).fill({ color: sky.bottom, alpha: 0.45 });
 
@@ -478,14 +478,14 @@
             }
 
             for (const s of this.#stars) {
-                s.visible = !inArena && sky.night > 0.3;
+                s.visible = !inArena && horizonY > 0 && sky.night > 0.3;
                 if (s.visible) {
                     s.alpha = 0.4 + 0.5 * Math.sin(this.#time * 2.2 + s.userData.phase);
                     s.x = (s.userData.baseX - camX * 0.04 + w) % w;
                 }
             }
             for (const c of this.#clouds) {
-                c.visible = !inArena;
+                c.visible = !inArena && horizonY > 0;
                 if (c.visible) {
                     c.x += c.userData.speed;
                     if (c.x > w + 60) { c.x = -60; }
@@ -497,8 +497,10 @@
             this.#terrainGraphics.clear();
             const pond = typeof Game.getNaturalPondRect === 'function' ? Game.getNaturalPondRect() : null;
             if (!inArena) {
-                const grassMain = sky.night > 0.5 ? 0x1e3a2f : 0x4ea846;
-                this.#terrainGraphics.rect(0, horizonY, w, h - horizonY).fill({ color: grassMain, alpha: 0.22 });
+                if (horizonY > 0 || sky.night > 0.5) {
+                    const grassMain = sky.night > 0.5 ? 0x1e3a2f : 0x4ea846;
+                    this.#terrainGraphics.rect(0, horizonY, w, h - horizonY).fill({ color: grassMain, alpha: 0.22 });
+                }
 
                 // Morning mist
                 if (hour >= 5 && hour < 8.5) {
