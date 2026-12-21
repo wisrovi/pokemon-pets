@@ -1,0 +1,132 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Privacy-Preserving Local AI CLI Telemetry Without Prompt Exfiltration: Bounded Metadata Scanning for IDE Workflows\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Measuring developer engagement with local AI coding assistants (such as Claude Code, Codex, and Gemini CLI) typically requires parsing verbose JSONL transcripts, risking accidental exfiltration of proprietary source code or corporate prompts and incurring linear disk-read overhead. We present a zero-content, bounded metadata telemetry architecture implemented in wPokemon (\texttt{evaluateLocalAiFocus} and \texttt{KeystrokeFlowTracker}). Instead of opening session logs, our scanner inspects filesystem \texttt{statSync} size and modification timestamps across at most $40$ directory entries per assistant root, while tracking typing cadence in memory with zero disk I/O. Across $720$ synthetic AI session files ($8.41\,\text{MB}$ of JSONL logs), bounded metadata scanning executes in $647.84\,\mu\text{s}$ mean ($p_{95}=692.05\,\mu\text{s}$), achieving a $63.11\times$ speedup over full JSONL parsing ($40{,}884.45\,\mu\text{s}$) and a $2.71\times$ speedup over unbounded \texttt{statSync} ($1{,}755.22\,\mu\text{s}$) while reading $0$ bytes of prompt content. In-memory \texttt{KeystrokeFlowTracker} evaluates $10{,}000$ sliding windows in $0.52\,\mu\text{s}$ mean.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Privacy-Preserving Telemetry, AI Coding Assistants, Filesystem Metadata, Developer Flow, Zero-Exfiltration, Visual Studio Code.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Modern software engineers increasingly alternate between manual editing and terminal-based AI coding agents. Productivity suites that want to acknowledge AI-assisted engineering sessions face an acute privacy hazard: session transcripts under \texttt{\textasciitilde/.claude/projects}, \texttt{\textasciitilde/.codex/sessions}, and \texttt{\textasciitilde/.gemini/antigravity-cli/brain} contain raw proprietary code snippets, internal API schemas, and sensitive prompts. Reading or uploading those files for telemetry violates enterprise data-governance boundaries.
+
+Even when processing stays local, parsing multi-megabyte JSONL logs on every IDE tick wastes CPU cycles and triggers unnecessary disk reads that degrade editor responsiveness \cite{mark2008cost,parnin2011resumption}. We address both problems by decoupling activity estimation from content inspection:
+\begin{enumerate}
+    \item \textbf{Zero-Content Metadata Scanning (\texttt{evaluateLocalAiFocus}):} Reads only \texttt{st.size} and \texttt{st.mtimeMs} via \texttt{fs.statSync}, never calling \texttt{fs.readFileSync} on any transcript.
+    \item \textbf{Per-Directory Entry Cap:} Bounds \texttt{readdirSync} iteration to \texttt{entries.slice(0, 40)} per AI root, keeping scan latency sub-millisecond regardless of historical log growth.
+    \item \textbf{Idempotent Daily Cap:} Grants at most $+150$ coins once per UTC day (\texttt{lastClaimedDay !== todayKey}) at $64\,\text{KB}$ ($\approx 16{,}384$ tokens), preventing unbounded reward farming.
+    \item \textbf{In-Memory Flow Tracking (\texttt{KeystrokeFlowTracker}):} Computes sliding-window typing velocity in RAM with zero disk writes.
+\end{enumerate}
+
+\section{Related Work}
+Meyer et al.\ demonstrated that developers equate productivity with sustained progress and low interruption \cite{meyer2014perceptions}, reinforcing Csikszentmihalyi's Flow model \cite{csikszentmihalyi1990flow}. Mark et al.\ and Parnin and Rugaber quantified the high cognitive cost of interruptions during programming tasks \cite{mark2008cost,parnin2011resumption}. Systematic reviews of software engineering gamification \cite{pedreira2015gamification} note that telemetry collectors often over-collect behavioral traces. By restricting collection to file-system byte counts and in-memory keystroke counters, our approach eliminates prompt leakage by design.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p9_arch} shows the two parallel, zero-prompt telemetry paths in the extension host.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_privacy_telemetry_arch.pdf}}
+\caption{Privacy-preserving telemetry architecture: \texttt{evaluateLocalAiFocus} reads bounded \texttt{statSync} metadata only, while \texttt{KeystrokeFlowTracker} operates strictly in RAM.}
+\label{fig:p9_arch}
+\end{figure}
+
+\subsection{Bounded Metadata Token Estimation}
+Given a UTC day boundary $t_{\text{day}}$, \texttt{evaluateLocalAiFocus} inspects the three candidate AI CLI directories. For up to $40$ entries per directory, if $\text{mtimeMs} \ge t_{\text{day}}$, it accumulates \texttt{st.size} for files or a fixed $8{,}192$-byte proxy for subdirectories. It computes focus percentage and estimated tokens as:
+\begin{equation}
+\begin{aligned}
+    \text{focusPct} &= \min\!\left(100,\; \text{round}\!\left(\frac{\text{todayBytes}}{65{,}536} \times 100\right)\right), \\
+    \hat{T} &= \text{round}\!\left(\frac{\text{todayBytes}}{4}\right).
+\end{aligned}
+\end{equation}
+Because file contents are never opened, prompt strings never enter the extension's V8 heap.
+
+\subsection{Sliding-Window Keystroke Flow}
+\texttt{KeystrokeFlowTracker} buffers keystroke counts over $P=6$ sliding windows with threshold $\theta=18$. Calling \texttt{evaluateWindow()} averages the window buffer, sets \texttt{inFlow = true} when the latest count or rolling mean meets $\theta$, and scales the multiplier within $[1.5, 3.0]$ without touching disk.
+
+\section{Experimental Setup and Implementation}
+All measurements ran on Node.js v22.20.0 against compiled modules \texttt{extension/out/ai-usage.js} and \texttt{extension/out/flow-tracker.js}. We generated synthetic AI workspace trees across four scales ($20$, $40$, $120$, and $240$ JSONL files per directory, totaling $60$ to $720$ files of $11{,}680$ bytes each). At each scale, we ran $30$ iterations comparing (1) bounded metadata scanning (\texttt{slice(0, 40)}), (2) unbounded \texttt{statSync} over all entries, and (3) full JSONL parsing (\texttt{readFileSync} + \texttt{JSON.parse}). We also verified same-day reward idempotency and benchmarked $10{,}000$ \texttt{KeystrokeFlowTracker} evaluations.
+
+\section{Results and Discussion}
+\subsection{Ablation Study: Scaling and Prompt Exposure}
+\Cref{tab:p9_scaling} and \Cref{fig:p9_scaling} report latency and prompt-byte exposure across workspace sizes. Full JSONL parsing scales linearly with directory size, rising from $3{,}986.62\,\mu\text{s}$ ($60$ files) to $40{,}884.45\,\mu\text{s}$ ($720$ files) while reading $8{,}409{,}600$ bytes ($8.02\,\text{MiB}$) of prompt payloads into memory. Unbounded \texttt{statSync} avoids reading contents but still climbs to $1{,}755.22\,\mu\text{s}$ at $720$ files. Bounded metadata scanning remains sub-millisecond at $647.84\,\mu\text{s}$ ($p_{95}=692.05\,\mu\text{s}$), yielding a $63.11\times$ speedup over JSONL parsing and reading $0$ prompt bytes.
+
+\begin{table}[htbp]
+\caption{AI Telemetry Scaling Ablation (Mean Latency in $\mu$s)}
+\label{tab:p9_scaling}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+\begin{tabular}[c]{@{}c@{}}Total\\Files\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Bounded\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Unbounded\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Full JSONL\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Prompt\\Read (B)\end{tabular} &
+Speedup \\
+\midrule
+60  & 310.45 & 244.29   & 3,986.62  & 700,800   & $12.84\times$ \\
+120 & 379.45 & 314.73   & 6,839.27  & 1,401,600 & $18.02\times$ \\
+360 & 481.00 & 919.14   & 20,309.90 & 4,204,800 & $42.22\times$ \\
+720 & 647.84 & 1,755.22 & 40,884.45 & 8,409,600 & $63.11\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_scaling.pdf}}
+\caption{Scaling ablation: (a) bounded metadata scanning stays sub-millisecond across $720$ files; (b) zero prompt bytes enter memory.}
+\label{fig:p9_scaling}
+\end{figure}
+
+\subsection{Idempotency and Flow Tracker Overhead}
+On the first daily evaluation above $64\,\text{KB}$, \texttt{evaluateLocalAiFocus} grants $150$ coins (\texttt{focusPct = 100}, \texttt{buffActive = true}); repeating the call on the same \texttt{todayKey} returns $0$ coins. Across $10{,}000$ sliding-window evaluations, \texttt{KeystrokeFlowTracker} averages $0.52\,\mu\text{s}$ ($p_{95}=0.73\,\mu\text{s}$, $p_{99}=0.77\,\mu\text{s}$) with zero disk operations.
+
+\subsection{Threats to Validity}
+Byte-size heuristics ($\text{bytes}/4$) approximate token volume rather than exact BPE tokenizer counts, and the $40$-entry \texttt{readdirSync} slice assumes active session files appear within the first $40$ directory entries returned by the OS filesystem. If an assistant stores $>40$ older entries sorted ahead of today's file, active bytes may be undercounted.
+
+\section{Data and Code Availability}
+Source modules (\texttt{extension/src/ai-usage.ts}, \texttt{extension/\allowbreak src/\allowbreak flow-tracker.ts}) and benchmark harness (\texttt{evidencias/\allowbreak bench\_paper9.js}) are available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics}
+By structurally forbidding \texttt{fs.readFileSync} on AI assistant transcripts, the architecture eliminates accidental secret or prompt leakage into telemetry payloads while preserving lightweight developer motivation.
+
+\section{Conclusion and Future Work}
+Bounded filesystem metadata scanning and in-memory sliding windows provide privacy-guaranteed AI activity telemetry with $63.11\times$ lower latency than JSONL parsing at $720$ files and $0$ prompt bytes read. Future work will sort directory entries by \texttt{mtime} or use OS file-watcher events to guarantee recency above $40$ entries.
+
+\section*{Acknowledgment}
+The author thanks the open-source contributors of the \texttt{wisrovi-suit} ecosystem.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
