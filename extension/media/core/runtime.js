@@ -88,6 +88,8 @@ function getSpriteImage(src) {
         }
         image.addEventListener('load', () => {
             if (image._normalized) { return; }
+            // Only normalize Pokémon character walk-anim sheets — never decoration.png, plants.png, UI, or backgrounds.
+            if (/(decoration|plants|ui\/|backgrounds\/)/i.test(src)) { return; }
             const w = image.naturalWidth;
             const h = image.naturalHeight;
             // Normalize 8-row PMDCollab Walk-Anim.png sheets into 4x12 (128x384)
@@ -1928,6 +1930,12 @@ class Game {
 
     static getGroundMinY() {
         if (this.isArenaMode) { return 0; }
+        // Legacy / imported farms place decorations starting at y = 0..31; keep full-canvas ground so nothing floats in the sky.
+        for (const decor of this.#decoration) {
+            if (decor && decor.active && !decor.moving && !decor.isPendingPurchase && decor.pos && decor.pos.y < 32) {
+                return 0;
+            }
+        }
         const h = this.#windowSize?.y || 480;
         const horizonPx = Math.max(52, Math.round(h * 0.24));
         return Math.max(32, Math.ceil(horizonPx / (this.#scale || 2)));
