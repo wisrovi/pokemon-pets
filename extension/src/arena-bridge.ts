@@ -5,6 +5,8 @@ import * as https from 'node:https';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+export const NATIVE_ARENA_EXPECTED_VERSION = '1.9.3';
+
 export interface NativeArenaInstallInfo {
     binaryName: string;
     installDir: string;
@@ -28,6 +30,32 @@ export function checkNativeArenaHealth(baseUrl: string, timeoutMs = 220): Promis
             });
             req.on('error', () => resolve(false));
             req.on('timeout', () => { req.destroy(); resolve(false); });
+        } catch {
+            resolve(false);
+        }
+    });
+}
+
+/**
+ * Sends POST /duel/hide to the Native Arena binary without relying on global fetch.
+ */
+export function hideNativeArena(baseUrl: string, timeoutMs = 500): Promise<boolean> {
+    if (!baseUrl || !baseUrl.trim()) { return Promise.resolve(false); }
+    return new Promise(resolve => {
+        try {
+            const url = new URL('/duel/hide', baseUrl.trim());
+            const client = url.protocol === 'https:' ? https : http;
+            const req = client.request(
+                url,
+                { method: 'POST', timeout: timeoutMs, headers: { 'Content-Length': 0 } },
+                res => {
+                    res.resume();
+                    resolve((res.statusCode ?? 500) >= 200 && (res.statusCode ?? 500) < 300);
+                },
+            );
+            req.on('error', () => resolve(false));
+            req.on('timeout', () => { req.destroy(); resolve(false); });
+            req.end();
         } catch {
             resolve(false);
         }
@@ -211,6 +239,7 @@ export interface EnsureNativeArenaOptions {
     env?: NodeJS.ProcessEnv;
     remoteName?: string;
     homeDir?: string;
+    expectedVersion?: string;
     minBinaryBytes?: number;
     healthFn?: (url: string) => Promise<boolean>;
     downloadFn?: (url: string) => Promise<Buffer>;
@@ -259,27 +288,38 @@ export function ensureNativeArenaRunning(opts: EnsureNativeArenaOptions): Promis
             }
 
             const info = getNativeArenaInstallInfo(platform, undefined, opts.homeDir ?? os.homedir());
-            if (!fs.existsSync(info.binaryPath)) {
-                if (!opts.autoDownload) {
-                    return { status: 'skipped', reason: 'binary-missing-autodownload-off' };
-                }
+            const versionFile = path.join(info.installDir, '.wpokemon-arena.version');
+            const expectedVer = opts.expectedVersion;
+            const currentVer = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').trim() : '';
+            const needsDownload = !fs.existsSync(info.binaryPath)
+                || Boolean(expectedVer && currentVer !== expectedVer);
+
+            if (needsDownload && opts.autoDownload) {
                 const dlFn = opts.downloadFn ?? downloadBinaryBytes;
                 const bytes = await dlFn(info.downloadUrl);
                 if (!isValidExecutablePayload(bytes, platform, opts.minBinaryBytes ?? 1_000_000)) {
-                    return { status: 'failed', reason: 'invalid-binary-payload' };
-                }
-                fs.mkdirSync(info.installDir, { recursive: true });
-                const tmpPath = `${info.binaryPath}.${process.pid}.${Date.now()}.tmp`;
-                try {
-                    fs.writeFileSync(tmpPath, bytes);
-                    if (platform !== 'win32') {
-                        fs.chmodSync(tmpPath, 0o755);
+                    if (!fs.existsSync(info.binaryPath)) {
+                        return { status: 'failed', reason: 'invalid-binary-payload' };
                     }
-                    fs.renameSync(tmpPath, info.binaryPath);
-                } catch (err) {
-                    try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
-                    throw err;
+                } else {
+                    fs.mkdirSync(info.installDir, { recursive: true });
+                    const tmpPath = `${info.binaryPath}.${process.pid}.${Date.now()}.tmp`;
+                    try {
+                        fs.writeFileSync(tmpPath, bytes);
+                        if (platform !== 'win32') {
+                            fs.chmodSync(tmpPath, 0o755);
+                        }
+                        fs.renameSync(tmpPath, info.binaryPath);
+                        if (expectedVer) {
+                            try { fs.writeFileSync(versionFile, expectedVer); } catch { /* ignore */ }
+                        }
+                    } catch (err) {
+                        try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+                        if (!fs.existsSync(info.binaryPath)) { throw err; }
+                    }
                 }
+            } else if (!fs.existsSync(info.binaryPath)) {
+                return { status: 'skipped', reason: 'binary-missing-autodownload-off' };
             } else if (platform !== 'win32') {
                 try { fs.chmodSync(info.binaryPath, 0o755); } catch { /* ignore */ }
             }
