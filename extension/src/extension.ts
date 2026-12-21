@@ -240,25 +240,28 @@ function isValidIndex(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-/** Reads and sanitizes the maxPokemon setting (inherits legacy pokemon-pets.maxPokemon if unset). */
-function readMaxPokemon(): number {
-    const inspected = config.inspect?.<number>('maxPokemon');
-    const hasExplicitWpokemon = inspected && (
+/** Reads a wpokemon setting, falling back to legacy pokemon-pets.<key> if wpokemon.<key> is unset. */
+function readWpokemonSetting<T>(key: string, fallback: T): T {
+    const inspected = config.inspect?.<T>(key);
+    const hasExplicit = inspected && (
         inspected.globalValue !== undefined
         || inspected.workspaceValue !== undefined
         || inspected.workspaceFolderValue !== undefined
     );
-    let raw = config.get<number>('maxPokemon', DEFAULT_MAX_POKEMONS);
-    if (!hasExplicitWpokemon) {
-        const legacyCfg = vscode.workspace.getConfiguration?.('pokemon-pets');
-        const legacyInspected = legacyCfg?.inspect?.<number>('maxPokemon');
-        const legacyVal = legacyInspected?.workspaceFolderValue
-            ?? legacyInspected?.workspaceValue
-            ?? legacyInspected?.globalValue;
-        if (isFiniteNumber(legacyVal)) {
-            raw = legacyVal;
-        }
+    if (hasExplicit) {
+        return config.get<T>(key, fallback);
     }
+    const legacyCfg = vscode.workspace.getConfiguration?.('pokemon-pets');
+    const legacyInspected = legacyCfg?.inspect?.<T>(key);
+    const legacyVal = legacyInspected?.workspaceFolderValue
+        ?? legacyInspected?.workspaceValue
+        ?? legacyInspected?.globalValue;
+    return legacyVal !== undefined ? legacyVal : config.get<T>(key, fallback);
+}
+
+/** Reads and sanitizes the maxPokemon setting (inherits legacy pokemon-pets.maxPokemon if unset). */
+function readMaxPokemon(): number {
+    const raw = readWpokemonSetting<number>('maxPokemon', DEFAULT_MAX_POKEMONS);
     if (!isFiniteNumber(raw)) { return DEFAULT_MAX_POKEMONS; }
     return Math.min(HARD_CAP_POKEMONS, Math.max(1, Math.floor(raw)));
 }
@@ -644,11 +647,11 @@ async function watchGitActivity(context: vscode.ExtensionContext): Promise<void>
 function initGame(): void {
     sendSpriteUriOverrides();
     webview.postMessage({ type: 'session_state', readOnly: !canEditGame() });
-    webview.postMessage({ type: 'background', value: config.get('background') });
-    webview.postMessage({ type: 'scale', value: config.get('scale') });
-    webview.postMessage({ type: 'menu_scale', value: config.get('menuScale') });
-    webview.postMessage({ type: 'filter', value: config.get('filter') });
-    webview.postMessage({ type: 'wild_pokemons', value: config.get('wild') });
+    webview.postMessage({ type: 'background', value: readWpokemonSetting('background', 'Pokemon_grass') });
+    webview.postMessage({ type: 'scale', value: readWpokemonSetting('scale', 'default') });
+    webview.postMessage({ type: 'menu_scale', value: readWpokemonSetting('menuScale', 'default') });
+    webview.postMessage({ type: 'filter', value: readWpokemonSetting('filter', 'none') });
+    webview.postMessage({ type: 'wild_pokemons', value: readWpokemonSetting('wild', true) });
     // The extension owns the item catalog - the webview merges prices/names so
     // both sides can never disagree about what an item costs.
     webview.postMessage({
