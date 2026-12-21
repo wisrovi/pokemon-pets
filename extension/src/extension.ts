@@ -4033,13 +4033,15 @@ export function activate(context: vscode.ExtensionContext): void {
         void context.globalState?.update('wpokemon.legacyImported', true);
         void vscode.window.showInformationMessage('🎉 Welcome to wPokemon! Your farm, decorations, coins, and Pokémon were automatically migrated from Pokemon-Pets.');
     } else if (!context.globalState?.get<boolean>('wpokemon.legacyImported') && findLegacyStorageDir(context.globalStorageUri.fsPath)) {
-        void context.globalState?.update('wpokemon.legacyImported', true);
         void vscode.window.showInformationMessage(
-            'Found an existing Pokemon-Pets (Anasfiguigui) farm with decorations & Pokémon. Import it into wPokemon?',
+            'Found an existing Pokemon-Pets (Anasfiguigui) farm with items, decorations & Pokémon. Import it into wPokemon?',
             'Import Farm Now',
+            'Later',
         ).then(choice => {
             if (choice === 'Import Farm Now') {
                 void vscode.commands.executeCommand('wpokemon.importLegacySave');
+            } else if (choice === 'Later') {
+                void context.globalState?.update('wpokemon.legacyImported', true);
             }
         });
     }
@@ -4496,6 +4498,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
                 saveManager.loadGame();
             }
+            void context.globalState?.update('wpokemon.legacyImported', true);
             ownershipRevision++;
             arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
             webview.postMessage({ type: 'reset' });
