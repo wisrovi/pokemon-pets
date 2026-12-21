@@ -1,0 +1,150 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Divulgación Progresiva Sigilosa en Superposiciones de Escritorio Transparentes: Equilibrio entre Retroalimentación Ambiental y Discreción Laboral\\
+\thanks{Con el apoyo de wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, España \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Los compañeros ambientales de escritorio suelen fracasar en entornos corporativos de ingeniería porque se inician por defecto con elementos visuales de alto contraste y opacidad total que interrumpen videollamadas, programación en pareja y compartición de pantalla. Invertimos este paradigma con un modelo de divulgación progresiva sigilosa (\textit{stealth-first}) implementado en la superposición transparente en Go/Ebitengine de wPokemon (\texttt{arena-native}) y su puente en TypeScript (\texttt{arena-bridge.ts}). Por defecto, los duelos se inicializan con una opacidad de ventana de $0{,}15$, una escala de \textit{sprites} de $0{,}50$ y una transparencia alfa del HUD de $0{,}20$. Los usuarios que desean mayor riqueza visual avanzan progresivamente a lo largo de cinco clics hasta alcanzar la intensidad completa ($1{,}00$), mientras que un sexto clic retorna de forma determinista al modo sigiloso ($0{,}15$), y una carga explícita \texttt{Opacity = 1.0} anula el modo sigiloso para ofrecer visibilidad completa inmediata cuando así se configura. En pruebas de rendimiento en bucle local (\textit{loopback}) y pruebas de \textit{endpoints} en Go, \texttt{hideNativeArena} oculta la superposición en una mediana de $0{,}364\,\text{ms}$ ($p_{95}=1{,}172\,\text{ms}$), \texttt{routeDuel} despacha cargas sigilosas en una mediana de $0{,}663\,\text{ms}$ ($40/40$ enrutadas de forma nativa), las anulaciones de opacidad completa se despachan en una mediana de $0{,}654\,\text{ms}$ y el respaldo sin conexión (\textit{offline fallback}) se ejecuta en $0{,}401\,\text{ms}$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Pantallas Ambientales, Divulgación Progresiva, Interfaces Sigilosas, Superposiciones Transparentes, Discreción Laboral, HCI.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Los desarrolladores de software pasan horas diariamente en sesiones en vivo de compartición de pantalla, revisiones de código y reuniones diarias. Los \textit{widgets} de escritorio estándar y las superposiciones de gamificación para IDE asumen pantallas privadas de un solo usuario y se lanzan a brillo y escala completos \cite{pedreira2015gamification,deterding2011game}. Cuando una batalla animada aparece inesperadamente al $100\%$ de opacidad durante una demostración ante un cliente, el desarrollador sufre fricción social inmediata y pierde la concentración \cite{mark2008cost,parnin2011resumption}.
+
+En lugar de obligar a los usuarios a buscar una casilla de «modo sigiloso» después de que ocurra una interrupción, wPokemon v1.9.3 invierte el estado por defecto: \emph{sigilo primero, revelación bajo demanda}. Cada duelo en superposición comienza de forma ultradiscreta a menos que se revele explícitamente o se anule mediante configuración, alineándose con las heurísticas de pantallas ambientales para ofrecer conciencia periférica sin intrusión visual \cite{mankoff2003heuristic}.
+
+Nuestras contribuciones son:
+\begin{enumerate}
+    \item Una máquina de estados cerrada de divulgación progresiva en 6 clics (\texttt{advanceRevealStep}) que acopla la opacidad de ventana, la escala de \textit{sprites} y el canal alfa del HUD.
+    \item Una anulación explícita no sigilosa (\texttt{Opacity >= 0.99}) y un ocultamiento de pánico de una sola llamada (\texttt{hideNativeArena}) verificados mediante pruebas en Go y Node.js.
+    \item Perfilado de latencia de extremo a extremo del enrutamiento de cargas sigilosas y respaldo determinista sin conexión a lo largo de $101$ despachos medidos.
+\end{enumerate}
+
+\section{Trabajos Relacionados}
+Mankoff et al.\ establecieron directrices heurísticas para pantallas ambientales, enfatizando transiciones discretas y baja distracción periférica \cite{mankoff2003heuristic}. Tanto el modelo de flujo de Csikszentmihalyi \cite{csikszentmihalyi1990flow} como el estudio de productividad de desarrolladores de Meyer et al.\ \cite{meyer2014perceptions} subrayan que las herramientas deben preservar la atención ininterrumpida. Aunque investigaciones previas sobre gamificación evalúan puntos de compromiso \cite{hamari2014does,pedreira2015gamification}, la discreción laboral para superposiciones transparentes de escritorio ha recibido escasa formalización.
+
+\section{Arquitectura Propuesta y Metodología}
+La \Cref{fig:p7_arch} resume las transiciones de estado entre la inicialización sigilosa, los clics progresivos, el ocultamiento de pánico y el reinicio cíclico.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.26\textheight,keepaspectratio]{figures/fig1_stealth_state.pdf}}
+\caption{Máquina de estados de divulgación progresiva sigilosa en \texttt{arena-native}: inicia con opacidad $0{,}15$, revela durante los clics $1\text{--}5$, reinicia en el clic $6$ y se oculta en $0{,}364\,\text{ms}$ mediante \texttt{POST /hide}.}
+\label{fig:p7_arch}
+\end{figure}
+
+\subsection{Interpolación Lineal y Reinicio Cíclico (\texttt{advanceRevealStep})}
+Dado un conteo de clics $c \in \{0,1,2,3,4,5\}$ (con $c > 5$ retornando de forma determinista a $c = 0$) y una escala objetivo acotada $s_{\text{target}} \in [0{,}75;\, 2{,}20]$, el factor de revelación normalizado $t = c / 5{,}0$ controla simultáneamente tres parámetros visuales acoplados:
+\begin{align}
+    \text{scale}(t) &= 0{,}50 + t \cdot (s_{\text{target}} - 0{,}50) \\
+    \text{opacity}(t) &= 0{,}15 + t \cdot (1{,}00 - 0{,}15) \\
+    \alpha_{\text{HUD}}(t) &= 0{,}20 + t \cdot 0{,}80
+\end{align}
+Cuando un usuario configura \texttt{nativeArenaStealth = false} (\texttt{duel.Opacity >= 0.99}), el inicializador establece $c = 5$ de inmediato, de modo que la visibilidad completa requiere cero clics.
+
+\section{Configuración Experimental e Implementación}
+Evaluamos la máquina de estados y el plano de control HTTP utilizando \texttt{papers/\allowbreak paper\_7\_stealth\_progressive\_disclosure/\allowbreak evidencias/\allowbreak bench\_paper7.js} junto con la suite en Go \texttt{TestNativeArenaEndpoints} en \texttt{arena-native}. En primer lugar, verificamos las salidas exactas de \texttt{advanceRevealStep} a lo largo de los clics $0\text{--}6$ ($s_{\text{target}}=1{,}0$). En segundo lugar, medimos la latencia de \texttt{hideNativeArena} ($N=60$ llamadas) y el despacho de cargas sigilosas de \texttt{routeDuel} ($N=40$ llamadas en línea más respaldo sin conexión) sobre HTTP en bucle local en Node.js v22.20.0.
+
+\section{Resultados y Discusión}
+\subsection{Curva de Divulgación Progresiva}
+La \Cref{tab:p7_steps} y la \Cref{fig:p7_curve} documentan cada paso discreto del ciclo de 6 clics. En $c=0$, los \textit{sprites} se renderizan a mitad de escala ($0{,}50$) y $15\%$ de opacidad, manteniendo el texto y los efectos de batalla apenas perceptibles en pantallas compartidas. Cada clic incrementa la opacidad en $+0{,}17$, alcanzando claridad total ($1{,}00$) en $c=5$, antes de que el clic $6$ regrese instantáneamente al modo sigiloso ($c=0$).
+
+\begin{table}[htbp]
+\caption{Planificación de Revelación Progresiva Sigilosa ($s_{\text{target}} = 1{,}0$)}
+\label{tab:p7_steps}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\footnotesize
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Clic Entrada & Paso $c$ & Escala \textit{Sprite} & Opacidad & Alfa HUD \\
+\midrule
+0 (Por defecto) & 0 & 0,50 & 0,15 & 0,20 \\
+1 & 1 & 0,60 & 0,32 & 0,36 \\
+2 & 2 & 0,70 & 0,49 & 0,52 \\
+3 & 3 & 0,80 & 0,66 & 0,68 \\
+4 & 4 & 0,90 & 0,83 & 0,84 \\
+5 (Completo) & 5 & 1,00 & 1,00 & 1,00 \\
+6 (Reinicio) & 0 & 0,50 & 0,15 & 0,20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.26\textheight,keepaspectratio]{figures/fig2_reveal_curve.pdf}}
+\caption{Progresión acoplada de la opacidad de ventana, escala de \textit{sprites} y alfa del HUD a lo largo de los clics $0\text{--}6$ con reinicio cíclico determinista.}
+\label{fig:p7_curve}
+\end{figure}
+
+\subsection{Estudio de Ablación: Sigilo Primero vs.\ Anulación de Opacidad Completa}
+La \Cref{tab:p7_ablation} compara la inicialización sigilosa por defecto frente a la anulación explícita \texttt{Opacity = 1.0} y el respaldo sin conexión. Ambos modos en línea enrutan $40/40$ duelos de forma nativa con una latencia mediana submilisegundo ($0{,}663\,\text{ms}$ en modo sigiloso frente a $0{,}654\,\text{ms}$ con opacidad completa), confirmando que la discreción laboral impone una penalización de enrutamiento nula mientras reduce la huella visual inicial al $15\%$ de opacidad y una escala de \textit{sprites} de $0{,}50$.
+
+\begin{table}[htbp]
+\caption{Ablación de Modos de Inicialización ($N = 40$ En Línea, $1$ Sin Conexión)}
+\label{tab:p7_ablation}
+\centering
+\setlength{\tabcolsep}{1.5pt}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Modo & Opac. Inic. & Escala & Clics & Ruta $p_{50}$ / $p_{95}$ \\
+\midrule
+Sigilo por Defecto & 0,15 & 0,50 & 5 & $0{,}663$ / $1{,}224\,\text{ms}$ \\
+Anulación No Sigilosa & 1,00 & 1,00 & 0 & $0{,}654$ / $0{,}818\,\text{ms}$ \\
+Respaldo Sin Conexión & -- & -- & -- & $0{,}401\,\text{ms}$ (1/1) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Latencia del Plano de Control y Respaldo}
+Las pruebas de \textit{endpoints} en Go (\texttt{TestNativeArenaEndpoints}) pasaron sin caché en $0{,}002\,\text{s}$ (\texttt{bench\_paper7.json}). Sobre HTTP en bucle local, \texttt{hideNativeArena} ocultó las superposiciones activas en $p_{50}=0{,}364\,\text{ms}$ ($\text{media}=0{,}593\,\text{ms}$, $p_{95}=1{,}172\,\text{ms}$, $p_{99}=9{,}557\,\text{ms}$). Por su parte, \texttt{routeDuel} despachó $40/40$ cargas sigilosas en $p_{50}=0{,}663\,\text{ms}$ ($\text{media}=0{,}703\,\text{ms}$, $p_{95}=1{,}224\,\text{ms}$, $p_{99}=1{,}501\,\text{ms}$), $40/40$ cargas no sigilosas en $p_{50}=0{,}654\,\text{ms}$ ($\text{media}=0{,}632\,\text{ms}$, $p_{95}=0{,}818\,\text{ms}$, $p_{99}=0{,}942\,\text{ms}$), y recurrió al ejecutor dentro del jardín en $0{,}401\,\text{ms}$ cuando estaba desconectado ($1/1$ invocado).
+
+\subsection{Amenazas a la Validez}
+Los tiempos sobre HTTP en bucle local aíslan el despacho en el plano de control en lugar de la latencia de repintado del compositor X11/Win32, y la discreción laboral percibida durante videollamadas en vivo queda pendiente de cuantificarse en el estudio longitudinal de cohorte.
+
+\section{Declaración de Disponibilidad de Datos y Código}
+Todo el código fuente, las pruebas en Go y \texttt{bench\_paper7.js} están alojados en \url{https://github.com/wisrovi/pokemon-pets} bajo Licencia Dual (PolyForm Noncommercial / AGPLv3).
+
+\section{Declaración de Impacto Social y Ética}
+Establecer por defecto las superposiciones ambientales a una opacidad de $0{,}15$ protege la privacidad del desarrollador durante comparticiones de pantalla imprevistas, al tiempo que otorga a los usuarios un control explícito y reversible sobre la prominencia visual.
+
+\section{Conclusión y Trabajo Futuro}
+La divulgación progresiva sigilosa combina seguridad laboral a opacidad de $0{,}15$ con un ciclo de revelación de 6 clics y un ocultamiento de pánico submilisegundo ($0{,}364\,\text{ms}$). El trabajo futuro integrará detección automática de aplicaciones de reunión del sistema operativo (p. ej., bloqueos activos de micrófono o captura de pantalla) para fijar automáticamente la opacidad en $0{,}15$.
+
+\section*{Agradecimientos}
+El autor agradece al proyecto \texttt{wisrovi-suit} por el apoyo en las pruebas de superposición multiplataforma.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
