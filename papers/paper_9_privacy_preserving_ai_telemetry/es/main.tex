@@ -1,0 +1,135 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Telemetr\'{\i}a Local de CLI de IA con Preservaci\'on de Privacidad sin Exfiltraci\'on de Prompts: Escaneo Acotado de Metadatos para Flujos de IDE\\
+\thanks{Con el apoyo de wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Espa\~na \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Medir la interacci\'on de los desarrolladores con asistentes locales de codificaci\'on basados en IA (como Claude Code, Codex y Gemini CLI) suele requerir el an\'alisis de extensas transcripciones JSONL, lo que conlleva el riesgo de exfiltraci\'on accidental de c\'odigo fuente propietario o prompts corporativos y genera una sobrecarga lineal de lectura en disco. Presentamos una arquitectura de telemetr\'{\i}a basada en metadatos acotados y contenido cero implementada en wPokemon (\texttt{evaluateLocalAiFocus} y \texttt{KeystrokeFlowTracker}). En lugar de abrir los registros de sesi\'on, nuestro esc\'aner inspecciona el tama\~no y las marcas temporales de modificaci\'on del sistema de archivos mediante \texttt{statSync} sobre un m\'aximo de $40$ entradas de directorio por ra\'{\i}z de asistente, mientras registra la cadencia de escritura en memoria con cero E/S en disco. A trav\'es de $720$ archivos sint\'eticos de sesi\'on de IA ($8{,}41\,\text{MB}$ de registros JSONL), el escaneo acotado de metadatos se ejecuta en una media de $647{,}84\,\mu\text{s}$ ($p_{95}=692{,}05\,\mu\text{s}$), logrando una aceleraci\'on de $63{,}11\times$ respecto al an\'alisis completo de JSONL ($40.884{,}45\,\mu\text{s}$) y una aceleraci\'on de $2{,}71\times$ respecto a \texttt{statSync} no acotado ($1.755{,}22\,\mu\text{s}$), leyendo $0$ bytes de contenido de prompts. En memoria, \texttt{KeystrokeFlowTracker} eval\'ua $10.000$ ventanas deslizantes en una media de $0{,}52\,\mu\text{s}$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Telemetr\'{\i}a con Preservaci\'on de Privacidad, Asistentes de Codificaci\'on IA, Metadatos del Sistema de Archivos, Flujo del Desarrollador, Cero Exfiltraci\'on, Visual Studio Code.
+\end{IEEEkeywords}
+
+\section{Introducci\'on}
+Los ingenieros de software modernos alternan cada vez m\'as entre la edici\'on manual y los agentes de codificaci\'on basados en IA en terminal. Las suites de productividad que desean reconocer las sesiones de ingenier\'{\i}a asistidas por IA enfrentan un riesgo agudo de privacidad: las transcripciones de sesi\'on bajo \texttt{\textasciitilde/.claude/projects}, \texttt{\textasciitilde/.codex/sessions} y \texttt{\textasciitilde/.gemini/antigravity-cli/brain} contienen fragmentos de c\'odigo propietario en bruto, esquemas internos de API y prompts sensibles. Leer o subir esos archivos para telemetr\'{\i}a vulnera los l\'{\i}mites empresariales de gobernanza de datos.
+
+Incluso cuando el procesamiento permanece local, analizar registros JSONL de varios megabytes en cada ciclo del IDE desperdicia ciclos de CPU y provoca lecturas de disco innecesarias que degradan la capacidad de respuesta del editor \cite{mark2008cost,parnin2011resumption}. Abordamos ambos problemas desacoplando la estimaci\'on de actividad de la inspecci\'on de contenido:
+\begin{enumerate}
+    \item \textbf{Escaneo de Metadatos sin Contenido (\texttt{evaluateLocalAiFocus}):} Lee \'unicamente \texttt{st.size} y \texttt{st.mtimeMs} mediante \texttt{fs.statSync}, sin invocar nunca \texttt{fs.readFileSync} sobre ninguna transcripci\'on.
+    \item \textbf{L\'{\i}mite de Entradas por Directorio:} Acota la iteraci\'on de \texttt{readdirSync} a \texttt{entries.slice(0, 40)} por ra\'{\i}z de IA, manteniendo la latencia de escaneo por debajo del milisegundo independientemente del crecimiento hist\'orico de los registros.
+    \item \textbf{Tope Diario Idempotente:} Otorga como m\'aximo $+150$ monedas una vez por d\'{\i}a UTC (\texttt{lastClaimedDay !== todayKey}) al alcanzar $64\,\text{KB}$ ($\approx 16.384$ tokens), evitando la acumulaci\'on ilimitada de recompensas.
+    \item \textbf{Seguimiento de Flujo en Memoria (\texttt{KeystrokeFlowTracker}):} Calcula la velocidad de escritura en ventana deslizante en RAM con cero escrituras en disco.
+\end{enumerate}
+
+\section{Trabajos Relacionados}
+Meyer et al.\ demostraron que los desarrolladores equiparan la productividad con el progreso sostenido y la baja interrupci\'on \cite{meyer2014perceptions}, reforzando el modelo de Flujo de Csikszentmihalyi \cite{csikszentmihalyi1990flow}. Mark et al.\ y Parnin y Rugaber cuantificaron el elevado coste cognitivo de las interrupciones durante las tareas de programaci\'on \cite{mark2008cost,parnin2011resumption}. Revisiones sistem\'aticas sobre gamificaci\'on en ingenier\'{\i}a de software \cite{pedreira2015gamification} se\~nalan que los recolectores de telemetr\'{\i}a suelen recopilar trazas conductuales en exceso. Al restringir la recolecci\'on a conteos de bytes del sistema de archivos y contadores de pulsaciones en memoria, nuestro enfoque elimina por dise\~no la filtraci\'on de prompts.
+
+\section{Arquitectura Propuesta y Metodolog\'{\i}a}
+La Fig.~\ref{fig:p9_arch} muestra las dos rutas paralelas de telemetr\'{\i}a sin prompts en el host de la extensi\'on.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_privacy_telemetry_arch.pdf}}
+\caption{Arquitectura de telemetr\'{\i}a con preservaci\'on de privacidad: \texttt{evaluateLocalAiFocus} lee \'unicamente metadatos acotados con \texttt{statSync}, mientras que \texttt{KeystrokeFlowTracker} opera estrictamente en RAM.}
+\label{fig:p9_arch}
+\end{figure}
+
+\subsection{Estimaci\'on Acotada de Tokens mediante Metadatos}
+Dado un l\'{\i}mite diario UTC $t_{\text{day}}$, \texttt{evaluateLocalAiFocus} inspecciona los tres directorios candidatos de CLI de IA. Para hasta $40$ entradas por directorio, si $\text{mtimeMs} \ge t_{\text{day}}$, acumula \texttt{st.size} para archivos o un proxy fijo de $8.192$ bytes para subdirectorios. Calcula el porcentaje de enfoque y los tokens estimados como:
+\begin{equation}
+\begin{aligned}
+    \text{focusPct} &= \min\!\left(100,\; \text{round}\!\left(\frac{\text{todayBytes}}{65.536} \times 100\right)\right), \\
+    \hat{T} &= \text{round}\!\left(\frac{\text{todayBytes}}{4}\right).
+\end{aligned}
+\end{equation}
+Dado que el contenido de los archivos nunca se abre, las cadenas de los prompts jam\'as entran en el heap V8 de la extensi\'on.
+
+\subsection{Flujo de Pulsaciones en Ventana Deslizante}
+\texttt{KeystrokeFlowTracker} almacena en b\'ufer los conteos de pulsaciones a lo largo de $P=6$ ventanas deslizantes con umbral $\theta=18$. Al invocar \texttt{evaluateWindow()} se promedia el b\'ufer de ventanas, se establece \texttt{inFlow = true} cuando el \'ultimo conteo o la media m\'ovil alcanza $\theta$, y se escala el multiplicador dentro de $[1{,}5, 3{,}0]$ sin acceder al disco.
+
+\section{Configuraci\'on Experimental e Implementaci\'on}
+Todas las mediciones se ejecutaron en Node.js v22.20.0 sobre los m\'odulos compilados \texttt{extension/out/ai-usage.js} y \texttt{extension/out/flow-tracker.js}. Generamos \'arboles sint\'eticos de espacios de trabajo de IA en cuatro escalas ($20$, $40$, $120$ y $240$ archivos JSONL por directorio, totalizando entre $60$ y $720$ archivos de $11.680$ bytes cada uno). En cada escala ejecutamos $30$ iteraciones comparando (1) escaneo acotado de metadatos (\texttt{slice(0, 40)}), (2) \texttt{statSync} no acotado sobre todas las entradas y (3) an\'alisis completo de JSONL (\texttt{readFileSync} + \texttt{JSON.parse}). Tambi\'en verificamos la idempotencia de recompensas en el mismo d\'{\i}a y evaluamos $10.000$ ejecuciones de \texttt{KeystrokeFlowTracker}.
+
+\section{Resultados y Discusi\'on}
+\subsection{Estudio de Ablaci\'on: Escalado y Exposici\'on de Prompts}
+La Tabla~\ref{tab:p9_scaling} y la Fig.~\ref{fig:p9_scaling} reportan la latencia y la exposici\'on de bytes de prompts en distintos tama\~nos de espacio de trabajo. El an\'alisis completo de JSONL escala linealmente con el tama\~no del directorio, aumentando de $3.986{,}62\,\mu\text{s}$ ($60$ archivos) a $40.884{,}45\,\mu\text{s}$ ($720$ archivos) mientras carga $8.409.600$ bytes ($8{,}02\,\text{MiB}$) de contenido de prompts en memoria. \texttt{statSync} no acotado evita leer el contenido, pero aun as\'{\i} asciende a $1.755{,}22\,\mu\text{s}$ con $720$ archivos. El escaneo acotado de metadatos se mantiene por debajo del milisegundo en $647{,}84\,\mu\text{s}$ ($p_{95}=692{,}05\,\mu\text{s}$), logrando una aceleraci\'on de $63{,}11\times$ frente al an\'alisis JSONL y leyendo $0$ bytes de prompts.
+
+\begin{table}[htbp]
+\caption{Ablaci\'on de Escalado de Telemetr\'{\i}a IA (Latencia Media en $\mu$s)}
+\label{tab:p9_scaling}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+\begin{tabular}[c]{@{}c@{}}Archivos\\Totales\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Acotado\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}No Acotado\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}JSONL Completo\\($\mu$s)\end{tabular} &
+\begin{tabular}[c]{@{}c@{}}Prompts\\Le\'{\i}dos (B)\end{tabular} &
+Aceleraci\'on \\
+\midrule
+60  & 310,45 & 244,29   & 3.986,62  & 700.800   & $12{,}84\times$ \\
+120 & 379,45 & 314,73   & 6.839,27  & 1.401.600 & $18{,}02\times$ \\
+360 & 481,00 & 919,14   & 20.309,90 & 4.204.800 & $42{,}22\times$ \\
+720 & 647,84 & 1.755,22 & 40.884,45 & 8.409.600 & $63{,}11\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_scaling.pdf}}
+\caption{Ablaci\'on de escalado: (a) el escaneo acotado de metadatos permanece por debajo del milisegundo hasta $720$ archivos; (b) cero bytes de prompts entran en memoria.}
+\label{fig:p9_scaling}
+\end{figure}
+
+\subsection{Idempotencia y Sobrecarga del Rastreador de Flujo}
+En la primera evaluaci\'on diaria por encima de $64\,\text{KB}$, \texttt{evaluateLocalAiFocus} otorga $150$ monedas (\texttt{focusPct = 100}, \texttt{buffActive = true}); repetir la llamada en el mismo \texttt{todayKey} devuelve $0$ monedas. A lo largo de $10.000$ evaluaciones de ventana deslizante, \texttt{KeystrokeFlowTracker} promedia $0{,}52\,\mu\text{s}$ ($p_{95}=0{,}73\,\mu\text{s}$, $p_{99}=0{,}77\,\mu\text{s}$) con cero operaciones en disco.
+
+\subsection{Amenazas a la Validez}
+Las heur\'{\i}sticas basadas en tama\~no de bytes ($\text{bytes}/4$) aproximan el volumen de tokens en lugar de conteos exactos de tokenizadores BPE, y el corte de $40$ entradas de \texttt{readdirSync} asume que los archivos de sesi\'on activos aparecen entre las primeras $40$ entradas de directorio devueltas por el sistema de archivos del SO. Si un asistente almacena $>40$ entradas antiguas ordenadas antes del archivo de hoy, los bytes activos podr\'{\i}an subestimarse.
+
+\section{Disponibilidad de Datos y C\'odigo}
+Los m\'odulos fuente (\texttt{extension/src/ai-usage.ts}, \texttt{extension/\allowbreak src/\allowbreak flow-tracker.ts}) y el banco de pruebas (\texttt{evidencias/\allowbreak bench\_paper9.js}) est\'an disponibles en \url{https://github.com/wisrovi/pokemon-pets} bajo Doble Licencia (PolyForm Noncommercial / AGPLv3).
+
+\section{Impacto Social y \'Etica}
+Al prohibir estructuralmente \texttt{fs.readFileSync} sobre las transcripciones de asistentes de IA, la arquitectura elimina la filtraci\'on accidental de secretos o prompts en las cargas \'utiles de telemetr\'{\i}a, preservando al mismo tiempo una motivaci\'on ligera para el desarrollador.
+
+\section{Conclusiones y Trabajo Futuro}
+El escaneo acotado de metadatos del sistema de archivos y las ventanas deslizantes en memoria proporcionan telemetr\'{\i}a de actividad de IA con garant\'{\i}as de privacidad, con una latencia $63{,}11\times$ menor que el an\'alisis JSONL en $720$ archivos y $0$ bytes de prompts le\'{\i}dos. El trabajo futuro ordenar\'a las entradas de directorio por \texttt{mtime} o utilizar\'a eventos de observadores de archivos del SO para garantizar la vigencia m\'as all\'a de $40$ entradas.
+
+\section*{Agradecimientos}
+El autor agradece a los colaboradores de c\'odigo abierto del ecosistema \texttt{wisrovi-suit}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
