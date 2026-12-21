@@ -16,20 +16,68 @@ export interface NativeArenaInstallInfo {
 }
 
 /**
- * Checks whether the optional native Arena overlay binary is running at `baseUrl/health`.
+ * Checks whether the optional native Arena overlay binary is running at `baseUrl/health`
+ * and returns its reported version if available.
  */
-export function checkNativeArenaHealth(baseUrl: string, timeoutMs = 220): Promise<boolean> {
-    if (!baseUrl || !baseUrl.trim()) { return Promise.resolve(false); }
+export function checkNativeArenaHealthInfo(baseUrl: string, timeoutMs = 220): Promise<{ ok: boolean; version?: string }> {
+    if (!baseUrl || !baseUrl.trim()) { return Promise.resolve({ ok: false }); }
     return new Promise(resolve => {
         try {
             const url = new URL('/health', baseUrl.trim());
             const client = url.protocol === 'https:' ? https : http;
             const req = client.get(url, { timeout: timeoutMs }, res => {
-                res.resume();
-                resolve(res.statusCode === 200);
+                const chunks: Buffer[] = [];
+                res.on('data', c => chunks.push(Buffer.from(c)));
+                res.on('end', () => {
+                    if (res.statusCode !== 200) {
+                        resolve({ ok: false });
+                        return;
+                    }
+                    try {
+                        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { ok?: boolean; version?: string };
+                        resolve({ ok: body.ok !== false, version: typeof body.version === 'string' ? body.version : undefined });
+                    } catch {
+                        resolve({ ok: true });
+                    }
+                });
             });
+            req.on('error', () => resolve({ ok: false }));
+            req.on('timeout', () => { req.destroy(); resolve({ ok: false }); });
+        } catch {
+            resolve({ ok: false });
+        }
+    });
+}
+
+/**
+ * Checks whether the optional native Arena overlay binary is running at `baseUrl/health`.
+ */
+export async function checkNativeArenaHealth(baseUrl: string, timeoutMs = 220): Promise<boolean> {
+    const info = await checkNativeArenaHealthInfo(baseUrl, timeoutMs);
+    return info.ok;
+}
+
+/**
+ * Requests a graceful shutdown of an idle Native Arena daemon (`POST /shutdown`)
+ * so an outdated binary can be safely upgraded without interrupting an active duel.
+ */
+export function requestNativeArenaShutdown(baseUrl: string, timeoutMs = 500): Promise<boolean> {
+    if (!baseUrl || !baseUrl.trim()) { return Promise.resolve(false); }
+    return new Promise(resolve => {
+        try {
+            const url = new URL('/shutdown', baseUrl.trim());
+            const client = url.protocol === 'https:' ? https : http;
+            const req = client.request(
+                url,
+                { method: 'POST', timeout: timeoutMs, headers: { 'Content-Length': 0 } },
+                res => {
+                    res.resume();
+                    resolve((res.statusCode ?? 500) >= 200 && (res.statusCode ?? 500) < 300);
+                },
+            );
             req.on('error', () => resolve(false));
             req.on('timeout', () => { req.destroy(); resolve(false); });
+            req.end();
         } catch {
             resolve(false);
         }
@@ -242,6 +290,8 @@ export interface EnsureNativeArenaOptions {
     expectedVersion?: string;
     minBinaryBytes?: number;
     healthFn?: (url: string) => Promise<boolean>;
+    healthInfoFn?: (url: string) => Promise<{ ok: boolean; version?: string }>;
+    shutdownFn?: (url: string) => Promise<boolean>;
     downloadFn?: (url: string) => Promise<Buffer>;
     spawnFn?: (binPath: string, args: string[]) => void;
     logFn?: (msg: string) => void;
@@ -281,9 +331,25 @@ export function ensureNativeArenaRunning(opts: EnsureNativeArenaOptions): Promis
     if (existing) { return existing; }
 
     const task = (async (): Promise<EnsureNativeArenaResult> => {
-        const healthFn = opts.healthFn ?? checkNativeArenaHealth;
+        const healthFn = opts.healthFn ?? (opts.healthInfoFn
+            ? (async (u: string) => (await opts.healthInfoFn!(u)).ok)
+            : checkNativeArenaHealth);
         try {
-            if (await healthFn(key)) {
+            let isRunning = false;
+            if (opts.healthFn) {
+                isRunning = await opts.healthFn(key);
+            } else {
+                const hInfo = await (opts.healthInfoFn ?? checkNativeArenaHealthInfo)(key);
+                isRunning = hInfo.ok;
+                if (isRunning && opts.expectedVersion && opts.autoDownload && hInfo.version !== opts.expectedVersion) {
+                    const shut = await (opts.shutdownFn ?? requestNativeArenaShutdown)(key);
+                    if (shut) {
+                        await new Promise(r => setTimeout(r, 250));
+                        isRunning = false;
+                    }
+                }
+            }
+            if (isRunning) {
                 return { status: 'already_running' };
             }
 
