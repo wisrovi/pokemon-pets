@@ -1,0 +1,147 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Stealth-First Progressive Disclosure in Transparent Desktop Overlays: Balancing Ambient Feedback and Workplace Discretion\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Desktop ambient companions often fail in corporate engineering environments because they default to high-contrast, full-opacity visuals that disrupt video calls, pair programming, and screen sharing. We invert this paradigm with a stealth-first progressive disclosure model implemented in wPokemon's transparent Go/Ebitengine overlay (\texttt{arena-native}) and TypeScript bridge (\texttt{arena-bridge.ts}). By default, duels initialize at $0.15$ window opacity, $0.50$ sprite scale, and $0.20$ HUD alpha. Users who want richer visuals step progressively across five clicks up to full intensity ($1.00$), while a sixth click wraps deterministically back to stealth ($0.15$), and an explicit \texttt{Opacity = 1.0} payload overrides to immediate full visibility when configured. In loopback benchmarks and Go endpoint tests, \texttt{hideNativeArena} dismisses the overlay in $0.364\,\text{ms}$ median ($p_{95}=1.172\,\text{ms}$), \texttt{routeDuel} dispatches stealth payloads in $0.663\,\text{ms}$ median ($40/40$ routed natively), full-opacity overrides dispatch in $0.654\,\text{ms}$ median, and offline fallback executes in $0.401\,\text{ms}$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Ambient Displays, Progressive Disclosure, Stealth Interfaces, Transparent Overlays, Workplace Discretion, HCI.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Software developers spend hours daily in live screen-sharing sessions, code reviews, and stand-ups. Standard desktop widgets and IDE gamification overlays assume private single-user screens and launch at full brightness and scale \cite{pedreira2015gamification,deterding2011game}. When an animated battle unexpectedly pops up at $100\%$ opacity during a client demo, the developer suffers immediate social friction and loses focus \cite{mark2008cost,parnin2011resumption}.
+
+Instead of forcing users to hunt for a "stealth" checkbox after an interruption occurs, wPokemon v1.9.3 inverts the default state: \emph{stealth-first, reveal-on-demand}. Every overlay duel starts ultra-discreetly unless explicitly revealed or overridden via configuration, aligning with ambient display heuristics for peripheral awareness without visual intrusion \cite{mankoff2003heuristic}.
+
+Our contributions are:
+\begin{enumerate}
+    \item A closed-form 6-click progressive disclosure state machine (\texttt{advanceRevealStep}) coupling window opacity, sprite scale, and HUD alpha.
+    \item An explicit non-stealth override (\texttt{Opacity >= 0.99}) and single-call panic dismissal (\texttt{hideNativeArena}) verified by Go and Node.js tests.
+    \item End-to-end latency profiling of stealth-payload routing and deterministic offline fallback across $101$ measured dispatches.
+\end{enumerate}
+
+\section{Related Work}
+Mankoff et al.\ established heuristic guidelines for ambient displays, emphasizing unobtrusive transitions and low peripheral distraction \cite{mankoff2003heuristic}. Csikszentmihalyi's flow model \cite{csikszentmihalyi1990flow} and Meyer et al.'s developer productivity study \cite{meyer2014perceptions} both underscore that tools must preserve uninterrupted attention. While prior gamification research evaluates engagement points \cite{hamari2014does,pedreira2015gamification}, workplace discretion for transparent desktop overlays has received little formalization.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p7_arch} summarizes the state transitions between stealth initialization, progressive clicks, panic hiding, and wrap-around reset.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.26\textheight,keepaspectratio]{figures/fig1_stealth_state.pdf}}
+\caption{Stealth-first progressive disclosure state machine in \texttt{arena-native}: starts at $0.15$ opacity, reveals over clicks $1\text{--}5$, wraps at click $6$, and hides in $0.364\,\text{ms}$ via \texttt{POST /hide}.}
+\label{fig:p7_arch}
+\end{figure}
+
+\subsection{Linear Interpolation and Wrap-Around (\texttt{advanceRevealStep})}
+Given click count $c \in \{0,1,2,3,4,5\}$ (with $c > 5$ wrapping deterministically to $c = 0$) and bounded target scale $s_{\text{target}} \in [0.75, 2.20]$, the normalized reveal factor $t = c / 5.0$ drives three coupled visual parameters simultaneously:
+\begin{align}
+    \text{scale}(t) &= 0.50 + t \cdot (s_{\text{target}} - 0.50) \\
+    \text{opacity}(t) &= 0.15 + t \cdot (1.00 - 0.15) \\
+    \alpha_{\text{HUD}}(t) &= 0.20 + t \cdot 0.80
+\end{align}
+When a user configures \texttt{nativeArenaStealth = false} (\texttt{duel.Opacity >= 0.99}), the initializer sets $c = 5$ immediately so full visibility requires zero clicks.
+
+\section{Experimental Setup and Implementation}
+We evaluated the state machine and HTTP control plane using \texttt{papers/\allowbreak paper\_7\_stealth\_progressive\_disclosure/\allowbreak evidencias/\allowbreak bench\_paper7.js} alongside the Go suite \texttt{TestNativeArenaEndpoints} in \texttt{arena-native}. First, we verified the exact outputs of \texttt{advanceRevealStep} across clicks $0\text{--}6$ ($s_{\text{target}}=1.0$). Second, we measured \texttt{hideNativeArena} latency ($N=60$ calls) and \texttt{routeDuel} stealth-payload dispatch ($N=40$ online calls plus offline fallback) over loopback HTTP on Node.js v22.20.0.
+
+\section{Results and Discussion}
+\subsection{Progressive Disclosure Curve}
+\Cref{tab:p7_steps} and \Cref{fig:p7_curve} document every discrete step of the 6-click cycle. At $c=0$, sprites render at half scale ($0.50$) and $15\%$ opacity, keeping text and battle effects barely perceptible on shared screens. Each click increments opacity by $+0.17$, reaching full clarity ($1.00$) at $c=5$, before click $6$ snaps instantaneously back to stealth ($c=0$).
+
+\begin{table}[htbp]
+\caption{Stealth-First Progressive Reveal Schedule ($s_{\text{target}} = 1.0$)}
+\label{tab:p7_steps}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Input Click & Effective Step $c$ & Sprite Scale & Opacity & HUD Alpha \\
+\midrule
+0 (Default) & 0 & 0.50 & 0.15 & 0.20 \\
+1 & 1 & 0.60 & 0.32 & 0.36 \\
+2 & 2 & 0.70 & 0.49 & 0.52 \\
+3 & 3 & 0.80 & 0.66 & 0.68 \\
+4 & 4 & 0.90 & 0.83 & 0.84 \\
+5 (Full) & 5 & 1.00 & 1.00 & 1.00 \\
+6 (Wrap) & 0 & 0.50 & 0.15 & 0.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.26\textheight,keepaspectratio]{figures/fig2_reveal_curve.pdf}}
+\caption{Coupled progression of window opacity, sprite scale, and HUD alpha across clicks $0\text{--}6$ with deterministic wrap-around.}
+\label{fig:p7_curve}
+\end{figure}
+
+\subsection{Ablation Study: Stealth-First vs.\ Full-Opacity Override}
+\Cref{tab:p7_ablation} compares the default stealth-first initialization against the explicit \texttt{Opacity = 1.0} override and offline fallback. Both online modes route $40/40$ duels natively at sub-millisecond median latency ($0.663\,\text{ms}$ stealth vs.\ $0.654\,\text{ms}$ full-opacity), confirming that workplace discretion imposes zero routing penalty while reducing initial visual footprint to $15\%$ opacity and $0.50$ sprite scale.
+
+\begin{table}[htbp]
+\caption{Initialization Mode Ablation ($N = 40$ Online, $1$ Offline)}
+\label{tab:p7_ablation}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Mode & Init Opacity & Scale & Clicks to Full & Route $p_{50}$ / $p_{95}$ \\
+\midrule
+Stealth-First Default & 0.15 & 0.50 & 5 & $0.663$ / $1.224\,\text{ms}$ \\
+Non-Stealth Override & 1.00 & 1.00 & 0 & $0.654$ / $0.818\,\text{ms}$ \\
+Offline Fallback & -- & -- & -- & $0.401\,\text{ms}$ (1/1) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Control-Plane Latency and Fallback}
+Go endpoint tests (\texttt{TestNativeArenaEndpoints}) passed uncached in $0.002\,\text{s}$ (\texttt{bench\_paper7.json}). Over loopback HTTP, \texttt{hideNativeArena} dismissed active overlays in $p_{50}=0.364\,\text{ms}$ ($mean=0.593\,\text{ms}$, $p_{95}=1.172\,\text{ms}$, $p_{99}=9.557\,\text{ms}$). Meanwhile, \texttt{routeDuel} dispatched $40/40$ stealth payloads in $p_{50}=0.663\,\text{ms}$ ($mean=0.703\,\text{ms}$, $p_{95}=1.224\,\text{ms}$, $p_{99}=1.501\,\text{ms}$), $40/40$ non-stealth payloads in $p_{50}=0.654\,\text{ms}$ ($mean=0.632\,\text{ms}$, $p_{95}=0.818\,\text{ms}$, $p_{99}=0.942\,\text{ms}$), and fell back to the in-garden runner in $0.401\,\text{ms}$ when offline ($1/1$ invoked).
+
+\subsection{Threats to Validity}
+Loopback HTTP timings isolate control-plane dispatch rather than X11/Win32 compositor repaint latency, and perceived workplace discretion during live video calls remains to be quantified in the longitudinal cohort study.
+
+\section{Data and Code Availability Statement}
+All source code, Go tests, and \texttt{bench\_paper7.js} are hosted at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics Statement}
+Defaulting ambient overlays to $0.15$ opacity protects developer privacy during unplanned screen shares while giving users explicit, reversible control over visual prominence.
+
+\section{Conclusion and Future Work}
+Stealth-first progressive disclosure combines $0.15$-opacity workplace safety with a 6-click reveal cycle and sub-millisecond panic hiding ($0.364\,\text{ms}$). Future work will integrate automatic OS meeting-app detection (e.g., active microphone/screen-capture locks) to clamp opacity at $0.15$ automatically.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for cross-platform overlay testing support.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
