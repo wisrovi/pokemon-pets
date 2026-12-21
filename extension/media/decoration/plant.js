@@ -293,8 +293,9 @@ class Plant extends GameObject {
 
         super.draw(ctx, options);
 
-        // Add a subtle glow when ripe
-        if (this.#phase >= Plant.#RIPE_PHASE && Game.frames % 40 < 20) {
+        // Show ripe harvest indicator only on hover or in Decor mode so gardens remain visually clean
+        const isHovered = typeof Cursor !== 'undefined' && Cursor.posScaled && this.isPosInBounds(Cursor.posScaled);
+        if (this.#phase >= Plant.#RIPE_PHASE && (isHovered || Game.isAction(Action.DECOR)) && Game.frames % 40 < 20) {
             const drawPos = options.pos ?? this.pos;
             ctx.save();
             ctx.globalAlpha = 0.3;
