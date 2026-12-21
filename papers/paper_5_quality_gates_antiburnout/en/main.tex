@@ -1,0 +1,124 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Quality-Weighted Passive Gamification and Anti-Burnout Guardrails in IDEs: Integrating Terminal Quality Gates into Developer Telemetry\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Rewarding raw commit or keystroke counts inside an Integrated Development Environment (IDE) triggers Goodhart's Law: developers can game metrics with trivial commits or overwork without taking restorative breaks. We present a quality-weighted passive telemetry architecture in wPokemon v1.9.3 that couples non-intrusive terminal stream parsing (\texttt{QualityGatesObserver}), cooldown-bounded duel charging (\texttt{ArenaChargeTracker}), and an anti-burnout rest detector (\texttt{AntiBurnoutRestTracker}). Across $N=10{,}000$ terminal and static gate evaluations on Node.js v22, command-outcome parsing executes in $0.427\,\mu\text{s}$ mean ($p_{95}=0.485\,\mu\text{s}$), forbidden-bypass scanning in $1.140\,\mu\text{s}$, and floating-requirement checks in $1.217\,\mu\text{s}$. In a 120-commit spam ablation over 60 minutes, cooldown guardrails suppress $90.00\%$ of inflated charge ($240$ vs.\ $2{,}400$) and cut spurious duels from $24$ to $2$, while a 71-minute quality-gated session with a 6-minute break accumulates $594$ charge ($5$ duels) and unlocks the passive \texttt{rested} defender buff.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Software Quality Gates, Goodhart's Law, Passive Gamification, Anti-Burnout, Terminal Telemetry, Visual Studio Code.
+\end{IEEEkeywords}
+
+\section{Introduction}
+When productivity tools measure volume alone, metrics quickly cease to reflect engineering quality---a classic manifestation of Goodhart's Law \cite{strathern1997improving}. Counting raw file saves or Git commits encourages fragmented micro-commits, ignores linter or test failures, and silently rewards marathon coding sessions without breaks.
+
+Simultaneously, enforcing quality rules through blocking IDE popups destroys developer flow \cite{mark2008cost,parnin2011resumption}. Engineers perceive productivity as uninterrupted progress paired with meaningful feedback \cite{meyer2014perceptions}.
+
+To align motivational telemetry with real code hygiene and sustainable pacing, wPokemon v1.9.3 introduces three passive mechanisms:
+\begin{enumerate}
+    \item \textbf{Terminal Quality Gates (\texttt{QualityGatesObserver}):} Reads VS Code shell execution output streams asynchronously to detect passing tests, coverage $\ge 80\%$, and Pylint scores $\ge 9.3/10$ while penalizing inline lint/security bypasses and unpinned dependencies.
+    \item \textbf{Quality-Weighted Charge (\texttt{ArenaChargeTracker}):} Replaces flat event counters with per-event cooldowns and higher weights for verified lint ($+30$), coverage ($+40$), and clean-refactor ($+35$) gates, capped by a 15-minute global duel cooldown.
+    \item \textbf{Anti-Burnout Guardrail (\texttt{AntiBurnoutRestTracker}):} Requires a genuine $5\text{--}10$ minute break after $\ge 60$ minutes of continuous Flow before granting a passive \texttt{rested} defender buff.
+\end{enumerate}
+
+\section{Related Work}
+Deterding et al.\ defined gamification as applying game elements in non-game contexts \cite{deterding2011game}, while Hamari et al.\ showed that outcomes hinge on domain alignment \cite{hamari2014does}. Pedreira et al.\ mapped software engineering gamification and observed a heavy bias toward raw activity points rather than static-analysis quality \cite{pedreira2015gamification}. Flow theory \cite{csikszentmihalyi1990flow} highlights timely feedback without cognitive intrusion. Unlike prior IDE plugins that count commits blindly, wPokemon weights telemetry by automated quality gates and explicitly rewards rest intervals.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p5_arch} depicts the quality-weighted telemetry pipeline from terminal stream capture to Cloudflare D1 persistence.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_quality_arch.pdf}}
+\caption{Quality-weighted telemetry pipeline: \texttt{QualityGatesObserver} parses terminal streams and feeds cooldown-bounded \texttt{ArenaChargeTracker} and \texttt{AntiBurnoutRestTracker}.}
+\label{fig:p5_arch}
+\end{figure}
+
+\subsection{Static and Terminal Quality Gates}
+\texttt{QualityGatesObserver} evaluates two passive signals. First, on file save, \texttt{countForbiddenBypasses} scans source buffers against nine suppression regexes (e.g., \texttt{\# pylint: disable}, \texttt{\# nosec}, \texttt{\# noqa}, \texttt{\# type: ignore}), while \texttt{countFloatingRequirements} flags unpinned \texttt{requirements.txt} entries. Second, \texttt{parseCommandOutcome} inspects terminal shell output streams for test-suite passes, coverage percentages ($\ge 80\%$), and Pylint scores ($\ge 9.3$). Files exceeding $200$ Python lines or containing bypasses forfeit clean-refactor bonuses.
+
+\subsection{Cooldown-Bounded Charge and Anti-Burnout}
+Each quality event $e$ updates bounded arena charge $Q \in [0, 200]$ only if $t - t_{\text{last}}(e) \ge \Delta_e$:
+\begin{equation}
+    Q_{t} = \min\Big(200,\; Q_{t-1} + \text{round}\big(a_e \cdot \text{clip}(m, 0, 2)\big)\Big)
+\end{equation}
+where $a_{\text{commit}} = 20$ ($\Delta = 5\,\text{min}$) versus $a_{\text{coverage}} = 40$ and $a_{\text{lint}} = 30$. Duels cannot fire faster than $\Delta_{\text{global}} = 15\,\text{min}$. Independently, \texttt{AntiBurnoutRestTracker} tracks continuous Flow duration ($T_{\text{flow}} \ge 60\,\text{min}$) and unlocks the \texttt{rested} buff only once idle break time reaches $T_{\text{break}} \ge 5\,\text{min}$.
+
+\section{Experimental Setup and Implementation}
+All benchmarks ran on Node.js v22.20.0 against the compiled modules in \texttt{extension/out/quality-gates.js} and \texttt{extension/out/arena-charge.js}. We measured $N = 10{,}000$ iterations of \texttt{parseCommandOutcome}, \texttt{countForbiddenBypasses}, and \texttt{countFloatingRequirements}. For the Goodhart spam ablation, we simulated $120$ rapid commits over $60$ minutes ($1$ every $30\,\text{s}$) comparing an unweighted naive counter ($+20$ per commit) against \texttt{ArenaChargeTracker}. Finally, we simulated a $71$-minute sustainable coding session ($65\,\text{min}$ Flow with periodic lint, coverage, and clean-refactor passes) followed by either a $6$-minute break or a $1$-minute pause.
+
+\section{Results and Discussion}
+\subsection{Gate Parser Overhead}
+\Cref{tab:p5_lat} reports per-call execution latency across $10{,}000$ evaluations. All three quality analyzers complete in roughly one microsecond or less at $p_{95}$, ensuring zero observable lag on file saves or terminal stream chunks.
+
+\begin{table}[htbp]
+\caption{Quality Gate Evaluation Latency ($N = 10{,}000$)}
+\label{tab:p5_lat}
+\centering
+\setlength{\tabcolsep}{2.0pt}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Gate Function & Mean ($\mu$s) & $p_{50}$ ($\mu$s) & $p_{95}$ ($\mu$s) & $p_{99}$ ($\mu$s) \\
+\midrule
+\texttt{parseCommandOutcome} & 0.427 & 0.250 & 0.485 & 1.316 \\
+\texttt{countForbiddenBypasses} & 1.140 & 0.902 & 1.487 & 2.555 \\
+\texttt{countFloatingRequirements} & 1.217 & 0.891 & 1.789 & 3.421 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study: Goodhart Spam vs.\ Quality-Weighted Flow}
+\Cref{fig:p5_ablation} contrasts commit-spam exploitation against quality-gated pacing. Without cooldowns, $120$ rapid commits inflate charge to $2{,}400$ and trigger $24$ duels in one hour. With \texttt{ArenaChargeTracker} enabled, accumulated spam charge drops to $240$ ($90.00\%$ suppression) and duels drop to $2$. Conversely, a $71$-minute sustainable session combining Flow ticks with lint, coverage, and clean-refactor passes legitimately earns $594$ charge ($5$ duels). Under \texttt{AntiBurnoutRestTracker}, taking a $6$-minute break after $65$ minutes of Flow triggers \texttt{rested = true}, whereas a $1$-minute pause leaves \texttt{rested = false}.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_quality.pdf}}
+\caption{(a) Arena charge under 120-commit spam (Naive vs.\ Cooldown-Guarded) and a 71-min quality-gated session. (b) Microsecond parser latency.}
+\label{fig:p5_ablation}
+\end{figure}
+
+\subsection{Threats to Validity}
+Our terminal parser relies on regular-expression matching over standard tool outputs (\texttt{pytest}, \texttt{pylint}, \texttt{coverage}); custom CI wrappers that suppress summary lines require adapter patterns. Additionally, the spam ablation models synthetic commit intervals rather than multi-month developer logs.
+
+\section{Data and Code Availability Statement}
+Source code, unit tests, and \texttt{bench\_paper5.js} are hosted at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3). Reproducing \Cref{tab:p5_lat} requires running \texttt{node} on \texttt{papers/\allowbreak paper\_5\_quality\_gates\_antiburnout/\allowbreak evidencias/\allowbreak bench\_paper5.js}.
+
+\section{Broader Impact and Ethics Statement}
+Rewarding verified breaks via \texttt{AntiBurnoutRestTracker} actively discourages unhealthy crunch patterns, while local terminal parsing keeps proprietary build logs on the developer's workstation.
+
+\section{Conclusion and Future Work}
+Integrating terminal quality gates and anti-burnout cooldowns into passive IDE telemetry suppresses $90.00\%$ of commit-spam gaming at sub-microsecond parsing cost. Future work will evaluate team-level boss multipliers persisted in Cloudflare D1 across 4-week cohorts.
+
+\section*{Acknowledgment}
+The author thanks the \texttt{wisrovi-suit} project for QA gate specifications and test infrastructure.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
