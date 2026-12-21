@@ -62,7 +62,7 @@ vi.mock('vscode', () => ({
 
 vi.mock('../webview-provider', () => ({
     WebViewProvider: class {
-        static viewType = 'pokemon-pets';
+        static viewType = 'wpokemon';
         setMessageHandler(handler: any) { ui.onMessage = handler; }
         setVisibilityHandler() {}
         postMessage(message: unknown) { ui.post(message); }
@@ -162,7 +162,7 @@ describe('extension save lifecycle', () => {
         await vi.advanceTimersByTimeAsync(300);
         expect(ui.post).toHaveBeenCalledWith({ type: 'session_state', readOnly: false });
         expect(ui.post).toHaveBeenCalledWith(expect.objectContaining({ type: 'inventory', value: expect.objectContaining({ candy: 12 }) }));
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         await extension.deactivate();
         expect(JSON.parse(fs.readFileSync(file, 'utf8')).autoFeed).toBe(true);
         expect(ui.error).not.toHaveBeenCalled();
@@ -178,9 +178,9 @@ describe('extension save lifecycle', () => {
             rename(source, target);
         });
         extension.activate(context);
-        expect(ui.commands.has('pokemon-pets.toggleAutoFeed')).toBe(true);
+        expect(ui.commands.has('wpokemon.toggleAutoFeed')).toBe(true);
         await vi.advanceTimersByTimeAsync(30_000);
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         await extension.deactivate();
         expect(JSON.parse(fs.readFileSync(file, 'utf8')).autoFeed).toBe(true);
         expect(ui.error).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe('extension save lifecycle', () => {
             if (target === file) { throw Object.assign(new Error('save file denied'), { code: 'EPERM' }); }
             rename(source, target);
         });
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         await vi.advanceTimersByTimeAsync(500);
         expect(ui.error).toHaveBeenCalledWith(expect.stringContaining('could not save your progress'));
         expect(fs.readFileSync(file, 'utf8')).toBe(before);
@@ -219,7 +219,7 @@ describe('extension save lifecycle', () => {
         ui.state.focused = true;
         ui.onWindowState!(ui.state);
         await vi.advanceTimersByTimeAsync(900);
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         await extension.deactivate();
         expect(ui.error).not.toHaveBeenCalled();
         expect(JSON.parse(fs.readFileSync(file, 'utf8')).autoFeed).toBe(true);
@@ -232,7 +232,7 @@ describe('extension save lifecycle', () => {
         ui.quickPick.mockResolvedValue({ index: 0, label: 'Pet 0' });
         let finishInput!: (value: string) => void;
         ui.inputBox.mockImplementation(() => new Promise<string>(resolve => { finishInput = resolve; }));
-        const rename = ui.commands.get('pokemon-pets.renamePet')!();
+        const rename = ui.commands.get('wpokemon.renamePet')!();
         await Promise.resolve();
         expect(ui.inputBox).toHaveBeenCalled();
         otherManager = new SaveManager(folder);
@@ -271,9 +271,9 @@ describe('extension save lifecycle', () => {
         ui.quickPick.mockResolvedValue({ index: 0, label: 'Pet 0' });
         let finishInput!: (value: string) => void;
         ui.inputBox.mockImplementation(() => new Promise<string>(resolve => { finishInput = resolve; }));
-        const rename = ui.commands.get('pokemon-pets.renamePet')!();
+        const rename = ui.commands.get('wpokemon.renamePet')!();
         await Promise.resolve();
-        await ui.commands.get('pokemon-pets.removePet')!();
+        await ui.commands.get('wpokemon.removePet')!();
         ui.post.mockClear();
         finishInput('Wrong pet');
         await rename;
@@ -288,7 +288,7 @@ describe('extension save lifecycle', () => {
         extension.activate(context);
         ui.quickPick.mockResolvedValue({ index: 1, label: 'Pet 1' });
         ui.inputBox.mockResolvedValue('Sparky');
-        await ui.commands.get('pokemon-pets.renamePet')!();
+        await ui.commands.get('wpokemon.renamePet')!();
         await extension.deactivate();
         const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
         expect(saved.pets.map((pet: { name: string }) => pet.name)).toEqual(['Pet 0', 'Sparky']);
@@ -306,7 +306,7 @@ describe('extension save lifecycle', () => {
         fs.writeFileSync(file, '{bad edit');
         ui.post.mockClear();
         ui.sync.mockClear();
-        ui.commands.get('pokemon-pets.reloadSaveFile')!();
+        ui.commands.get('wpokemon.reloadSaveFile')!();
         expect(ui.post).not.toHaveBeenCalledWith({ type: 'reset' });
         await extension.deactivate();
         expect(ui.sync).not.toHaveBeenCalled();
@@ -316,10 +316,10 @@ describe('extension save lifecycle', () => {
     it('shows every existing pet even when the configured limit is smaller', () => {
         writeGame(8);
         extension.activate(context);
-        ui.commands.get('pokemon-pets.reloadSaveFile')!();
+        ui.commands.get('wpokemon.reloadSaveFile')!();
         expect(ui.post.mock.calls.filter(([message]) => message.type === 'spawn_pet')).toHaveLength(8);
         ui.settings.maxPokemon = 1;
-        ui.onConfig!({ affectsConfiguration: (key: string) => ['pokemon-pets', 'pokemon-pets.maxPokemon'].includes(key) });
+        ui.onConfig!({ affectsConfiguration: (key: string) => ['wpokemon', 'wpokemon.maxPokemon'].includes(key) });
         expect(JSON.parse(fs.readFileSync(file, 'utf8')).pets).toHaveLength(8);
     });
 
@@ -345,12 +345,12 @@ describe('extension save lifecycle', () => {
             if (target === file) { throw new Error('disk error'); }
             rename(source, target);
         });
-        await ui.commands.get('pokemon-pets.importSave')!();
+        await ui.commands.get('wpokemon.importSave')!();
         expect(ui.error).toHaveBeenCalledWith(expect.stringContaining('Import failed'));
         expect(ui.info).not.toHaveBeenCalledWith(expect.stringContaining('successfully'));
         expect(ui.post).not.toHaveBeenCalledWith({ type: 'reset' });
         expect(fs.readFileSync(file, 'utf8')).toBe(before);
-        await ui.commands.get('pokemon-pets.exportSave')!();
+        await ui.commands.get('wpokemon.exportSave')!();
         expect(JSON.parse(ui.clipboardWrite.mock.calls.at(-1)![0]).pets).toHaveLength(1);
     });
 
@@ -360,7 +360,7 @@ describe('extension save lifecycle', () => {
         await vi.advanceTimersByTimeAsync(500);
         const before = fs.readFileSync(file, 'utf8');
         ui.clipboardRead.mockResolvedValue('{}');
-        await ui.commands.get('pokemon-pets.importSave')!();
+        await ui.commands.get('wpokemon.importSave')!();
         expect(ui.error).toHaveBeenCalledWith(expect.stringContaining('invalid JSON or format'));
         expect(fs.readFileSync(file, 'utf8')).toBe(before);
     });
@@ -368,7 +368,7 @@ describe('extension save lifecycle', () => {
     it('flushes the latest game and awaits the final Settings Sync backup on shutdown', async () => {
         writeGame();
         extension.activate(context);
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         await extension.deactivate();
         const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
         expect(saved.autoFeed).toBe(true);
@@ -382,7 +382,7 @@ describe('extension save lifecycle', () => {
         extension.activate(context);
         await Promise.resolve();
         expect(ui.sync).toHaveBeenCalledTimes(1);
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         let shutdownDone = false;
         const stopping = extension.deactivate().then(() => { shutdownDone = true; });
         await Promise.resolve();
@@ -401,22 +401,22 @@ describe('extension save lifecycle', () => {
         ui.quickPick.mockResolvedValue({ index: 0, label: 'Pet 0' });
         let finishInput!: (value: string) => void;
         ui.inputBox.mockImplementation(() => new Promise<string>(resolve => { finishInput = resolve; }));
-        const rename = ui.commands.get('pokemon-pets.renamePet')!();
+        const rename = ui.commands.get('wpokemon.renamePet')!();
         await Promise.resolve();
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         let finishSync!: () => void;
         ui.sync.mockImplementationOnce(() => new Promise<void>(resolve => { finishSync = resolve; }));
         const stopping = extension.deactivate();
         await Promise.resolve();
         try {
             const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-            ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+            ui.commands.get('wpokemon.toggleAutoFeed')!();
             const source = path.join(folder, '..', 'example.ts');
             ui.onFileSave!({ uri: { scheme: 'file', fsPath: source, toString: () => source } });
             await ui.onMessage!({ type: 'money_delta', value: 100 });
             finishInput('Too late');
             await rename;
-            await ui.commands.get('pokemon-pets.exportSave')!();
+            await ui.commands.get('wpokemon.exportSave')!();
             expect(JSON.parse(ui.clipboardWrite.mock.calls.at(-1)![0])).toEqual(snapshot);
         } finally {
             finishSync();
@@ -428,7 +428,7 @@ describe('extension save lifecycle', () => {
         writeGame();
         extension.activate(context);
         await vi.advanceTimersByTimeAsync(500);
-        ui.commands.get('pokemon-pets.toggleAutoFeed')!();
+        ui.commands.get('wpokemon.toggleAutoFeed')!();
         let finishSync!: () => void;
         ui.sync.mockImplementationOnce(() => new Promise<void>(resolve => { finishSync = resolve; }));
         const stopping = extension.deactivate();
