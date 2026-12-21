@@ -1,0 +1,122 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Serverless Edge Sync and Conditional ETag 304 Caching on Cloudflare D1: Quota-Safe State Replication for IDE Teams\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Free-tier serverless databases enforce strict daily row-read and write quotas that naive polling loops exhaust within hours. We present the edge synchronization architecture of wPokemon (\texttt{worker/src/index.ts} and \texttt{CloudSyncService}), combining passwordless SHA-256 bearer verification, an in-isolate \texttt{teamVersions} ETag cache serving HTTP \texttt{304 Not Modified} responses with zero database queries, delta-patched cloud save uploads, and per-trainer daily rate limits on Cloudflare D1. In a 100-poll benchmark with 4 mid-run state mutations on Node.js v22.20.0, conditional \texttt{If-None-Match} caching serves $99$ responses as HTTP \texttt{304}, reducing D1 read queries from $716$ to $124$ ($82.68\%$ reduction) and HTTP payload volume from $65{,}440$ bytes to $653$ bytes ($99.00\%$ reduction). Delta cloud save patches shrink upload payloads from $2{,}255$ bytes to $80$ bytes ($96.45\%$ reduction), while server-side rate limiting enforces \texttt{MAX\_EVENTS\_PER\_DAY = 120} by rejecting excess bursts with HTTP \texttt{429}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Serverless Edge Computing, Cloudflare D1, HTTP ETag Caching, Delta Synchronization, Rate Limiting, IDE Extensions.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Distributed developer tools that synchronize team leaderboards, shared milestones, and cloud backups across editor instances face an asymmetric cost problem. Read polls occur far more frequently than actual state mutations. When an IDE extension polls a serverless SQL backend every 15 seconds across dozens of developers, unconditional \texttt{SELECT} queries rapidly exhaust free-tier read quotas even when no teammate has committed code.
+
+Heavyweight distributed consensus or persistent WebSocket brokers introduce operational complexity that solo developers and small engineering teams rarely want to host \cite{lamport1978time,shapiro2011conflict}. Instead, standard HTTP conditional caching \cite{fielding2022rfc9110} paired with delta-state payloads \cite{almeida2018delta} can eliminate redundant database reads while keeping the backend stateless and cheap.
+
+To make team synchronization sustainable on zero-cost serverless infrastructure, wPokemon implements four mechanisms:
+\begin{enumerate}
+    \item \textbf{In-Isolate ETag Fast-Path:} The Cloudflare Worker maintains a per-team version tag in \texttt{teamVersions}. Matching \texttt{If-None-Match} headers return HTTP \texttt{304} immediately without touching D1.
+    \item \textbf{Passwordless SHA-256 Identity:} Trainers authenticate via \texttt{SHA-256(trainerId:token)} computed with Web Crypto (\texttt{crypto.subtle.digest}) and derived automatically from OS username and hostname.
+    \item \textbf{Delta Cloud Save Merging:} \texttt{POST /api/save/sync} accepts partial \texttt{\{ patch \}} objects bounded at $256\,\text{KB}$ (\texttt{262,144} bytes) and merges them server-side into \texttt{cloud\_save\_json}.
+    \item \textbf{Quota-Safe Rate Limiting:} \texttt{rate\_limits} tracks daily event batches per trainer (\texttt{MAX\_EVENTS\_PER\_DAY = 120}) and enforces raid cooldowns (\texttt{900}\,s).
+\end{enumerate}
+
+\section{Related Work}
+Fielding et al.\ standardized strong and weak entity tags (\texttt{ETag}) and \texttt{If-None-Match} semantics in RFC 9110 to avoid transferring unchanged representations \cite{fielding2022rfc9110}. Almeida et al.\ formalized delta-state replication, showing that shipping only mutated state fragments cuts network overhead compared to full-state transfers \cite{almeida2018delta}. Conflict-free replicated data types \cite{shapiro2011conflict} address multi-master divergence, whereas our workload centers on team-scoped aggregation with authoritative SQLite persistence on D1. In software engineering gamification \cite{pedreira2015gamification,meyer2014perceptions}, lightweight telemetry backends must avoid adding latency or hosting overhead to the developer's workflow.
+
+\section{Proposed Architecture and Methodology}
+\Cref{fig:p8_arch} illustrates the request flow between \texttt{CloudSyncService} in the IDE extension host and \texttt{handleWorkerRequest} at the Cloudflare edge.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig1_edge_sync_arch.pdf}}
+\caption{Edge synchronization pipeline: matching \texttt{If-None-Match} headers short-circuit at the Worker isolate (\texttt{304 Not Modified}) with zero D1 reads.}
+\label{fig:p8_arch}
+\end{figure}
+
+\subsection{Conditional ETag Invalidation}
+On \texttt{GET /api/team/sync}, the Worker looks up \texttt{getTeamVersion(teamCode)} in the isolate's \texttt{teamVersions} map. If the client's \texttt{If-None-Match} header matches, the handler immediately returns \texttt{304 Not Modified} with an empty body. Only a cache miss triggers the six D1 queries covering \texttt{team\_bosses}, \texttt{team\_missions}, pending and resolved \texttt{raids}, the top-10 \texttt{trainers} leaderboard, and daily \texttt{tournaments}. Any mutating endpoint (\texttt{/api/auth/register}, \texttt{/api/teams/create}, \texttt{/api/teams/join}, or event batches) invokes \texttt{bumpTeamVersion}, invalidating stale tags.
+
+\subsection{Client Gating, Delta Saves, and Quotas}
+On the client, \texttt{CloudSyncService.pollTeamSync} enforces two pre-flight guards before issuing any network call: the window must be focused or the webview visible, and elapsed time since \texttt{lastPollAt} must exceed \texttt{POLL\_MIN\_INTERVAL\_MS} ($15\,\text{s}$). For cloud persistence, \texttt{POST /api/save/sync} rejects payloads above $262{,}144$ bytes with HTTP \texttt{413} and merges partial \texttt{patch} dictionaries into the stored JSON blob. Finally, \texttt{POST /api/events/batch} queries \texttt{rate\_limits} for \texttt{(trainer\_id, day\_key)} and returns HTTP \texttt{429} once \texttt{event\_count >= 120}.
+
+\section{Experimental Setup and Implementation}
+We benchmarked the exact Worker handler (\texttt{worker/src/index.ts}, bundled via \texttt{esbuild} for Node.js v22.20.0) coupled with the compiled \texttt{CloudSyncService} (\texttt{extension/out/cloud-sync.js}). An instrumented in-memory \texttt{D1DatabaseLike} adapter recorded every \texttt{first()}, \texttt{all()}, and \texttt{run()} call. We evaluated three workloads: (1) a 100-poll synchronization ablation with 4 activity mutations comparing conditional ETag polling against unconditional \texttt{200 OK} polling; (2) full-snapshot vs.\ delta-patch cloud save uploads plus a $270{,}000$-byte overflow test; and (3) a 125-request burst against \texttt{MAX\_EVENTS\_PER\_DAY = 120}.
+
+\section{Results and Discussion}
+\subsection{Ablation Study: Conditional ETag 304 vs.\ Unconditional Polling}
+\Cref{tab:p8_ablation} and \Cref{fig:p8_ablation} summarize the 100-poll ablation. Unconditional polling executes $716$ D1 read queries and transfers $65{,}440$ bytes of JSON. Enabling \texttt{If-None-Match} in \texttt{CloudSyncService} serves $99$ out of $100$ polls as HTTP \texttt{304}, cutting D1 reads to $124$ ($82.68\%$ reduction) and HTTP payload bytes to $653$ ($99.00\%$ reduction). Mean in-process handler latency remains sub-millisecond in both modes ($218.05\,\mu\text{s}$ vs.\ $194.58\,\mu\text{s}$).
+
+\begin{table}[htbp]
+\caption{100-Poll Sync Ablation with 4 Mutations (Node.js v22.20.0)}
+\label{tab:p8_ablation}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Polling Mode & 304 Hits & 200 OK & D1 Reads & Payload (B) & Mean ($\mu$s) \\
+\midrule
+Unconditional (\texttt{200}) & 0 & 100 & 716 & 65,440 & 194.58 \\
+Conditional (ETag) & 99 & 1 & 124 & 653 & 218.05 \\
+\midrule
+\textbf{Reduction} & -- & -- & \textbf{82.68\%} & \textbf{99.00\%} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{figures/fig2_ablation_d1_etag.pdf}}
+\caption{Ablation results: (a) ETag \texttt{304} cuts D1 read queries by $82.68\%$; (b) delta patching shrinks cloud save payloads by $96.45\%$.}
+\label{fig:p8_ablation}
+\end{figure}
+
+\subsection{Delta Cloud Save and Daily Quota Guardrails}
+Uploading a full 6-pet, 24-decoration save requires $2{,}255$ bytes, whereas a delta \texttt{patch} updating money and inventory takes $80$ bytes---a $96.45\%$ payload reduction returning HTTP \texttt{200}. Submitting a $270{,}000$-byte blob triggers HTTP \texttt{413} before any D1 write occurs. Under the 125-request burst test, exactly $120$ requests succeed (\texttt{200 OK}) and the remaining $5$ are rejected (\texttt{429}).
+
+\subsection{Threats to Validity}
+In multi-region edge deployments, Cloudflare Worker isolates do not share a single global \texttt{Map} instance; thus \texttt{teamVersions} acts as a per-isolate soft cache. On cold starts or cross-POP routing, a client falls back cleanly to a single \texttt{200 OK} D1 read and re-establishes its ETag. Our instrumented D1 adapter measures exact SQL statement counts and handler CPU time rather than WAN round-trip latency.
+
+\section{Data and Code Availability}
+The Worker source (\texttt{worker/src/index.ts}), SQLite D1 schema (\texttt{worker/schema.sql}), client sync module (\texttt{extension/src/cloud-sync.ts}), and benchmark script (\texttt{evidencias/\allowbreak bench\_paper8.js}) are publicly available at \url{https://github.com/wisrovi/pokemon-pets} under Dual Licensing (PolyForm Noncommercial / AGPLv3).
+
+\section{Broader Impact and Ethics}
+Passwordless OS-derived authentication removes credential-storage friction but risks collision if two teammates share identical short usernames and hostnames; users can override \texttt{trainerId} in settings. Strict daily caps and $256\,\text{KB}$ payload limits prevent both accidental IDE loops and malicious quota exhaustion on shared serverless tiers.
+
+\section{Conclusion and Future Work}
+Pairing an in-isolate HTTP \texttt{304} fast-path with delta cloud saves and daily D1 rate limits makes multi-developer IDE synchronization viable on free-tier edge infrastructure, cutting D1 reads by $82.68\%$ and polling bandwidth by $99.00\%$. Future work will evaluate Durable Objects for cross-POP ETag invalidation consistency.
+
+\section*{Acknowledgment}
+The author thanks the open-source contributors of the \texttt{wisrovi-suit} ecosystem.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
