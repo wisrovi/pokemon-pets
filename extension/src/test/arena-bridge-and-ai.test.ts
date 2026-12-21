@@ -211,6 +211,27 @@ describe('Arena Bridge, AI Focus Buff, and 18-Type Chart', () => {
                 '1.9.3',
             );
             assert.strictEqual(await hideNativeArena('http://127.0.0.1:47842'), false);
+
+            // Gracefully shuts down and upgrades an outdated running daemon when idle
+            let shutCalled = 0;
+            let liveVer = '1.9.1';
+            const daemonUpRes = await ensureNativeArenaRunning({
+                nativeArenaUrl: 'http://127.0.0.1:47843',
+                autoStart: true,
+                autoDownload: true,
+                expectedVersion: '1.9.3',
+                platform: 'linux',
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+                minBinaryBytes: 64,
+                healthInfoFn: async () => ({ ok: true, version: liveVer }),
+                shutdownFn: async () => { shutCalled++; liveVer = '1.9.3'; return true; },
+                downloadFn: async () => fakeElf,
+                spawnFn: () => { liveVer = '1.9.3'; },
+            });
+            assert.strictEqual(shutCalled, 1);
+            assert.strictEqual(daemonUpRes.status, 'started');
         } finally {
             fs.rmSync(tmpHome, { recursive: true, force: true });
         }
