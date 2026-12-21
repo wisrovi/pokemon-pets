@@ -5,7 +5,7 @@ import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantIns
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
 import { resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 
 function getUiFlags() {
@@ -1327,7 +1327,7 @@ function ensureUnifiedTick(): void {
                         void triggerNativeArenaAutoStart();
                     } else {
                         const url = getNativeArenaUrl();
-                        if (url) { void fetch(`${url.replace(/\/$/, '')}/duel/hide`, { method: 'POST' }).catch(() => {}); }
+                        if (url) { void hideNativeArena(url); }
                     }
                     void vscode.window.showInformationMessage(
                         `🔬 wPokemon Study Phase 2 started! Mode is now: ${res.studyMode === 'baseline' ? 'Control (Baseline)' : 'Normal (wPokemon Active)'}.`,
@@ -3946,6 +3946,7 @@ async function triggerNativeArenaAutoStart(): Promise<void> {
         nativeArenaUrl: getNativeArenaUrl(),
         autoStart: cfg.get<boolean>('nativeArenaAutoStart', true),
         autoDownload: cfg.get<boolean>('nativeArenaAutoDownload', true),
+        expectedVersion: NATIVE_ARENA_EXPECTED_VERSION,
         isBaselineMode: studyManager?.isBaselineMode() ?? false,
         remoteName: (vscode.env as unknown as { remoteName?: string }).remoteName,
         logFn: msg => log(msg),
@@ -4267,7 +4268,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 await webview.refreshViews?.();
                 if (studyManager.isBaselineMode()) {
                     const url = getNativeArenaUrl();
-                    if (url) { void fetch(`${url.replace(/\/$/, '')}/duel/hide`, { method: 'POST' }).catch(() => {}); }
+                    if (url) { void hideNativeArena(url); }
                 }
             }
             if (!studyManager.isBaselineMode()) {
@@ -4379,9 +4380,7 @@ export function activate(context: vscode.ExtensionContext): void {
             clearActiveDuelControls();
             const url = getNativeArenaUrl();
             if (url) {
-                try {
-                    await fetch(new URL('/duel/hide', url).toString(), { method: 'POST' });
-                } catch { /* ignore when binary is offline */ }
+                await hideNativeArena(url);
             }
             webview.postMessage({ type: 'hide_farm_duel' });
         }),
