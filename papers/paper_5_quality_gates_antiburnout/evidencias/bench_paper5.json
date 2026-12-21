@@ -1,0 +1,51 @@
+{
+  "environment": {
+    "node": "v22.20.0"
+  },
+  "gate_latencies": {
+    "parse_command_outcome": {
+      "n": 10000,
+      "mean_us": 0.427,
+      "p50_us": 0.25,
+      "p95_us": 0.485,
+      "p99_us": 1.316
+    },
+    "count_forbidden_bypasses": {
+      "n": 10000,
+      "mean_us": 1.14,
+      "p50_us": 0.902,
+      "p95_us": 1.487,
+      "p99_us": 2.555
+    },
+    "count_floating_requirements": {
+      "n": 10000,
+      "mean_us": 1.217,
+      "p50_us": 0.891,
+      "p95_us": 1.789,
+      "p99_us": 3.421
+    }
+  },
+  "ablation_goodhart_spam_120_commits": {
+    "naive_unweighted": {
+      "total_charge": 2400,
+      "duels_triggered": 24
+    },
+    "wpipe_cooldown_guarded": {
+      "total_charge": 240,
+      "duels_triggered": 2,
+      "charge_suppressed_pct": 90
+    }
+  },
+  "sustainable_quality_session": {
+    "duration_min": 71,
+    "total_charge": 594,
+    "duels_triggered": 5,
+    "anti_burnout_rested_with_6m_break": true,
+    "anti_burnout_rested_with_1m_pause": false,
+    "constants": {
+      "ARENA_GLOBAL_COOLDOWN_MS": 900000,
+      "ANTI_BURNOUT_MIN_FLOW_MS": 3600000,
+      "ANTI_BURNOUT_MIN_BREAK_MS": 300000
+    }
+  }
+}
