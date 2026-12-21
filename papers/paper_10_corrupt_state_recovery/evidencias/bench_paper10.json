@@ -1,0 +1,56 @@
+{
+  "runtime": "v22.20.0",
+  "io_latency_200_cycles": {
+    "atomic_save_game": {
+      "mean_ms": 0.339,
+      "p50_ms": 0.318,
+      "p95_ms": 0.49,
+      "p99_ms": 0.804
+    },
+    "load_and_validate": {
+      "mean_ms": 0.053,
+      "p50_ms": 0.041,
+      "p95_ms": 0.115,
+      "p99_ms": 0.261
+    }
+  },
+  "recovery_matrix": [
+    {
+      "id": "S1_truncated_primary_valid_bak",
+      "recovered": true,
+      "archived_original_count": 1
+    },
+    {
+      "id": "S2_fallback_session_bak",
+      "recovered": true
+    },
+    {
+      "id": "S3_fallback_tmp",
+      "recovered": true
+    },
+    {
+      "id": "S4_anti_downgrade_version_guard",
+      "blocked_downgrade": true
+    },
+    {
+      "id": "S5_external_modification_guard",
+      "write_rejected": true,
+      "disk_preserved": true
+    },
+    {
+      "id": "S6_deterministic_schema_sanitization",
+      "money_clamped": true,
+      "house_repaired": true,
+      "typo_migrated": true,
+      "fake_achievement_stripped": true
+    },
+    {
+      "id": "S7_debounce_coalescing_100_to_1",
+      "mutations": 100,
+      "disk_writes": 1,
+      "final_money": 199,
+      "io_reduction_pct": 99
+    }
+  ],
+  "all_scenarios_passed": true
+}
