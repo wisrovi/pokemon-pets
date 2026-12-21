@@ -35,6 +35,7 @@ type ArenaServer struct {
 	duelGen       uint64
 	duelsReceived int
 	lastSummary   string
+	onShutdown    func()
 }
 
 func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -185,12 +186,33 @@ func (a *ArenaServer) shutdown() {
 	a.activeDuel = nil
 }
 
+func (a *ArenaServer) handleShutdown(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	a.mu.Lock()
+	if a.duelActive {
+		a.mu.Unlock()
+		http.Error(w, "duel active", http.StatusConflict)
+		return
+	}
+	cb := a.onShutdown
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "shuttingDown": true})
+	if cb != nil {
+		go cb()
+	}
+}
+
 func newMux(srv *ArenaServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", srv.handleHealth)
 	mux.HandleFunc("/stats", srv.handleStats)
 	mux.HandleFunc("/duel/start", srv.handleDuelStart)
 	mux.HandleFunc("/duel/hide", srv.handleDuelHide)
+	mux.HandleFunc("/shutdown", srv.handleShutdown)
 	return mux
 }
 
@@ -206,15 +228,18 @@ func main() {
 	srv := &ArenaServer{}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	httpSrv := &http.Server{Addr: addr, Handler: newMux(srv)}
+	srv.onShutdown = func() {
+		srv.shutdown()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = httpSrv.Shutdown(ctx)
+	}
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-sigCh
-		srv.shutdown()
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = httpSrv.Shutdown(ctx)
+		srv.onShutdown()
 	}()
 
 	log.Printf("wPokemon Native Arena v%s listening on http://%s", arenaBinaryVersion, addr)
