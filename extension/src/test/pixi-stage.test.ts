@@ -45,7 +45,7 @@ describe('PixiJS WebGL2 Stage & Camera Zoom Contracts', () => {
         expect(runtimeJs).toContain('static get zoom()');
         expect(baseJs).toContain('Game.zoom');
 
-        expect(pkgJson).toContain('"pokemon-pets.graphicsQuality"');
+        expect(pkgJson).toContain('"wpokemon.graphicsQuality"');
         expect(extTs).toContain('graphicsQuality');
         expect(mainJs).toContain('cinema-mode');
         expect(mainJs).toContain('updateZoomBadge');
