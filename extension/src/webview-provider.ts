@@ -21,8 +21,8 @@ const ARENA_ALLOWED_MESSAGES = new Set([
 
 export class WebViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
 
-    public static readonly viewType = 'pokemon-pets';
-    public static readonly panelViewType = 'pokemon-pets-panel';
+    public static readonly viewType = 'wpokemon';
+    public static readonly panelViewType = 'wpokemon-panel';
 
     private view?: vscode.WebviewView;
     private bottomView?: vscode.WebviewView;
