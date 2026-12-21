@@ -4653,12 +4653,33 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
             }
         })] : []),
-        ...(((vscode.window as unknown as { onDidEndTerminalShellExecution?: (cb: (e: { execution?: { commandLine?: { value?: string } }; exitCode?: number }) => void) => vscode.Disposable }).onDidEndTerminalShellExecution)
-            ? [(vscode.window as unknown as { onDidEndTerminalShellExecution: (cb: (e: { execution?: { commandLine?: { value?: string } }; exitCode?: number }) => void) => vscode.Disposable }).onDidEndTerminalShellExecution(e => {
+        ...(((vscode.window as unknown as {
+            onDidEndTerminalShellExecution?: (cb: (e: {
+                execution?: { commandLine?: { value?: string }; read?: () => AsyncIterable<string> };
+                exitCode?: number;
+            }) => void) => vscode.Disposable;
+        }).onDidEndTerminalShellExecution)
+            ? [(vscode.window as unknown as {
+                onDidEndTerminalShellExecution: (cb: (e: {
+                    execution?: { commandLine?: { value?: string }; read?: () => AsyncIterable<string> };
+                    exitCode?: number;
+                }) => void) => vscode.Disposable;
+            }).onDidEndTerminalShellExecution(async e => {
                 if (!canEditGame()) { return; }
                 const cmd = e.execution?.commandLine?.value ?? '';
                 if (!cmd) { return; }
-                handleGateCommandOutcome(cmd, '', e.exitCode);
+                let outputText = '';
+                if (typeof e.execution?.read === 'function') {
+                    try {
+                        for await (const chunk of e.execution.read()) {
+                            outputText += chunk;
+                            if (outputText.length > 16_384) {
+                                outputText = outputText.slice(-8192);
+                            }
+                        }
+                    } catch { /* ignore unreadable stream */ }
+                }
+                handleGateCommandOutcome(cmd, outputText, e.exitCode);
             })]
             : []),
         ...(vscode.languages?.onDidChangeDiagnostics ? [(() => {
