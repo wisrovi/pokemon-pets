@@ -1,8 +1,0 @@
-.gradle/
-build/
-app/build/
-local.properties
-*.apk
-!wpokemon-android.apk
-*.aab
-video_tmp/
