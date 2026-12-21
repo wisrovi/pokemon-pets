@@ -43,7 +43,7 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
             'loFiBgm',
         ];
         for (const prop of settingsProps) {
-            expect(pkg).toContain(`"pokemon-pets.${prop}"`);
+            expect(pkg).toContain(`"wpokemon.${prop}"`);
             expect(js).toContain(prop);
         }
     });
