@@ -3337,7 +3337,7 @@ function handleBallMouseUp(pos) {
         return;
     }
     //Center the ball horizontally on the click point (x only)
-    Game.ball.moveTo(pos.sub(new Vec2(Math.floor(Game.ball.size.x / 2), 0)));
+    Game.ball.moveTo(pos.sub(new Vec2(Math.floor(Game.ball.size.x / 2), 0)), { ignoreWalls: true });
     Game.ball.setActive(true);
     for (const pokemon of Game.pets) {
         if (typeof pokemon.moveTowardsBall === 'function') {
