@@ -35,7 +35,7 @@ To make team synchronization sustainable on zero-cost serverless infrastructure,
 
 ## II. Related Work
 
-Fielding et al. standardized strong and weak entity tags (`ETag`) and `If-None-Match` semantics in RFC 9110 to avoid transferring unchanged representations [3]. Almeida et al. formalized delta-state replication, showing that shipping only mutated state fragments cuts network overhead compared to full-state transfers [4]. Conflict-free replicated data types [2] address multi-master divergence, whereas our workload centers on team-scoped aggregation with authoritative SQLite persistence on D1. In software engineering gamification [5], [6], lightweight telemetry backends must avoid adding latency or hosting overhead to the developer's workflow.
+Fielding et al. standardized strong and weak entity tags (`ETag`) and `If-None-Match` semantics in RFC 9110 to avoid transferring unchanged representations [3]. Almeida et al. formalized delta-state replication, showing that shipping only mutated state fragments cuts network overhead compared to full-state transfers [4]. Conflict-free replicated data types [2] address multi-master divergence, whereas our workload centers on team-scoped aggregation with authoritative SQLite persistence on D1, complementing prior hybrid LAN-edge synchronization in wPokemon [5]. In software engineering gamification [6], [7], lightweight telemetry backends must avoid adding latency or hosting overhead to the developer's workflow.
 
 ---
 
@@ -123,6 +123,8 @@ The author thanks the open-source contributors of the `wisrovi-suit` ecosystem.
 
 [4] P. S. Almeida, A. Shoker, and C. Baquero, "Delta state replicated data types," *Journal of Parallel and Distributed Computing*, vol. 111, pp. 162–173, 2018.
 
-[5] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in software engineering -- a systematic mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015.
+[5] W. S. Rodriguez Villamizar, "Deterministic leader-follower state locking and hybrid LAN-edge synchronization for multi-instance IDE extensions," wPokemon Technical Series, Paper 2, 2026. [Online]. Available: https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_2_multiwindow_lan_edge_sync
 
-[6] A. N. Meyer, T. Fritz, G. C. Murphy, and T. Zimmermann, "Software developers' perceptions of productivity," in *Proceedings of the 22nd ACM SIGSOFT International Symposium on Foundations of Software Engineering (FSE)*, 2014, pp. 19–29.
+[6] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in software engineering -- a systematic mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015.
+
+[7] A. N. Meyer, T. Fritz, G. C. Murphy, and T. Zimmermann, "Software developers' perceptions of productivity," in *Proceedings of the 22nd ACM SIGSOFT International Symposium on Foundations of Software Engineering (FSE)*, 2014, pp. 19–29.
