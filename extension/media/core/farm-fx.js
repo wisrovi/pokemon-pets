@@ -820,7 +820,7 @@
 
         _renderAmbientDecor(ctx, Game, sw, sh, isNight) {
             if (!Game || Game.isArenaMode || !Array.isArray(Game.decoration)) { return; }
-            if (Game.enableAmbientCritters === false) { return; }
+            if (Game.enableAmbientCritters === false || Game.deepWorkActive) { return; }
             if (typeof Game.isAction === 'function' && typeof Action !== 'undefined' && Game.isAction(Action.DECOR)) { return; }
             const quality = (typeof window !== 'undefined' && window.PixiStage && window.PixiStage.quality) || 'high';
             if (quality === 'low') { return; }
