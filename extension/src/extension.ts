@@ -28,6 +28,8 @@ function getWebviewPreferences() {
         soundSfx: cfg.get<boolean>('soundSfx', false),
         loFiBgm: cfg.get<boolean>('loFiBgm', false),
         graphicsQuality: cfg.get<string>('graphicsQuality', 'high'),
+        enableSparkles: cfg.get<boolean>('enableSparkles', false),
+        enableAmbientCritters: cfg.get<boolean>('enableAmbientCritters', true),
     };
 }
 
@@ -4031,7 +4033,9 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
         || event.affectsConfiguration('wpokemon.gameSpeed')
         || event.affectsConfiguration('wpokemon.soundSfx')
         || event.affectsConfiguration('wpokemon.loFiBgm')
-        || event.affectsConfiguration('wpokemon.graphicsQuality')) {
+        || event.affectsConfiguration('wpokemon.graphicsQuality')
+        || event.affectsConfiguration('wpokemon.enableSparkles')
+        || event.affectsConfiguration('wpokemon.enableAmbientCritters')) {
         webview.postMessage({ type: 'preferences', preferences: getWebviewPreferences() });
     }
     if (event.affectsConfiguration('wpokemon.maxPokemon')) {
@@ -4530,16 +4534,22 @@ export function activate(context: vscode.ExtensionContext): void {
             const legacySave = path.join(legacyDir, 'save.json');
             const legacyPets = path.join(legacyDir, 'pets.json');
             const fsMod = await import('node:fs');
+            const currentSavePath = saveManager.getSavePath();
+            let backupCreated = false;
+            if (fsMod.existsSync(currentSavePath)) {
+                fsMod.copyFileSync(currentSavePath, path.join(context.globalStorageUri.fsPath, 'save.pre-import.json'));
+                backupCreated = true;
+            }
             if (fsMod.existsSync(legacySave)) {
                 saveManager.cancelPendingSave();
                 fsMod.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
-                fsMod.copyFileSync(legacySave, saveManager.getSavePath());
+                fsMod.copyFileSync(legacySave, currentSavePath);
                 saveManager.loadGame();
             } else if (fsMod.existsSync(legacyPets)) {
                 saveManager.cancelPendingSave();
                 fsMod.copyFileSync(legacyPets, path.join(context.globalStorageUri.fsPath, 'pets.json'));
-                if (fsMod.existsSync(saveManager.getSavePath())) {
-                    fsMod.unlinkSync(saveManager.getSavePath());
+                if (fsMod.existsSync(currentSavePath)) {
+                    fsMod.unlinkSync(currentSavePath);
                 }
                 saveManager.loadGame();
             }
@@ -4551,7 +4561,11 @@ export function activate(context: vscode.ExtensionContext): void {
             initGame();
             ensureCalendarMonth();
             evaluateAchievements();
-            void vscode.window.showInformationMessage('✅ Imported your farm, coins, and Pokémon from Pokemon-Pets!');
+            const s = saveManager.save;
+            const backupNote = backupCreated ? ' (Backup: save.pre-import.json)' : '';
+            void vscode.window.showInformationMessage(
+                `✅ Imported ${s.pets.length} Pokémon, ${s.decoration.length} decorations, ${s.plants.length} plants & ${s.money}$ from Pokemon-Pets!${backupNote}`
+            );
         }),
         vscode.commands.registerCommand('wpokemon.openSaveFile', () => {
             vscode.commands.executeCommand('vscode.open', vscode.Uri.file(saveManager.getSavePath()));
