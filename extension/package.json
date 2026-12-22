@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.10.1",
+    "version": "1.11.0",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -128,6 +128,11 @@
                     "type": "boolean",
                     "default": true,
                     "description": "Toggles subtle ambient garden micro-animations (pond fish, butterflies, birds, bushes)."
+                },
+                "wpokemon.deepWorkLock": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatically pauses ambient garden micro-animations during active 25-minute Focus sessions."
                 },
                 "wpokemon.maxPokemon": {
                     "type": "number",
@@ -530,6 +535,10 @@
             {
                 "command": "wpokemon.importLegacySave",
                 "title": "wPokemon: Import Farm from Pokemon-Pets (Anasfiguigui)"
+            },
+            {
+                "command": "wpokemon.exportGardenPng",
+                "title": "wPokemon: Export Garden Snapshot (PNG)"
             }
         ],
         "menus": {
