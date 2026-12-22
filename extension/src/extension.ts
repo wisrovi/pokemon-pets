@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
-import { BallTier, CapturedBall, Decoration, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature } from './models';
+import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, PRISMATIC_BALL_SPRITE_COIN_COST, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature, resolveEpicShinyCapture } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
 import { resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
@@ -683,7 +683,8 @@ function initGame(): void {
     webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
     webview.postMessage({ type: 'houses', value: saveManager.save.houses });
     webview.postMessage({ type: 'gyms', value: saveManager.save.gyms });
-    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+    webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
     refreshNativeArenaStatus();
@@ -1421,7 +1422,7 @@ function handleWildPokemonCaught(): void {
 }
 
 function parseBallType(raw: unknown): BallTier {
-    return raw === 'great' || raw === 'ultra' || raw === 'master' ? raw : 'poke';
+    return raw === 'great' || raw === 'ultra' || raw === 'master' || raw === 'prismatic' ? raw : 'poke';
 }
 
 function handleCapturePet(message: any): void {
@@ -1456,11 +1457,24 @@ function handleCaptureWildPokemon(message: any): void {
 
     const x = isFiniteNumber(message.x) ? Math.max(0, Math.round(message.x)) : 40;
     const y = isFiniteNumber(message.y) ? Math.max(0, Math.round(message.y)) : 40;
-    const ballType = parseBallType(message.ballType);
-    const friendshipBonus = ballType === 'master' ? 60 : ballType === 'ultra' ? 30 : ballType === 'great' ? 15 : 0;
-    const shinyOdds = ballType === 'master' ? 2 / 64 : 1 / 64;
-    const titleName = rawSpecie.charAt(0).toUpperCase() + rawSpecie.slice(1).toLowerCase();
-    const spriteName = rawSpecie.toLowerCase().replaceAll(' ', '_');
+    let ballType = parseBallType(message.ballType);
+    if (ballType === 'prismatic') {
+        const owned = Math.max(0, Math.floor(saveManager.save.prismaticBalls ?? 0));
+        if (owned > 0) {
+            saveManager.save.prismaticBalls = owned - 1;
+            webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls });
+        } else {
+            ballType = 'poke';
+            webview.postMessage({ type: 'show_message', text: `No Prismatic Balls left (${PRISMATIC_BALL_SPRITE_COIN_COST} Sprite Coins each) — used a Poké Ball!` });
+        }
+    }
+    const friendshipBonus = ballType === 'prismatic' ? 80 : ballType === 'master' ? 60 : ballType === 'ultra' ? 30 : ballType === 'great' ? 15 : 0;
+    const { isEpicShiny } = resolveEpicShinyCapture(ballType);
+    const chosenSpecie = isEpicShiny
+        ? EPIC_LEGENDARY_SPECIES[Math.floor(Math.random() * EPIC_LEGENDARY_SPECIES.length)]
+        : rawSpecie;
+    const titleName = chosenSpecie.charAt(0).toUpperCase() + chosenSpecie.slice(1).toLowerCase();
+    const spriteName = chosenSpecie.toLowerCase().replaceAll(' ', '_');
     const newPet: Pet = {
         name: titleName,
         specie: titleName,
@@ -1473,7 +1487,7 @@ function handleCaptureWildPokemon(message: any): void {
         stamina: 50,
         friendship: 70 + friendshipBonus,
         nature: PET_NATURES[Math.floor(Math.random() * PET_NATURES.length)],
-        isShiny: Math.random() < shinyOdds,
+        isShiny: isEpicShiny,
     };
 
     const ball: CapturedBall = {
@@ -1487,7 +1501,12 @@ function handleCaptureWildPokemon(message: any): void {
     saveManager.scheduleSave();
 
     webview.postMessage({ type: 'captured_balls', value: saveManager.save.capturedBalls });
-    webview.postMessage({ type: 'show_message', text: `Caught wild ${titleName} in a Poké Ball!` });
+    webview.postMessage({
+        type: 'show_message',
+        text: isEpicShiny
+            ? `✨ EPIC SHINY CATCH! Caught Shiny ${titleName}!`
+            : `Caught wild ${titleName} in a Poké Ball!`,
+    });
 }
 
 function handleSummonCapturedBall(message: any): void {
@@ -1632,10 +1651,10 @@ function handlePetsPlayed(message: any): void {
     checkAndHandleHeldItemEvolution(indexB);
     bumpProgress('playdates');
 
-    // Daycare egg discovery when two high-friendship pets play
+    // Daycare egg discovery when two high-friendship pets play (only when wpokemon.enableEggs is enabled)
     const petA = saveManager.save.pets[indexA];
     const petB = saveManager.save.pets[indexB];
-    if (petA && petB && (petA.friendship ?? 0) >= 150 && (petB.friendship ?? 0) >= 150
+    if (readWpokemonSetting('enableEggs', false) && petA && petB && (petA.friendship ?? 0) >= 150 && (petB.friendship ?? 0) >= 150
         && saveManager.save.eggs.length < 3 && Math.random() < 0.25) {
         const parent = Math.random() < 0.5 ? petA : petB;
         const egg: PokemonEgg = {
@@ -1649,7 +1668,8 @@ function handlePetsPlayed(message: any): void {
         };
         saveManager.save.eggs.push(egg);
         saveManager.scheduleSave();
-        webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+        webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
         webview.postMessage({ type: 'show_message', text: `🥚 ${petA.name} & ${petB.name} found a Pokémon Egg!` });
     }
 }
@@ -1657,6 +1677,10 @@ function handlePetsPlayed(message: any): void {
 const MYSTERY_EGG_SPECIES = ['Eevee', 'Pikachu', 'Charmander', 'Bulbasaur', 'Squirtle', 'Togepi', 'Riolu'];
 
 function handleBuyMysteryEgg(): void {
+    if (!readWpokemonSetting('enableEggs', false)) {
+        webview.postMessage({ type: 'show_message', text: 'Eggs are disabled in Settings (wpokemon.enableEggs).' });
+        return;
+    }
     const cost = 300;
     if (saveManager.save.money < cost) {
         webview.postMessage({ type: 'show_message', text: `Need ${cost}$ for a Mystery Egg!` });
@@ -1683,8 +1707,23 @@ function handleBuyMysteryEgg(): void {
     saveManager.save.eggs.push(egg);
     saveManager.scheduleSave();
     webview.postMessage({ type: 'money', value: saveManager.save.money });
-    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+    webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     webview.postMessage({ type: 'show_message', text: '🥚 Bought a Mystery Egg! Click it to warm & hatch it!' });
+}
+
+function handleBuyPrismaticBall(): void {
+    const coins = Math.max(0, Math.floor(saveManager.save.spriteCoins ?? 0));
+    if (coins < PRISMATIC_BALL_SPRITE_COIN_COST) {
+        webview.postMessage({ type: 'show_message', text: `Need ${PRISMATIC_BALL_SPRITE_COIN_COST} Sprite Coins for a Prismatic Ball!` });
+        return;
+    }
+    saveManager.save.spriteCoins = coins - PRISMATIC_BALL_SPRITE_COIN_COST;
+    saveManager.save.prismaticBalls = Math.max(0, Math.floor(saveManager.save.prismaticBalls ?? 0)) + 1;
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls, select: true });
+    webview.postMessage({ type: 'show_message', text: `💎 Bought Prismatic Ball! (${saveManager.save.prismaticBalls} owned · 1/128 Epic Shiny)` });
 }
 
 function handleWarmEgg(message: any): void {
@@ -1696,7 +1735,8 @@ function handleWarmEgg(message: any): void {
 
     if (egg.steps < egg.requiredSteps) {
         saveManager.scheduleSave();
-        webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+        webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
         return;
     }
 
@@ -1750,7 +1790,8 @@ function handleWarmEgg(message: any): void {
         webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
         webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.name} (stored in Backpack)!` });
     }
-    webview.postMessage({ type: 'eggs', value: saveManager.save.eggs });
+    webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
 }
 
 let lastSparMs = 0;
@@ -3414,6 +3455,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
         webview.postMessage({ type: 'daily_deals', deals: getDailyMerchantDeals() });
     },
     buy_mystery_egg: handleBuyMysteryEgg,
+    buy_prismatic_ball: handleBuyPrismaticBall,
     warm_egg: handleWarmEgg,
     request_layouts: () => sendLayoutsSnapshot(),
     save_layout: handleSaveLayout,
@@ -3961,6 +4003,9 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
     }
     if (event.affectsConfiguration('wpokemon.wild')) {
         webview.postMessage({ type: 'wild_pokemons', value: config.get('wild') });
+    }
+    if (event.affectsConfiguration('wpokemon.enableEggs')) {
+        webview.postMessage({ type: 'eggs', value: config.get<boolean>('enableEggs', false) ? saveManager.save.eggs : [] });
     }
     if (event.affectsConfiguration('wpokemon.telemetry')) {
         telemetry.setEnabled(config.get<boolean>('telemetry', false));
