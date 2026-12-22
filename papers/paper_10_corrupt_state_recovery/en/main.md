@@ -30,7 +30,7 @@ Writing directly via `fs.writeFileSync` truncates the target file before flushin
 
 ## II. Related Work
 
-Pillai et al. demonstrated that application-level crash consistency requires explicit write ordering, atomic rename semantics, and careful recovery paths across file systems [1]. Lamport's ordering principles highlight why concurrent writers must detect stale state before mutating shared storage [4]. Within software engineering tools [5], [2], local persistence engines rarely document deterministic sanitization guarantees; `SaveManager` pairs crash-safe file replacement with strict schema repair.
+Pillai et al. demonstrated that application-level crash consistency requires explicit write ordering, atomic rename semantics, and careful recovery paths across file systems [1]. Lamport's ordering principles highlight why concurrent writers must detect stale state before mutating shared storage [4]. Within software engineering tools [5], [2], local persistence engines rarely document deterministic sanitization guarantees; `SaveManager` pairs crash-safe file replacement with strict schema repair and builds on our multi-window locking architecture [6].
 
 ---
 
@@ -114,3 +114,4 @@ The author thanks the open-source contributors of the `wisrovi-suit` ecosystem.
 3. C. Parnin and S. Rugaber, "Resumption Strategies for Interrupted Programming Tasks," *Software Quality Journal*, vol. 19, no. 1, pp. 5–34, 2011.
 4. L. Lamport, "Time, Clocks, and the Ordering of Events in a Distributed System," *Communications of the ACM*, vol. 21, no. 7, pp. 558–565, 1978.
 5. Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015.
+6. W. S. Rodriguez Villamizar, "Deterministic leader-follower state locking and hybrid LAN-edge synchronization for multi-instance IDE extensions," wPokemon Technical Series, Paper 2, 2026. [Online]. Available: <https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_2_multiwindow_lan_edge_sync>
