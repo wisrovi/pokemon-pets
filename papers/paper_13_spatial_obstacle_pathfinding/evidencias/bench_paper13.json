@@ -1,0 +1,37 @@
+{
+  "runtime": "v22.20.0",
+  "scene": {
+    "total_decorations": 180,
+    "land_obstacles": 144,
+    "water_obstacles": 61,
+    "flying_obstacles": 19,
+    "entities_per_frame": 12,
+    "frames_measured": 100
+  },
+  "ablation_obstacle_caching": {
+    "uncached_per_frame_us": {
+      "mean_us": 577.21,
+      "p50_us": 464.89,
+      "p95_us": 1224.25,
+      "p99_us": 1751.25
+    },
+    "frame_cached_per_frame_us": {
+      "mean_us": 118.33,
+      "p50_us": 111.21,
+      "p95_us": 204.54,
+      "p99_us": 219.43
+    },
+    "calls_uncached": 1200,
+    "calls_cached": 300,
+    "call_reduction_pct": 75,
+    "speedup": 4.88
+  },
+  "astar_200_queries": {
+    "mean_us": 3813.68,
+    "p50_us": 3724.31,
+    "p95_us": 4842.42,
+    "p99_us": 6571.43,
+    "paths_found": 200,
+    "success_rate_pct": 100
+  }
+}
