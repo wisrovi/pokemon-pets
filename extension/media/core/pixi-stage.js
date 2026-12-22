@@ -447,18 +447,8 @@
                     });
                 }
 
-                // Shooting star at night
-                if (sky.night > 0.4 && !this.#shootingStar && Math.random() < 0.005) {
-                    this.#shootingStar = { x: Math.random() * w * 0.7, y: 12 + Math.random() * 24, vx: 5.5, vy: 2.1, life: 1.0 };
-                }
-                if (this.#shootingStar) {
-                    const st = this.#shootingStar;
-                    this.#skyGraphics.moveTo(st.x, st.y).lineTo(st.x - 18, st.y - 7).stroke({ color: 0xffffff, width: 1.8, alpha: st.life });
-                    st.x += st.vx;
-                    st.y += st.vy;
-                    st.life -= 0.045;
-                    if (st.life <= 0) { this.#shootingStar = null; }
-                }
+                // Shooting stars disabled
+                this.#shootingStar = null;
 
                 // Layer 1 Parallax: Distant Mountains
                 this.#skyGraphics.moveTo(0, horizonY + 16);
@@ -478,11 +468,7 @@
             }
 
             for (const s of this.#stars) {
-                s.visible = !inArena && horizonY > 0 && sky.night > 0.3;
-                if (s.visible) {
-                    s.alpha = 0.4 + 0.5 * Math.sin(this.#time * 2.2 + s.userData.phase);
-                    s.x = (s.userData.baseX - camX * 0.04 + w) % w;
-                }
+                s.visible = false;
             }
             for (const c of this.#clouds) {
                 c.visible = !inArena && horizonY > 0;
@@ -601,6 +587,7 @@
                     this.#shadowPool.push(sp);
                 }
                 sp.visible = true;
+                sp.alpha = 0.5;
                 sp.x = (wx + sunShift - camX) * scale;
                 sp.y = (wy - camY) * scale;
                 sp.width = rw * scale;
