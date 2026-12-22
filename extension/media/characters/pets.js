@@ -951,7 +951,7 @@ class PokemonCharacter extends Character {
 
     draw(ctx, options = {}) {
         if (this.insideHouse) { return; }
-        const inWater = typeof Game.isInWater === 'function' && Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y);
+        const inWater = this.isWaterType && typeof Game.isInWater === 'function' && Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y);
         const pType = String(this.type || this.element || '').toLowerCase();
         const isFloater = pType === 'psychic' || pType === 'dragon' || pType === 'ghost' || pType === 'flying';
         const swimBob = inWater ? (3.5 + Math.sin((Game.frames || 0) * 0.16) * 1.1) : 0;
