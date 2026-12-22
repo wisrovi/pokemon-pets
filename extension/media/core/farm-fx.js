@@ -417,21 +417,7 @@
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, sh - 44, sw, 44);
 
-                if (this._frame % 260 === 0 && this._shootingStars.length < 2) {
-                    this._shootingStars.push({ x: 30 + Math.random() * (sw * 0.6), y: 12, vx: 3.4, vy: 1.5, life: 20 });
-                }
-                this._shootingStars = this._shootingStars.filter(st => {
-                    st.x += st.vx;
-                    st.y += st.vy;
-                    st.life--;
-                    ctx.strokeStyle = `rgba(248, 250, 252, ${Math.max(0, st.life / 20) * 0.8})`;
-                    ctx.lineWidth = 1.2;
-                    ctx.beginPath();
-                    ctx.moveTo(st.x, st.y);
-                    ctx.lineTo(st.x - 10, st.y - 4.5);
-                    ctx.stroke();
-                    return st.life > 0;
-                });
+                this._shootingStars = [];
             }
 
             // Rain puddles + splashes + subtle distant lightning (#14, #15)
@@ -607,14 +593,7 @@
                 const prev = this._lastPetPos.get(p);
                 const moved = prev ? Math.hypot(px - prev.x, py - prev.y) : 0;
 
-                // Hour-aware soft oval shadow (#3)
-                const gSh = ctx.createRadialGradient(px + sunOff, py + 1, 1, px + sunOff, py + 1, 10);
-                gSh.addColorStop(0, 'rgba(2, 6, 23, 0.34)');
-                gSh.addColorStop(1, 'rgba(2, 6, 23, 0)');
-                ctx.fillStyle = gSh;
-                ctx.beginPath();
-                ctx.ellipse(px + sunOff, py + 1, 10, 3.6, 0, 0, Math.PI * 2);
-                ctx.fill();
+                // Ground shadow is rendered underneath sprites by PixiStage; avoid overlapping top shadow here.
 
                 if (moved > 3.5) {
                     if (this._frame % 8 === 0) {
@@ -643,14 +622,7 @@
                     this.spawnEmote(px + 6, py - 24, 'spark', '❄');
                 }
 
-                // Shiny periodic sparkle (#27)
-                if (p.isShiny && this._frame % 48 === 0) {
-                    this._pushParticle({
-                        x: px + (Math.random() - 0.5) * 18,
-                        y: py - 14 + (Math.random() - 0.5) * 12,
-                        vx: 0, vy: -0.25, life: 22, maxL: 22, size: 2.0, col: '#fde047', kind: 'spark', text: '✦',
-                    });
-                }
+                // Shiny periodic star bursts disabled to avoid distracting twinkling stars.
 
                 // Sweat drop when low stamina (#25)
                 if ((p.stamina ?? 100) < 25 && this._frame % 70 === 0) {
