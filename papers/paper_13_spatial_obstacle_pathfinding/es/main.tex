@@ -1,0 +1,127 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[spanish]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Indexaci\'on de Obst\'aculos Multicapa en Cach\'e por Fotograma y B\'usqueda de Rutas A* Acotada para Lienzos IDE Multientidad\\
+\thanks{Respaldado por wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Espa\~na \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Los lienzos en barras laterales de IDE en tiempo real alojan decenas de entidades animadas aut\'onomas que comparten disposiciones densas de decoraci\'on dentro de un webview de navegador. Recalcular las cajas delimitadoras de obst\'aculos por cada entidad en cada ciclo de animaci\'on genera un trabajo geom\'etrico redundante de orden $O(N \cdot D)$ que compite con el hilo del editor del desarrollador. Presentamos el subsistema de indexaci\'on de obst\'aculos multicapa en cach\'e por fotograma y b\'usqueda de rutas A* acotada de wPokemon (\texttt{Navigation} en \texttt{navigation.js} y \texttt{runtime.js}), que separa la extracci\'on de obst\'aculos en tres capas de locomoci\'on—Tierra ($144$ rect\'angulos), Agua ($61$) y Vuelo ($19$) a trav\'es de $180$ decoraciones de escena—con exenciones de transitabilidad sobre puentes. A lo largo de $100$ fotogramas medidos con $12$ entidades activas en Node.js v22.20.0, el almacenamiento en cach\'e de obst\'aculos por fotograma reduce las invocaciones a \texttt{getObstacleRects} en un $75\%$ ($1{,}200 \rightarrow 300$ llamadas) y disminuye el coste de extracci\'on de obst\'aculos por fotograma de $577.21\,\mu\text{s}$ de media ($p_{95}=1{,}224.25\,\mu\text{s}$) a $118.33\,\mu\text{s}$ de media ($p_{95}=204.54\,\mu\text{s}$), logrando una aceleraci\'on de $4.88\times$. A lo largo de $200$ consultas en cuadr\'icula, A* acotado resuelve el $100\%$ de las rutas en $3{,}813.68\,\mu\text{s}$ de media ($p_{95}=4{,}842.42\,\mu\text{s}$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+B\'usqueda de Rutas A*, Indexaci\'on Espacial, Cach\'e por Fotograma, Simulaci\'on Canvas 2D, Evitaci\'on de Obst\'aculos, Extensiones de IDE.
+\end{IEEEkeywords}
+
+\section{Introducci\'on}
+Los entornos de desarrollo interactivos deben preservar una respuesta fluida del editor mientras ejecutan extensiones visuales secundarias \cite{meyer2014perceptions,mark2008cost}. En wPokemon, entidades aut\'onomas recorren un jard\'in decorado poblado con muros, estanques, puentes, \'arboles y edificios. Dado que las especies terrestres, acu\'aticas y voladoras obedecen reglas de desplazamiento distintas—por ejemplo, las especies acu\'aticas nadan sobre casillas de agua mientras que las especies terrestres tratan el agua como infranqueable salvo que un puente se superponga—los mapas de colisi\'on compartidos ingenuos bloquean movimientos v\'alidos u obligan a cada entidad a reconstruir filtros geom\'etricos de forma independiente en cada fotograma.
+
+\section{Motivaci\'on y Planteamiento del Problema}
+Consid\'erese una escena con $D=180$ decoraciones colocadas y $N=12$ entidades activas renderizadas por ciclo. Evaluar las cajas de apoyo de los obst\'aculos y las exenciones por especie dentro del paso de actualizaci\'on de cada entidad ejecuta $N \times D$ comprobaciones geom\'etricas por fotograma ($1{,}200$ llamadas a \texttt{getObstacleRects} en $100$ fotogramas). Eliminar este trabajo redundante requiere almacenar en cach\'e las proyecciones de obst\'aculos por clase de locomoci\'on una vez por fotograma, manteniendo la planificaci\'on de rutas A* acotada en tama\~no de cuadr\'icula para que la b\'usqueda de caminos nunca bloquee el renderizado \cite{parnin2011resumption}.
+
+\section{Trabajo Relacionado}
+Hart, Nilsson y Raphael~\cite{hart1968formal} establecieron el algoritmo de b\'usqueda en grafos A*, demostrando su admisibilidad y expansi\'on \'optima de nodos bajo heur\'isticas consistentes. Podlipnig y B{\"o}sz{\"o}rm{\'e}nyi~\cite{podlipnig2003survey} revisan principios de reemplazo en cach\'e basados en recencia aplicables cuando el conjunto de trabajo geom\'etrico permanece estable durante ventanas temporales cortas.
+
+Dentro de la literatura de wPokemon, el Art\'iculo~3~\cite{rodriguez2026engine} introduce el bucle general de simulaci\'on en Canvas~2D y las m\'aquinas de estados de comportamiento. Este art\'iculo proporciona una formalizaci\'on enfocada y una ablaci\'on cuantitativa de la indexaci\'on espacial por capas (\texttt{land}, \texttt{water}, \texttt{flying}) y la b\'usqueda de rutas A* acotada en cuadr\'icula implementadas en \texttt{extension/media/core/navigation.js}.
+
+\section{Arquitectura y Dise\~no}
+La tuber\'ia de navegaci\'on desacopla la extracci\'on geom\'etrica de la b\'usqueda de rutas:
+\begin{enumerate}
+    \item \textbf{Particionado por Capas de Locomoci\'on:} Cada entidad se asigna de forma determinista a uno de tres perfiles de obst\'aculos (\texttt{land}, \texttt{water}, \texttt{flying}) mediante los conjuntos de consulta \texttt{WATER\_SPECIES} y \texttt{FLYING\_SPECIES}.
+    \item \textbf{Proyecci\'on de Caja de Apoyo (\texttt{getFootBox}):} Las decoraciones exponen cajas de colisi\'on compactas en contacto con el suelo en lugar de rect\'angulos completos del sprite, permitiendo que los compa\~neros caminen detr\'as de tejados altos o copas de \'arboles de forma natural.
+    \item \textbf{Exenciones de Transitabilidad en Puentes:} Los rect\'angulos de agua superpuestos por elementos de puente quedan exentos para el movimiento terrestre, creando cruces v\'alidos sin dividir manualmente las casillas de agua.
+    \item \textbf{Cach\'e a Nivel de Fotograma:} \texttt{runtime.js} calcula como m\'aximo tres listas de obst\'aculos por fotograma (una por cada capa de locomoci\'on activa) y las reutiliza entre todas las $N$ entidades.
+\end{enumerate}
+
+\section{Detalles de Implementaci\'on}
+En \texttt{extension/media/core/navigation.js}, \texttt{getObstacleRects(speciesKey, placedDecorations)} recorre los elementos colocados, calcula la caja de apoyo de cada elemento mediante \texttt{getFootBox()}, aplica las reglas de agua/puente seg\'un la clase de locomoci\'on y devuelve rect\'angulos de obst\'aculos alineados a los ejes. Cuando una entidad solicita un punto de paso lejano, A* acotado cuantiza el jard\'in en celdas discretas de cuadr\'icula de $16\,\text{px}$, marca como infranqueables las celdas que intersecan obst\'aculos y expande vecinos usando distancia Manhattan $h(n) = |x_n - x_g| + |y_n - y_g|$~\cite{hart1968formal}.
+
+\section{Configuraci\'on Experimental}
+Todas las mediciones se ejecutaron directamente en Node.js v22.20.0 importando el m\'odulo real \texttt{extension/media/core/navigation.js} sobre un jard\'in denso de $180$ decoraciones ($144$ obst\'aculos de tierra, $61$ de agua y $19$ de vuelo) y $12$ entidades de locomoci\'on mixta:
+\begin{itemize}
+    \item \textbf{Ablaci\'on de extracci\'on de obst\'aculos ($100$ fotogramas):} Comparaci\'on directa entre llamadas a \texttt{getObstacleRects} por entidad ($1{,}200$ llamadas totales) y cach\'e por capa por fotograma ($300$ llamadas totales).
+    \item \textbf{Banco de pruebas A* acotado ($200$ consultas):} $200$ consultas de b\'usqueda de rutas sobre la cuadr\'icula densa de $180$ decoraciones midiendo percentiles de latencia mediante \texttt{process.hrtime.bigint()} y tasa de finalizaci\'on de rutas.
+\end{itemize}
+
+\section{Resultados y An\'alisis Cuantitativo}
+La Tabla~\ref{tab:p13-metrics} y la Fig.~\ref{fig:p13-ablation} resumen la ablaci\'on de extracci\'on por fotograma y los tiempos de A*. El almacenamiento en cach\'e por fotograma reduce el coste medio de extracci\'on de obst\'aculos por fotograma de $577.21\,\mu\text{s}$ ($p_{50}=464.89\,\mu\text{s}$, $p_{95}=1{,}224.25\,\mu\text{s}$, $p_{99}=1{,}751.25\,\mu\text{s}$) a $118.33\,\mu\text{s}$ ($p_{50}=111.21\,\mu\text{s}$, $p_{95}=204.54\,\mu\text{s}$, $p_{99}=219.43\,\mu\text{s}$), logrando una aceleraci\'on de $4.88\times$ y una reducci\'on de llamadas del $75\%$. A lo largo de $200$ consultas A* en la escena de $180$ decoraciones, el $100\%$ de las rutas se resolvi\'o con \'exito en $3{,}813.68\,\mu\text{s}$ de media ($p_{50}=3{,}724.31\,\mu\text{s}$, $p_{95}=4{,}842.42\,\mu\text{s}$, $p_{99}=6{,}571.43\,\mu\text{s}$).
+
+\begin{table}[!t]
+\centering
+\caption{Ablaci\'on de Cach\'e de Obst\'aculos (100 Fotogramas) y Latencia A* Acotada (Node.js v22.20.0)}
+\label{tab:p13-metrics}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Carga de Trabajo & Media ($\mu\text{s}$) & $p_{50}$ ($\mu\text{s}$) & $p_{95}$ ($\mu\text{s}$) & $p_{99}$ ($\mu\text{s}$) \\
+\midrule
+Sin Cach\'e (1,200 llamadas) & 577.21 & 464.89 & 1224.25 & 1751.25 \\
+Cach\'e Fotograma (300 llamadas) & 118.33 & 111.21 & 204.54 & 219.43 \\
+Consulta Cuadr\'icula A* ($n=200$) & 3813.68 & 3724.31 & 4842.42 & 6571.43 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p13_obstacle_cache_ablation.pdf}
+\caption{Ablaci\'on de indexaci\'on de obst\'aculos por fotograma: el almacenamiento en cach\'e por capa logra una aceleraci\'on de $4.88\times$ y un $75\%$ menos de llamadas.}
+\label{fig:p13-ablation}
+\end{figure}
+
+\section{Estudio de Ablaci\'on}
+La Fig.~\ref{fig:p13-layers} ilustra la cardinalidad de obst\'aculos multicapa en la disposici\'on de $180$ decoraciones ($144$ tierra, $61$ agua, $19$ vuelo) junto con la latencia de consulta A*. Dado que las entidades voladoras ignoran los elementos de tierra y agua mientras que las acu\'aticas atraviesan estanques, particionar en $3$ capas en cach\'e reduce el trabajo por fotograma de $O(N \cdot D)$ a $O(3 \cdot D)$ con independencia del n\'umero de entidades $N$. Al escalar el n\'umero de entidades por encima de $12$, la aceleraci\'on crece proporcionalmente a $N / 3$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p13_astar_layer_and_latency.pdf}
+\caption{Cardinalidades de obst\'aculos por capa de locomoci\'on ($144$ tierra, $61$ agua, $19$ vuelo) y latencia de consulta A* acotada ($n=200$, $100\%$ de \'exito).}
+\label{fig:p13-layers}
+\end{figure}
+
+\section{Caso de Estudio: Navegaci\'on en Jard\'in de Terreno Mixto}
+Durante una sesi\'on de programaci\'on activa, un compa\~nero terrestre busca una casa de descanso separada por un estanque y un puente de madera. Usando la lista de obst\'aculos \texttt{land} almacenada en cach\'e por fotograma ($144$ rect\'angulos), \texttt{Navigation} excluye las casillas de agua superpuestas por el elemento del puente, permitiendo a A* trazar la ruta a trav\'es del puente en menos de $4.9\,\text{ms}$ en $p_{95}$, mientras que un compa\~nero volador en el mismo fotograma utiliza la capa \texttt{flying} de $19$ rect\'angulos para desplazarse directamente por encima.
+
+\section{Amenazas a la Validez}
+\textbf{Validez interna:} Las consultas de referencia se ejecutaron en Node.js v22.20.0 sin sobrecarga de pintado de Canvas del navegador, aislando el tiempo puro de b\'usqueda de rutas y extracci\'on geom\'etrica.
+\textbf{Validez externa:} La resoluci\'on de la cuadr\'icula A* (celdas de $16\,\text{px}$) intercambia precisi\'on sub-casilla por una latencia $p_{95}$ predecible inferior a $5\,\text{ms}$; los huecos muy estrechos menores a $16\,\text{px}$ entre decoraciones colocadas por el usuario se tratan como pasos cerrados.
+
+\section{Impacto Amplio y Consideraciones \'Eticas}
+Desacoplar el coste de b\'usqueda de rutas espaciales respecto a la poblaci\'on de entidades mantiene las animaciones secundarias de la barra lateral dentro de una fracci\'on m\'inima de un presupuesto de fotograma de $16.6\,\text{ms}$, evitando retardos en el editor y consumo excesivo de bater\'ia en port\'atiles de desarrolladores.
+
+\section{Limitaciones y Trabajo Futuro}
+Incluso con cach\'e a nivel de fotograma, reconstruir las $3$ listas de capas en cada ciclo puede omitirse siempre que las decoraciones colocadas no hayan mutado desde el fotograma anterior, introduciendo invalidaci\'on por bandera de modificaci\'on ante eventos de edici\'on de decoraciones para llevar el coste de extracci\'on en estado estacionario cerca de cero.
+
+\section{Conclusi\'on}
+La indexaci\'on de obst\'aculos multicapa en cach\'e por fotograma en wPokemon reduce las llamadas geom\'etricas por fotograma en un $75\%$ ($1{,}200 \rightarrow 300$) y alcanza una aceleraci\'on de $4.88\times$ ($577.21\,\mu\text{s} \rightarrow 118.33\,\mu\text{s}$) con $12$ entidades y $180$ decoraciones, mientras que A* acotado de $16\,\text{px}$ resuelve el $100\%$ de las consultas en $3.81\,\text{ms}$ de media.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
