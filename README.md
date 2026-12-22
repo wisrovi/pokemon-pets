@@ -227,7 +227,7 @@ This extension is designed to be **lightweight** and won't slow down your editor
 
 ## Scientific Research & Technical Whitepapers
 
-The engineering architecture behind **wPokemon** is documented in seven IEEE-formatted technical papers (available in both **English** and **Spanish**, with reproducible benchmarks in `papers/*/evidencias/`):
+The engineering architecture behind **wPokemon** is documented in thirteen IEEE-formatted technical papers (available in both **English** and **Spanish**, with reproducible benchmarks in `papers/*/evidencias/`):
 
 | Paper | Focus | English | Spanish |
 |---|---|---|---|
@@ -238,6 +238,12 @@ The engineering architecture behind **wPokemon** is documented in seven IEEE-for
 | **5. Quality Gates & Anti-Burnout Guardrails** | Terminal QA parsing (`0.43 us`), `90%` commit-spam suppression & `AntiBurnoutRestTracker` | [PDF](papers/paper_5_quality_gates_antiburnout/en/main.pdf) · [MD](papers/paper_5_quality_gates_antiburnout/en/main.md) | [PDF](papers/paper_5_quality_gates_antiburnout/es/main.pdf) · [MD](papers/paper_5_quality_gates_antiburnout/es/main.md) |
 | **6. Daemon Hot-Swap & Binary Integrity** | `100%` ELF/PE guard, `409 Conflict` duel-safe `/shutdown` & `73.33%` SpriteCache LRU reduction | [PDF](papers/paper_6_daemon_hotswap_lifecycle/en/main.pdf) · [MD](papers/paper_6_daemon_hotswap_lifecycle/en/main.md) | [PDF](papers/paper_6_daemon_hotswap_lifecycle/es/main.pdf) · [MD](papers/paper_6_daemon_hotswap_lifecycle/es/main.md) |
 | **7. Stealth-First Progressive Disclosure** | `0.15`-opacity default, 6-click reveal cycle & `0.364 ms` panic hide (`POST /hide`) | [PDF](papers/paper_7_stealth_progressive_disclosure/en/main.pdf) · [MD](papers/paper_7_stealth_progressive_disclosure/en/main.md) | [PDF](papers/paper_7_stealth_progressive_disclosure/es/main.pdf) · [MD](papers/paper_7_stealth_progressive_disclosure/es/main.md) |
+| **8. Serverless Edge Sync & ETag 304 Caching** | Cloudflare Worker + D1 conditional `ETag` (`304 Not Modified` 100% row-read reduction) | [PDF](papers/paper_8_serverless_edge_d1_sync/en/main.pdf) · [MD](papers/paper_8_serverless_edge_d1_sync/en/main.md) | [PDF](papers/paper_8_serverless_edge_d1_sync/es/main.pdf) · [MD](papers/paper_8_serverless_edge_d1_sync/es/main.md) |
+| **9. Privacy-Preserving Local AI Telemetry** | Bounded regex scanning across Claude/Codex/Gemini logs (`0` prompt bytes exfiltrated) | [PDF](papers/paper_9_privacy_preserving_ai_telemetry/en/main.pdf) · [MD](papers/paper_9_privacy_preserving_ai_telemetry/en/main.md) | [PDF](papers/paper_9_privacy_preserving_ai_telemetry/es/main.pdf) · [MD](papers/paper_9_privacy_preserving_ai_telemetry/es/main.md) |
+| **10. Corrupt-State Recovery & Sanitization** | Exclusive `wx` atomic writes (`0.339 ms`), 3-tier backup chain & `100%` corruption recovery | [PDF](papers/paper_10_corrupt_state_recovery/en/main.pdf) · [MD](papers/paper_10_corrupt_state_recovery/en/main.md) | [PDF](papers/paper_10_corrupt_state_recovery/es/main.pdf) · [MD](papers/paper_10_corrupt_state_recovery/es/main.md) |
+| **11. Lazy Asset Caching & Webview CSP** | `480` species on `3.35 MiB` VSIX, `20->1` in-flight dedup & `44.3x` warm hit speedup | [PDF](papers/paper_11_lazy_asset_caching_csp/en/main.pdf) · [MD](papers/paper_11_lazy_asset_caching_csp/en/main.md) | [PDF](papers/paper_11_lazy_asset_caching_csp/es/main.pdf) · [MD](papers/paper_11_lazy_asset_caching_csp/es/main.md) |
+| **12. Namespace Isolation & Legacy Migration** | `49` settings/`23` commands (`0` collisions) & `0.387 ms` `100%`-lossless migration | [PDF](papers/paper_12_namespace_isolation_migration/en/main.pdf) · [MD](papers/paper_12_namespace_isolation_migration/en/main.md) | [PDF](papers/paper_12_namespace_isolation_migration/es/main.pdf) · [MD](papers/paper_12_namespace_isolation_migration/es/main.md) |
+| **13. Frame-Cached Multi-Layer A* Pathfinding** | Land/Water/Flying layer caching (`4.88x` speedup) & `100%` bounded A* resolution (`3.81 ms`) | [PDF](papers/paper_13_spatial_obstacle_pathfinding/en/main.pdf) · [MD](papers/paper_13_spatial_obstacle_pathfinding/en/main.md) | [PDF](papers/paper_13_spatial_obstacle_pathfinding/es/main.pdf) · [MD](papers/paper_13_spatial_obstacle_pathfinding/es/main.md) |
 
 ## Controlled Productivity Study (Opt-In)
 
