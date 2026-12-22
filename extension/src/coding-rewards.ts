@@ -25,6 +25,31 @@ export function isConventionalCommitMessage(message?: string): boolean {
     return CONVENTIONAL_RE.test(message.trim());
 }
 
+export interface CleanRefactorReward {
+    qualified: boolean;
+    spriteCoins: number;
+    xp: number;
+}
+
+/**
+ * Evaluates whether a refactor/commit qualifies for the Clean Refactor bonus
+ * (net line reduction with passing tests).
+ */
+export function evaluateCleanRefactor(insertions: number, deletions: number, testsPassed: boolean): CleanRefactorReward {
+    const ins = Math.max(0, Math.floor(insertions));
+    const del = Math.max(0, Math.floor(deletions));
+    if (testsPassed && del > ins && del >= 10) {
+        return { qualified: true, spriteCoins: 3, xp: 15 };
+    }
+    return { qualified: false, spriteCoins: 0, xp: 0 };
+}
+
+export const WEEKLY_QUALITY_MISSIONS = [
+    { id: 'clean_refactors_3', title: 'Complete 3 Clean Refactors (deletions > insertions + tests green)', target: 3, rewardCoins: 10 },
+    { id: 'precommit_streak_5', title: 'Pass pre-commit hooks on 5 consecutive coding days', target: 5, rewardCoins: 15 },
+    { id: 'test_suites_10', title: 'Run 10 green Docker/unit test suites', target: 10, rewardCoins: 12 },
+] as const;
+
 /**
  * Tracks file-save events and calculates rewards.
  * Manages per-file cooldowns to prevent abuse.
