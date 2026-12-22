@@ -30,7 +30,7 @@ Incluso cuando el procesamiento permanece local, analizar registros JSONL de var
 
 ## 2. Trabajos Relacionados
 
-Meyer et al. demostraron que los desarrolladores equiparan la productividad con el progreso sostenido y la baja interrupción [3], reforzando el modelo de Flujo de Csikszentmihalyi [4]. Mark et al. y Parnin y Rugaber cuantificaron el elevado coste cognitivo de las interrupciones durante las tareas de programación [1], [2]. Revisiones sistemáticas sobre gamificación en ingeniería de software [5] señalan que los recolectores de telemetría suelen recopilar trazas conductuales en exceso. Al restringir la recolección a conteos de bytes del sistema de archivos y contadores de pulsaciones en memoria, nuestro enfoque elimina por diseño la filtración de prompts.
+Meyer et al. demostraron que los desarrolladores equiparan la productividad con el progreso sostenido y la baja interrupción [3], reforzando el modelo de Flujo de Csikszentmihalyi [4]. Mark et al. y Parnin y Rugaber cuantificaron el elevado coste cognitivo de las interrupciones durante las tareas de programación [1], [2]. Revisiones sistemáticas sobre gamificación en ingeniería de software [5] señalan que los recolectores de telemetría suelen recopilar trazas conductuales en exceso. Al restringir la recolección a conteos de bytes del sistema de archivos y contadores de pulsaciones en memoria, nuestro enfoque elimina por diseño la filtración de prompts y extiende la telemetría previa sin robo de foco y con compuertas de calidad en wPokemon [6], [7].
 
 ---
 
@@ -126,4 +126,6 @@ El autor agradece a los colaboradores de código abierto del ecosistema `wisrovi
 [2] C. Parnin and S. Rugaber, "Resumption Strategies for Interrupted Programming Tasks," *Software Quality Journal*, vol. 19, no. 1, pp. 5–34, 2011, doi: 10.1007/s11219-010-9104-9.  
 [3] A. N. Meyer, T. Fritz, G. C. Murphy, and T. Zimmermann, "Software Developers' Perceptions of Productivity," in *Proceedings of the 22nd ACM SIGSOFT International Symposium on Foundations of Software Engineering (FSE)*, 2014, pp. 19–29, doi: 10.1145/2635868.2635892.  
 [4] M. Csikszentmihalyi, *Flow: The Psychology of Optimal Experience*. Harper & Row, 1990, isbn: 978-0060920432.  
-[5] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015, doi: 10.1016/j.infsof.2014.08.007.
+[5] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015, doi: 10.1016/j.infsof.2014.08.007.  
+[6] W. S. Rodriguez Villamizar, "Zero-Focus-Steal Passive Gamification in IDEs: Architecture and Telemetry-Driven Feedback in wPokemon," wPokemon Technical Series, Paper 1, 2026. [Online]. Available: https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_1_passive_gamification  
+[7] W. S. Rodriguez Villamizar, "Quality-Weighted Passive Gamification and Anti-Burnout Guardrails in IDEs: Integrating Terminal Quality Gates into Developer Telemetry," wPokemon Technical Series, Paper 5, 2026. [Online]. Available: https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_5_quality_gates_antiburnout
