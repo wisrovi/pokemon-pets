@@ -1200,42 +1200,11 @@ class FireflySystem {
     static get count() { return this.#fireflies.length; }
 
     static update() {
-        if (!Game.nightOverlayActive) {
-            if (this.#fireflies.length > 0) { this.#fireflies = []; }
-            return;
-        }
-        const w = Math.max(120, Game.windowSizeScaled.x);
-        const h = Math.max(120, Game.windowSizeScaled.y);
-        while (this.#fireflies.length < 14) {
-            this.#fireflies.push({
-                x: Math.random() * w,
-                y: Math.random() * h,
-                vx: (Math.random() - 0.5) * 0.45,
-                vy: (Math.random() - 0.5) * 0.35,
-                phase: Math.random() * Math.PI * 2,
-                freq: 0.08 + Math.random() * 0.07,
-            });
-        }
-        for (const f of this.#fireflies) {
-            f.phase += f.freq;
-            f.x += f.vx + Math.sin(f.phase * 0.5) * 0.15;
-            f.y += f.vy + Math.cos(f.phase * 0.4) * 0.12;
-            if (f.x < 4 || f.x > w - 4) { f.vx = -f.vx; f.x = Util.clamp(f.x, 4, w - 4); }
-            if (f.y < 8 || f.y > h - 8) { f.vy = -f.vy; f.y = Util.clamp(f.y, 8, h - 8); }
-        }
+        if (this.#fireflies.length > 0) { this.#fireflies = []; }
     }
 
     static draw(ctx) {
-        if (!Game.nightOverlayActive || this.#fireflies.length === 0) { return; }
-        for (const f of this.#fireflies) {
-            const glow = 0.25 + 0.75 * Math.max(0, Math.sin(f.phase));
-            const x = Math.round(f.x);
-            const y = Math.round(f.y);
-            ctx.fillStyle = `rgba(180, 255, 110, ${(glow * 0.32).toFixed(2)})`;
-            ctx.fillRect(x - 1, y - 1, 4, 4);
-            ctx.fillStyle = `rgba(235, 255, 175, ${glow.toFixed(2)})`;
-            ctx.fillRect(x, y, 2, 2);
-        }
+        return;
     }
 }
 
