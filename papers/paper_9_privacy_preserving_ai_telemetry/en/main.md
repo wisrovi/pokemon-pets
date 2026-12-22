@@ -30,7 +30,7 @@ Even when processing stays local, parsing multi-megabyte JSONL logs on every IDE
 
 ## 2. Related Work
 
-Meyer et al. demonstrated that developers equate productivity with sustained progress and low interruption [3], reinforcing Csikszentmihalyi's Flow model [4]. Mark et al. and Parnin and Rugaber quantified the high cognitive cost of interruptions during programming tasks [1], [2]. Systematic reviews of software engineering gamification [5] note that telemetry collectors often over-collect behavioral traces. By restricting collection to file-system byte counts and in-memory keystroke counters, our approach eliminates prompt leakage by design.
+Meyer et al. demonstrated that developers equate productivity with sustained progress and low interruption [3], reinforcing Csikszentmihalyi's Flow model [4]. Mark et al. and Parnin and Rugaber quantified the high cognitive cost of interruptions during programming tasks [1], [2]. Systematic reviews of software engineering gamification [5] note that telemetry collectors often over-collect behavioral traces. By restricting collection to file-system byte counts and in-memory keystroke counters, our approach eliminates prompt leakage by design and extends prior zero-focus-steal and quality-gated telemetry in wPokemon [6], [7].
 
 ---
 
@@ -126,4 +126,6 @@ The author thanks the open-source contributors of the `wisrovi-suit` ecosystem.
 [2] C. Parnin and S. Rugaber, "Resumption Strategies for Interrupted Programming Tasks," *Software Quality Journal*, vol. 19, no. 1, pp. 5–34, 2011, doi: 10.1007/s11219-010-9104-9.  
 [3] A. N. Meyer, T. Fritz, G. C. Murphy, and T. Zimmermann, "Software Developers' Perceptions of Productivity," in *Proceedings of the 22nd ACM SIGSOFT International Symposium on Foundations of Software Engineering (FSE)*, 2014, pp. 19–29, doi: 10.1145/2635868.2635892.  
 [4] M. Csikszentmihalyi, *Flow: The Psychology of Optimal Experience*. Harper & Row, 1990, isbn: 978-0060920432.  
-[5] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015, doi: 10.1016/j.infsof.2014.08.007.
+[5] Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015, doi: 10.1016/j.infsof.2014.08.007.  
+[6] W. S. Rodriguez Villamizar, "Zero-Focus-Steal Passive Gamification in IDEs: Architecture and Telemetry-Driven Feedback in wPokemon," wPokemon Technical Series, Paper 1, 2026. [Online]. Available: https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_1_passive_gamification  
+[7] W. S. Rodriguez Villamizar, "Quality-Weighted Passive Gamification and Anti-Burnout Guardrails in IDEs: Integrating Terminal Quality Gates into Developer Telemetry," wPokemon Technical Series, Paper 5, 2026. [Online]. Available: https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_5_quality_gates_antiburnout
