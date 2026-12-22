@@ -30,6 +30,7 @@ function getWebviewPreferences() {
         graphicsQuality: cfg.get<string>('graphicsQuality', 'high'),
         enableSparkles: cfg.get<boolean>('enableSparkles', false),
         enableAmbientCritters: cfg.get<boolean>('enableAmbientCritters', true),
+        deepWorkLock: cfg.get<boolean>('deepWorkLock', true),
     };
 }
 
@@ -1712,6 +1713,20 @@ function handleBuyMysteryEgg(): void {
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     webview.postMessage({ type: 'show_message', text: '🥚 Bought a Mystery Egg! Click it to warm & hatch it!' });
+}
+
+async function handleSaveGardenSnapshot(msg: any): Promise<void> {
+    const dataUrl = typeof msg?.dataUrl === 'string' ? msg.dataUrl : '';
+    const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!match) { return; }
+    const uri = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.file(`wpokemon-garden-${Date.now()}.png`),
+        filters: { 'PNG Image': ['png'] },
+    });
+    if (!uri) { return; }
+    const fsMod = await import('node:fs');
+    fsMod.writeFileSync(uri.fsPath, Buffer.from(match[1], 'base64'));
+    void vscode.window.showInformationMessage(`📸 Garden snapshot saved to ${path.basename(uri.fsPath)}!`);
 }
 
 function handleBuyPrismaticBall(): void {
@@ -3453,6 +3468,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     run_tournament: handleRunTournament,
     update_decor_note: handleUpdateDecorNote,
     open_fullscreen_tab: () => { void webview.openFullscreenTab(); },
+    garden_snapshot_data: (msg: any) => { void handleSaveGardenSnapshot(msg); },
     request_daily_deals: () => {
         webview.postMessage({ type: 'daily_deals', deals: getDailyMerchantDeals() });
     },
@@ -4035,7 +4051,8 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
         || event.affectsConfiguration('wpokemon.loFiBgm')
         || event.affectsConfiguration('wpokemon.graphicsQuality')
         || event.affectsConfiguration('wpokemon.enableSparkles')
-        || event.affectsConfiguration('wpokemon.enableAmbientCritters')) {
+        || event.affectsConfiguration('wpokemon.enableAmbientCritters')
+        || event.affectsConfiguration('wpokemon.deepWorkLock')) {
         webview.postMessage({ type: 'preferences', preferences: getWebviewPreferences() });
     }
     if (event.affectsConfiguration('wpokemon.maxPokemon')) {
@@ -4592,6 +4609,9 @@ export function activate(context: vscode.ExtensionContext): void {
             void syncSaveBackup();
         }),
         vscode.commands.registerCommand('wpokemon.exportSave', exportSaveCommand),
+        vscode.commands.registerCommand('wpokemon.exportGardenPng', () => {
+            webview.postMessage({ type: 'request_garden_snapshot' });
+        }),
         registerGameCommand('wpokemon.importSave', importSaveCommand),
         vscode.commands.registerCommand('wpokemon.exportPokemon', exportPokemonCommand),
         registerGameCommand('wpokemon.importPokemon', importPokemonCommand),
