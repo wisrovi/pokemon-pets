@@ -52,10 +52,11 @@ class Plant extends GameObject {
         const w = Array.isArray(config.size) ? config.size[0] : 16;
         const h = Array.isArray(config.size) ? config.size[1] : 32;
         super({
-            image: 'plants.png',
+            image: 'plants_hd.png',
             size: new Vec2(w, h),
             pos: config.pos ?? new Vec2(),
         });
+        this.spriteAtlasScale = 2;
 
         this.#plantId = config.plantId ?? '';
         this.#plantIndex = typeof config.index === 'number' ? config.index : -1;
@@ -280,10 +281,11 @@ class Plant extends GameObject {
             ctx.globalAlpha = 0.4;
             const previewX = this.#baseOffsetX + this.#totalPhases * this.#stepX;
             const previewY = this.#baseOffsetY + this.#totalPhases * this.#stepY;
+            const texScale = (this.image && /_hd\.png/i.test(this.image.src || '')) ? 2 : 1;
             ctx.drawImage(
                 this.image,
-                previewX, previewY,
-                this.size.x, this.size.y,
+                previewX * texScale, previewY * texScale,
+                this.size.x * texScale, this.size.y * texScale,
                 pos.x, pos.y,
                 this.size.x, this.size.y
             );
