@@ -318,11 +318,13 @@ class GameObject {
         if (!this.image || !this.image.complete || this.image.naturalWidth === 0) { return; }
         //Get info
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const drawX = Math.round(pos.x);
+        const drawY = Math.round(pos.y);
 
         //Flip sprite
         if (this.animation?.flip) {
             ctx.save();
-            ctx.translate(pos.x + this.size.x, pos.y);
+            ctx.translate(drawX + this.size.x, drawY);
             ctx.scale(-1, 1);
             ctx.drawImage(
                 this.image,
@@ -340,7 +342,7 @@ class GameObject {
                 this.spriteSheetOffset.x + this.spriteOffset.x,
                 this.spriteSheetOffset.y + this.spriteOffset.y,
                 this.size.x, this.size.y,
-                pos.x, pos.y,
+                drawX, drawY,
                 this.size.x, this.size.y
             );
         }
@@ -377,7 +379,7 @@ class GameObject {
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             const allowWater = Boolean(this.isWaterType);
             const pt = Navigation.getRandomWalkablePoint(
-                this.size.x, this.size.y, this.maxPosX, this.maxPosY, Game.getObstacles(allowWater)
+                this.size.x, this.size.y, this.maxPosX, this.maxPosY, Game.getObstacles(allowWater, Boolean(this.isFlyingType))
             );
             return new Vec2(pt.x, Math.max(this.minPosY, pt.y));
         }
@@ -418,7 +420,7 @@ class GameObject {
         let y = Util.clamp(curY + dy, this.minPosY, this.maxPosY);
 
         if (this.isCharacter && typeof Navigation !== 'undefined') {
-            const obstacles = Game.getObstacles(Boolean(this.isWaterType));
+            const obstacles = Game.getObstacles(Boolean(this.isWaterType), Boolean(this.isFlyingType));
             if (obstacles.length > 0) {
                 const w = this.size.x;
                 const h = this.size.y;
@@ -1650,6 +1652,8 @@ class Game {
         this.canvas.height = Math.ceil(this.windowSizeScaled.y);
         this.canvasBuffer.width = this.canvas.width;
         this.canvasBuffer.height = this.canvas.height;
+        if (this.#context) { this.#context.imageSmoothingEnabled = false; }
+        if (this.#contextBuffer) { this.#contextBuffer.imageSmoothingEnabled = false; }
 
         //Fit all pokemons & wild pokemons on screen
         this.pets.forEach(pokemon => pokemon.moveTo(pokemon.pos));
@@ -1921,7 +1925,7 @@ class Game {
             const all = [...this.#decoration, ...this.#houses, ...this.#gyms];
             this.#obstaclesCacheLand = Navigation.getObstacleRects(all, { allowWater: false, allowFlying: false });
             this.#obstaclesCacheWater = Navigation.getObstacleRects(all, { allowWater: true, allowFlying: false });
-            this.#obstaclesCacheFlying = Navigation.getObstacleRects(all, { allowWater: true, allowFlying: true });
+            this.#obstaclesCacheFlying = Navigation.getObstacleRects(all, { allowWater: false, allowFlying: true });
             this.#obstaclesCacheFrame = this.#frames;
         }
         if (allowFlying) { return this.#obstaclesCacheFlying; }
