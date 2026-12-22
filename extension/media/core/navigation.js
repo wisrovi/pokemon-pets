@@ -90,7 +90,6 @@ class Navigation {
 
             const w = decor.size?.x ?? 16;
             const h = decor.size?.y ?? 16;
-            if (allowFlying && h <= 20) { continue; }
             const x = decor.pos?.x ?? 0;
             const y = decor.pos?.y ?? 0;
 
