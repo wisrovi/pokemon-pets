@@ -320,7 +320,7 @@ class GameObject {
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
         const drawX = Math.round(pos.x);
         const drawY = Math.round(pos.y);
-        const texScale = (typeof this.spriteAtlasScale === 'number' && this.spriteAtlasScale > 1 && this.image.naturalWidth > 1200)
+        const texScale = (typeof this.spriteAtlasScale === 'number' && this.spriteAtlasScale > 1 && /_hd\.png/i.test(this.image.src || ''))
             ? this.spriteAtlasScale
             : 1;
         const srcX = (this.spriteSheetOffset.x + this.spriteOffset.x) * texScale;
@@ -1331,6 +1331,7 @@ class ParticleSystem {
     static MAX_PARTICLES = 60;
 
     static emit(kind, x, y, count = 4) {
+        if (kind === 'sparkle' && (typeof Game === 'undefined' || !Game.enableSparkles)) { return; }
         for (let i = 0; i < count; i++) {
             if (this.#particles.length >= this.MAX_PARTICLES) {
                 this.#particles.shift();
