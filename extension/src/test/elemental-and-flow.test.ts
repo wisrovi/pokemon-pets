@@ -68,10 +68,10 @@ describe('Elemental combat, Flow tracker, and Flying navigation', () => {
     });
 
     /**
-     * Validates that flying species ignore low fences and water tiles in Navigation
-     * while still colliding with tall buildings (height > 20px).
+     * Validates that non-water flying species still collide with bushes/fences,
+     * water tiles, and tall structures (no walking on water or clipping shrubs).
      */
-    it('allows flying species over low obstacles and water while keeping tall structures solid', () => {
+    it('blocks non-water flying species from water, bushes, and tall structures', () => {
         const Navigation = loadNavigationClass();
         assert.strictEqual(Navigation.isFlyingSpecies('pidgeot'), true);
         const decors = [
@@ -80,10 +80,9 @@ describe('Elemental combat, Flow tracker, and Flying navigation', () => {
             { active: true, sortingLayer: 0, pos: { x: 80, y: 16 }, size: { x: 48, y: 48 }, isWater: false },
         ];
         const landObs = Navigation.getObstacleRects(decors, { allowWater: false, allowFlying: false });
-        const flyObs = Navigation.getObstacleRects(decors, { allowWater: true, allowFlying: true });
+        const flyObs = Navigation.getObstacleRects(decors, { allowWater: false, allowFlying: true });
         assert.strictEqual(landObs.length, 3);
-        assert.strictEqual(flyObs.length, 1);
-        assert.strictEqual(flyObs[0].x, 80);
+        assert.strictEqual(flyObs.length, 3);
     });
 
     /**
