@@ -2749,6 +2749,12 @@ function handleSpawnMessage(message) {
         case 'eggs':
             syncEggs(message.value);
             break;
+        case 'sprite_coins': {
+            const sc = Math.max(0, Math.floor(Number(message.value ?? 0)));
+            const el = document.getElementById('hudSpriteCoinsText');
+            if (el) { el.textContent = sc >= 1000 ? `${(sc / 1000).toFixed(1)}K` : String(sc); }
+            break;
+        }
         case 'prismatic_balls': {
             const count = Math.max(0, Math.floor(Number(message.value ?? 0)));
             Game.prismaticBalls = count;
