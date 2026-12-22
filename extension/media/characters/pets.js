@@ -982,9 +982,8 @@ class PokemonCharacter extends Character {
         const drawPos = (this.hitShakeX !== 0 || this.dodgeOffsetY !== 0 || hoverY !== 0 || swimBob !== 0)
             ? new Vec2(this.pos.x + (this.hitShakeX || 0), this.pos.y + (this.dodgeOffsetY || 0) + hoverY + swimBob)
             : this.pos;
-        const lvlScale = 1 + Math.min(0.2, Math.max(0, (this.petLevel - 1) * 0.008));
-        const sx = lvlScale * (1 - idleBreath - strideSquash);
-        const sy = lvlScale * (1 + idleBreath + strideSquash);
+        const sx = 1 - idleBreath - strideSquash;
+        const sy = 1 + idleBreath + strideSquash;
 
         ctx.save();
         if (inWater) {
@@ -994,7 +993,7 @@ class PokemonCharacter extends Character {
             ctx.rect(drawPos.x - 8, drawPos.y - 12, this.size.x + 16, Math.max(8, waterLineY - (drawPos.y - 12)));
             ctx.clip();
         }
-        if (lvlScale > 1.01 || Math.abs(idleBreath) > 0.002 || Math.abs(strideSquash) > 0.002) {
+        if (Math.abs(idleBreath) > 0.002 || Math.abs(strideSquash) > 0.002) {
             const cx = drawPos.x + this.size.x / 2;
             const by = drawPos.y + this.size.y;
             ctx.translate(cx, by);
