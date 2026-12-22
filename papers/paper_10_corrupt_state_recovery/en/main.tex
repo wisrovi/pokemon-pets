@@ -48,7 +48,7 @@ Writing directly via \texttt{fs.writeFileSync} truncates the target file before 
 \end{enumerate}
 
 \section{Related Work}
-Pillai et al.\ demonstrated that application-level crash consistency requires explicit write ordering, atomic rename semantics, and careful recovery paths across file systems \cite{pillai2014all}. Lamport's ordering principles highlight why concurrent writers must detect stale state before mutating shared storage \cite{lamport1978time}. Within software engineering tools \cite{pedreira2015gamification,meyer2014perceptions}, local persistence engines rarely document deterministic sanitization guarantees; \texttt{SaveManager} pairs crash-safe file replacement with strict schema repair.
+Pillai et al.\ demonstrated that application-level crash consistency requires explicit write ordering, atomic rename semantics, and careful recovery paths across file systems \cite{pillai2014all}. Lamport's ordering principles highlight why concurrent writers must detect stale state before mutating shared storage \cite{lamport1978time}. Within software engineering tools \cite{pedreira2015gamification,meyer2014perceptions}, local persistence engines rarely document deterministic sanitization guarantees; \texttt{SaveManager} pairs crash-safe file replacement with strict schema repair and builds on our multi-window locking architecture \cite{rodriguez2026multiwindow}.
 
 \section{Proposed Architecture and Methodology}
 \Cref{fig:p10_arch} outlines the load, recovery, validation, and atomic write pipeline.
