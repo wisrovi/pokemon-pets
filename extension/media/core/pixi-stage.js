@@ -611,6 +611,13 @@
                     if (!g.active) { continue; }
                     addShadow(g.pos.x + g.size.x * 0.5, g.pos.y + g.size.y - 1, g.size.x * 0.95, 12);
                 }
+                if (Array.isArray(Game.decoration)) {
+                    for (const d of Game.decoration) {
+                        if (!d || !d.active || d.moving || d.isPendingPurchase || d.isWater || d.isBridge || d.isPlant) { continue; }
+                        if ((d.sortingLayer ?? 0) < 0 || d.size.y < 16) { continue; }
+                        addShadow(d.pos.x + d.size.x * 0.5, d.pos.y + d.size.y - 1, Math.min(d.size.x * 0.78, 28), 7);
+                    }
+                }
             }
             for (let i = idx; i < this.#shadowPool.length; i++) {
                 this.#shadowPool[i].visible = false;
@@ -652,10 +659,11 @@
                     addLight(g.pos.x + g.size.x * 0.5, g.pos.y + g.size.y * 0.45, 36, 0.45 * nightBoost, false);
                 }
                 for (const d of Game.decoration) {
-                    if (!d.active) { continue; }
+                    if (!d || !d.active) { continue; }
                     const n = String(d.name || '').toLowerCase();
-                    if (n.includes('lamp') || n.includes('lantern') || n.includes('fire') || n.includes('torch') || n.includes('crystal')) {
-                        addLight(d.pos.x + d.size.x * 0.5, d.pos.y + d.size.y * 0.35, 34, 0.65 * nightBoost, n.includes('crystal'));
+                    if (d.isLamp || n.includes('lamp') || n.includes('lantern') || n.includes('fire') || n.includes('torch') || n.includes('crystal')) {
+                        const rad = Math.min(64, Math.max(28, Number(d.lightRadius || 38)));
+                        addLight(d.pos.x + d.size.x * 0.5, d.pos.y + d.size.y * 0.28, rad, 0.72 * nightBoost, n.includes('crystal'));
                     }
                 }
                 for (const pet of Game.pets) {
