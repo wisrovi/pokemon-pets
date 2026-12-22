@@ -54,8 +54,9 @@ class Decoration extends GameObject {
     }
 
     constructor(preset = {}, config = {}) {
-        config.image = `decoration.png`;
+        config.image = `decoration_hd.png`;
         super({ ...preset, ...config });
+        this.spriteAtlasScale = 2;
 
         if (typeof preset.price === 'number') this.#price = preset.price;
         if (preset.isLamp === true) this.#isLamp = true;
@@ -476,7 +477,32 @@ class Decoration extends GameObject {
             return;
         }
         if (!this.#isBridge) {
-            super.draw(ctx, options);
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            const isBanner = this.name.includes('Banner');
+            const isTallPlant = !this.#isLamp && !this.#isGate && !this.isWater && !isBanner && this.size.y >= 32;
+            const sway = (isBanner || isTallPlant) && !this.#moving && typeof Game !== 'undefined'
+                ? Math.round(Math.sin((Game.frames || 0) * 0.045 + pos.x * 0.08) * 0.65)
+                : 0;
+            const drawOptions = sway !== 0 ? { ...options, pos: { x: pos.x + sway, y: pos.y } } : options;
+            super.draw(ctx, drawOptions);
+
+            // Passive progression: golden crest on language banners when developer streak >= 1
+            if (isBanner && !this.#moving && typeof Game !== 'undefined' && (Game.streakDays || 0) >= 1) {
+                const bx = Math.round(pos.x + sway);
+                const by = Math.round(pos.y);
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillRect(bx + 3, by + 2, this.size.x - 6, 2);
+                ctx.fillRect(bx + Math.floor(this.size.x / 2) - 2, by + 1, 4, 3);
+            }
+
+            // Active status LED on PC quick-access terminal
+            if (this.#quickAction === 'pokedex' && !this.#moving && typeof Game !== 'undefined') {
+                const px = Math.round(pos.x);
+                const py = Math.round(pos.y);
+                const pulseOn = Math.floor((Game.frames || 0) / 18) % 2 === 0;
+                ctx.fillStyle = pulseOn ? '#4ade80' : '#0ea5e9';
+                ctx.fillRect(px + 11, py + 12, 2, 2);
+            }
             return;
         }
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
