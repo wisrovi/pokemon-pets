@@ -239,6 +239,12 @@ function applyPreferences(prefs) {
     if (typeof prefs.defaultBallTier === 'string' && typeof Game !== 'undefined') {
         Game.selectedBallTier = prefs.defaultBallTier;
     }
+    if (typeof prefs.enableSparkles === 'boolean' && typeof Game !== 'undefined') {
+        Game.enableSparkles = prefs.enableSparkles;
+    }
+    if (typeof prefs.enableAmbientCritters === 'boolean' && typeof Game !== 'undefined') {
+        Game.enableAmbientCritters = prefs.enableAmbientCritters;
+    }
     if (typeof prefs.weather === 'string' && typeof WeatherSystem !== 'undefined') {
         if (prefs.weather === 'auto') {
             WeatherSystem.unlockAuto();
