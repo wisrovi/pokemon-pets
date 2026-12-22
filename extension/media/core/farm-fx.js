@@ -130,6 +130,9 @@
         },
 
         spawnEmote(x, y, kind, text = '') {
+            if ((kind === 'spark' || text === '✦') && (typeof window === 'undefined' || !window.Game || !window.Game.enableSparkles)) {
+                return;
+            }
             this._pushParticle({
                 x,
                 y,
@@ -595,6 +598,16 @@
                 const prev = this._lastPetPos.get(p);
                 const moved = prev ? Math.hypot(px - prev.x, py - prev.y) : 0;
 
+                // Subtle water reflection for swimming Water-type Pokemon
+                if (p.isWaterType && typeof Game.isInWater === 'function' && Game.isInWater(p.pos.x, p.pos.y, p.size?.x || 28, p.size?.y || 28)) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+                    ctx.beginPath();
+                    ctx.ellipse(px, py + 3, 9, 3.2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
                 // Ground shadow is rendered underneath sprites by PixiStage; avoid overlapping top shadow here.
 
                 if (moved > 3.5) {
@@ -807,6 +820,7 @@
 
         _renderAmbientDecor(ctx, Game, sw, sh, isNight) {
             if (!Game || Game.isArenaMode || !Array.isArray(Game.decoration)) { return; }
+            if (Game.enableAmbientCritters === false) { return; }
             if (typeof Game.isAction === 'function' && typeof Action !== 'undefined' && Game.isAction(Action.DECOR)) { return; }
             const quality = (typeof window !== 'undefined' && window.PixiStage && window.PixiStage.quality) || 'high';
             if (quality === 'low') { return; }
