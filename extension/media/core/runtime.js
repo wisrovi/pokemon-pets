@@ -423,6 +423,10 @@ class GameObject {
         let y = Util.clamp(curY + dy, this.minPosY, this.maxPosY);
 
         if (this.isCharacter && typeof Navigation !== 'undefined') {
+            if (!this.isWaterType && typeof Game.isInWater === 'function' && Game.isInWater(x, y, this.size.x, this.size.y)
+                && !Game.isInWater(curX, curY, this.size.x, this.size.y)) {
+                return false;
+            }
             const obstacles = Game.getObstacles(Boolean(this.isWaterType), Boolean(this.isFlyingType));
             if (obstacles.length > 0) {
                 const w = this.size.x;
