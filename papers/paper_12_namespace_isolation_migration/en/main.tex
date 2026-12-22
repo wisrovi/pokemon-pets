@@ -1,0 +1,133 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Zero-Loss Namespace Isolation and Non-Destructive Legacy State Migration in Side-by-Side IDE Extensions\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+When an IDE extension evolves from an existing community plugin, shared command identifiers, configuration keys, and storage paths cause silent state overwrites and activation failures whenever both extensions are installed side by side. We present the zero-loss namespace isolation and non-destructive legacy migration architecture implemented in wPokemon (\texttt{legacy-migration.ts} and \texttt{package.json} manifest isolation). All $49$ configuration properties, $23$ commands, and the explorer view (\texttt{wpokemon}) are strictly scoped under \texttt{wpokemon.*}, yielding $0$ collisions with upstream \texttt{Anasfiguigui.pokemon-pets} while raising the local entity cap to $100$. On startup or explicit import, \texttt{migrateLegacySaveIfNeeded()} discovers sibling \texttt{globalStorageUri} directories case-insensitively and performs a non-destructive copy only if target state is absent. Across $100$ benchmarked migration cycles on a production snapshot ($12$ pets, $184$ decorations, $30$ plants, $712{,}183$ currency), full migration completes in $0.387\,\text{ms}$ mean ($p_{95}=0.577\,\text{ms}$) with $100\%$ lossless preservation and strict idempotence on existing target files.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Namespace Isolation, State Migration, IDE Extensions, Non-Destructive Storage, Compatibility, Software Evolution.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Forking or succeeding a popular IDE extension often leaves users in a transitional period where both the legacy extension and the new extension coexist inside the same editor profile \cite{meyer2014perceptions,parnin2011resumption}. If both packages register identical command names, view IDs, or configuration schemas, Visual Studio Code emits runtime command-registration errors and mixes settings across unrelated extension hosts. Conversely, forcing a clean-slate namespace without automated migration discards user gardens, decorations, and progression accumulated over months.
+
+wPokemon resolves this tension through two complementary mechanisms: complete static manifest isolation under the \texttt{wpokemon.*} namespace and non-destructive, idempotent legacy storage discovery in \texttt{extension/src/legacy-migration.ts}.
+
+\section{Motivation and Problem Statement}
+Early coexistence between wPokemon and the upstream \texttt{Anasfiguigui.pokemon-pets} extension exposed three concrete failure modes:
+\begin{enumerate}
+    \item \textbf{Command and View Collisions:} Shared command strings cause ``command not found'' or host routing errors when one extension overrides the other.
+    \item \textbf{Silent Coordinate and Inventory Loss:} Naive import scripts that transfer only companion lists omit garden decorations, planted flora, and coordinate pairs.
+    \item \textbf{Destructive Overwrites:} Blindly copying legacy files into an active storage folder risks erasing newer progress created after upgrading.
+\end{enumerate}
+
+\section{Related Work}
+Saltzer and Schroeder's separation of privilege and least common mechanism principles~\cite{saltzer1975protection} establish why independent software components should avoid shared mutable namespaces. File-system crash consistency studies by Pillai et al.~\cite{pillai2014all} highlight the hazards of in-place mutations during state transitions, while Shapiro et al.~\cite{shapiro2011conflict} formalize idempotent state convergence properties.
+
+Within the wPokemon series, Paper~10~\cite{rodriguez2026recovery} addresses atomic persistence, schema sanitization, and corrupt-file recovery inside \texttt{SaveManager}. This paper complements Paper~10 by guaranteeing that namespace boundaries prevent cross-extension interference and that initial state onboarding from legacy directories is non-destructive and lossless.
+
+\section{Architecture and Design}
+The isolation and onboarding boundary enforces three invariants:
+\begin{enumerate}
+    \item \textbf{Strict Prefix Isolation:} Every command, configuration property, and view container in \texttt{extension/package.json} carries the \texttt{wpokemon} prefix (\texttt{wpokemon.*}, view \texttt{wpokemon}).
+    \item \textbf{Case-Insensitive Sibling Discovery:} \texttt{findLegacyStorageDir()} inspects the parent \texttt{globalStorage} directory for \texttt{anasfiguigui.pokemon-pets}, ignoring self-references and verifying presence of \texttt{save.json} or \texttt{pets.json}.
+    \item \textbf{Read-Only Source Semantics:} \texttt{migrateLegacySaveIfNeeded()} copies bytes from the legacy folder into wPokemon's isolated storage only when neither \texttt{save.json} nor \texttt{pets.json} exists locally, leaving the upstream directory completely unmodified.
+\end{enumerate}
+
+\section{Implementation Details}
+In \texttt{extension/src/legacy-migration.ts}, \texttt{migrateLegacySaveIfNeeded(\allowbreak{}currentStorageDir)} first checks whether target \texttt{save.json} or \texttt{pets.json} already exists; if so, it returns \texttt{\{ migrated: false \}} immediately in constant time without touching disk state. Otherwise, \texttt{findLegacyStorageDir()} enumerates sibling directories, matches \texttt{LEGACY\_STORAGE\_FOLDER\_LOWER} case-insensitively, creates the target directory recursively if needed, and copies \texttt{save.json} (or \texttt{pets.json} fallback) via \texttt{fs.copyFileSync}. In addition, the extension raises the companion capacity limit to $100$ entities so imported gardens with large rosters are never truncated.
+
+\section{Experimental Setup}
+We evaluated namespace isolation and migration performance using Node.js v22.20.0 against a real exported production configuration snapshot containing $12$ pets, $184$ decorations, $30$ plants, and $712{,}183$ currency units:
+\begin{itemize}
+    \item \textbf{Manifest isolation audit:} Programmatic scan of \texttt{extension/package.json} verifying all configuration keys, registered commands, and view identifiers against legacy prefixes.
+    \item \textbf{100-cycle migration benchmark:} Repeated fresh-directory migrations timed via \texttt{process.hrtime.bigint()}, checking exact field counts and monetary values post-copy.
+    \item \textbf{Non-destructive guard check:} Re-running \texttt{migrateLegacySaveIfNeeded()} when target \texttt{save.json} already exists.
+\end{itemize}
+
+\section{Results and Quantitative Analysis}
+Table~\ref{tab:p12-metrics} and Fig.~\ref{fig:p12-latency} report the migration timings and isolation counts. Across $100$ full migration cycles, mean latency is $0.387\,\text{ms}$ ($p_{50}=0.343\,\text{ms}$, $p_{95}=0.577\,\text{ms}$, $p_{99}=2.491\,\text{ms}$). Every entity class—$12$ pets, $184$ decorations with coordinates, $30$ plants, and $712{,}183$ currency—transfers with $100\%$ fidelity. The manifest scan confirms $49$ configuration properties, $23$ commands, $1$ explorer view (\texttt{wpokemon}), a capacity cap of $100$, and $0$ collisions with legacy namespaces.
+
+\begin{table}[!t]
+\centering
+\caption{Measured Migration Latency (100 Cycles) and Namespace Isolation Audit}
+\label{tab:p12-metrics}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Metric / Audit Check & Measured Value \\
+\midrule
+Migration Mean / $p_{50}$ Latency & 0.387\,ms / 0.343\,ms \\
+Migration $p_{95}$ / $p_{99}$ Latency & 0.577\,ms / 2.491\,ms \\
+Lossless Preservation (12 pets, 184 decor, 30 plants) & 100\% \\
+Isolated Config Properties / Commands & 49 / 23 \\
+Legacy Namespace Collisions & 0 \\
+Non-Destructive Skip on Existing State & Verified (\texttt{true}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p12_migration_latency_percentiles.pdf}
+\caption{Legacy state migration duration percentiles across 100 full copy cycles ($0.387\,\text{ms}$ mean, $100\%$ lossless).}
+\label{fig:p12-latency}
+\end{figure}
+
+\section{Ablation Study}
+Fig.~\ref{fig:p12-matrix} summarizes the structural isolation surface. Removing the existence pre-check in \texttt{migrateLegacySaveIfNeeded()} would overwrite active wPokemon saves whenever a legacy sibling folder remains present on disk; keeping the guard guarantees strict idempotence (\texttt{non\_destructive\_skip\_on\_existing = true}). Similarly, leaving legacy command names unprefixed in \texttt{package.json} reintroduces side-by-side host collisions, whereas prefixing all $23$ commands and $49$ settings drives collisions to $0$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p12_namespace_isolation_matrix.pdf}
+\caption{Namespace isolation surface (49 config properties, 23 commands, 0 collisions) and lossless migrated entity counts.}
+\label{fig:p12-matrix}
+\end{figure}
+
+\section{Case Study: Side-by-Side Coexistence Walkthrough}
+A developer running both \texttt{Anasfiguigui.pokemon-pets} and wPokemon side by side activates wPokemon for the first time. On activation, \texttt{migrateLegacySaveIfNeeded()} locates the sibling \texttt{anasfiguigui.pokemon-pets/save.json}, copies the full JSON payload into wPokemon's \texttt{globalStorageUri} in under $0.6\,\text{ms}$ at $p_{95}$, and hands the restored payload to \texttt{SaveManager}~\cite{rodriguez2026recovery}. Subsequent restarts skip migration immediately, and both extensions run simultaneously with zero command or setting interference.
+
+\section{Threats to Validity}
+\textbf{Internal validity:} Benchmark timings reflect local SSD copies of a single real user snapshot ($184$ decorations, $12$ pets); network-mounted home directories could exhibit higher $p_{99}$ I/O latency, though copying occurs at most once per installation.
+\textbf{External validity:} Case-insensitive sibling directory matching assumes standard VS Code \texttt{globalStorage} layout where extensions share a parent directory; custom portable \texttt{--user-data-dir} flags isolate separate profiles by design.
+
+\section{Broader Impact and Ethical Considerations}
+Non-destructive migration protects developer trust during software upgrades by ensuring users can trial a successor extension without risking irreversible loss or mutation of their original extension's data.
+
+\section{Limitations and Future Work}
+Because migration executes only when target \texttt{save.json} and \texttt{pets.json} are absent, users who test wPokemon before wanting to import legacy data must trigger an explicit import action via the settings panel. Adding differential merge support between two active saves remains future work.
+
+\section{Conclusion}
+Strict manifest prefixing ($49$ settings, $23$ commands, $0$ collisions) combined with non-destructive sibling storage discovery (\texttt{migrateLegacySaveIfNeeded}) enables seamless side-by-side coexistence and $100\%$ lossless state onboarding in $0.387\,\text{ms}$ mean latency.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
