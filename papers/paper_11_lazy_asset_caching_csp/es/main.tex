@@ -1,0 +1,140 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noquoting]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Caché Perezoso de Activos Direccionado por Contenido y Aislamiento CSP en Webviews para Extensiones de IDE con Catálogo Extendido\\
+\thanks{Respaldado por wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, España \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Empaquetar cientos de activos de \textit{sprites} animados directamente en el instalador de una extensión de IDE infla el tamaño de distribución VSIX, incrementa la sobrecarga de activación y ralentiza las actualizaciones en el mercado de extensiones. Por el contrario, descargar \textit{sprites} remotos directamente desde un \textit{webview} sin aislamiento expone a los usuarios a inyecciones de origen cruzado y a tormentas de red redundantes. Presentamos la arquitectura de caché perezoso de \textit{sprites} direccionado por contenido y aislamiento mediante Política de Seguridad de Contenido (CSP) de wPokemon (\texttt{SpriteCache} y \texttt{WebViewProvider}), que mantiene el archivo VSIX empaquetado en $3{,}508{,}532\,\text{bytes}$ ($3.35\,\text{MiB}$) mientras indexa $480$ especies del catálogo extendido bajo demanda. En Node.js v22.20.0, la deduplicación de promesas en vuelo colapsa $20$ solicitudes concurrentes para un mismo \textit{sprite} no almacenado en caché en $1$ descarga remota, el desalojo LRU acotado retiene estrictamente $80$ \textit{sprites} tras $100$ inserciones y los aciertos en caché caliente se completan en $7.99\,\mu\text{s}$ de media ($p_{95}=12.11\,\mu\text{s}$) frente a $353.85\,\mu\text{s}$ de media ($p_{95}=599.35\,\mu\text{s}$) en escrituras en disco en frío (aceleración de $44.3\times$). La sanitización de nombres de archivo confina cargas de recorrido de rutas como \texttt{../../etc/passwd} a \texttt{etcpasswd.png} dentro de \texttt{globalStorageUri/sprites}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Política de Seguridad de Contenido, Caché LRU, Deduplicación en Vuelo, Aislamiento de Webview, Extensiones de IDE, Transmisión de Activos.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Las extensiones visuales para IDE enfrentan un compromiso de ingeniería entre la riqueza del catálogo y la huella de distribución~\cite{meyer2014perceptions,parnin2011resumption}. Incluir cada fotograma de \textit{sprite} para $480$ especies extendidas dentro del paquete de la extensión genera archivos VSIX de varios megabytes que ralentizan la instalación y desperdician espacio en disco local para especies que el desarrollador nunca desbloquea.
+
+Trasladar la descarga de \textit{sprites} al \textit{webview} de la extensión resuelve el crecimiento del paquete, pero introduce dos riesgos graves: las descargas remotas sin mediación debilitan el aislamiento del \textit{webview}~\cite{stamm2010reining}, y el renderizado descoordinado de múltiples entidades provoca descargas duplicadas junto con un crecimiento ilimitado en disco~\cite{podlipnig2003survey}. wPokemon resuelve ambas restricciones delegando toda la recuperación de activos remotos al proceso anfitrión Node.js de la extensión mediante \texttt{SpriteCache}, aplicando raíces de recursos locales estrictas en \texttt{WebViewProvider} y proyectando los archivos en caché hacia el \textit{webview} únicamente mediante manejadores \texttt{asWebviewUri} emitidos por el anfitrión.
+
+\section{Motivación y Planteamiento del Problema}
+Cuando la barra lateral de un IDE renderiza el jardín de un desarrollador, múltiples entidades animadas pueden solicitar el mismo \textit{sprite} simultáneamente durante la inicialización o importación de la escena. Sin coalescencia de solicitudes, $k$ entidades desencadenan $k$ escrituras redundantes en disco. Sin reemplazo acotado, las extensiones de larga duración acumulan archivos PNG huérfanos indefinidamente en el almacenamiento del usuario. Por último, aceptar claves de especies o identificadores de \textit{sprites} sin una normalización estricta de rutas vulnera el principio de mínimo privilegio y conlleva el riesgo de escribir fuera del directorio de caché~\cite{saltzer1975protection}.
+
+\section{Trabajo Relacionado}
+La Política de Seguridad de Contenido (CSP) aplicada por el navegador fue formalizada por Stamm et al.~\cite{stamm2010reining} para restringir los orígenes de scripts, estilos y recursos frente a ataques de inyección. Los principios clásicos de protección de Saltzer y Schroeder~\cite{saltzer1975protection} motivan la mediación completa y el confinamiento de rutas cuando identificadores no confiables cruzan fronteras de confianza. Las políticas de reemplazo de caché web analizadas por Podlipnig y B{\"o}sz{\"o}rm{\'e}nyi~\cite{podlipnig2003survey} establecen el desalojo menos usado recientemente (LRU) como línea base de baja sobrecarga cuando los tamaños de objeto son uniformes y la recencia refleja el conjunto de trabajo activo.
+
+Dentro de la serie de investigación wPokemon, el Artículo~1~\cite{rodriguez2026passive} establece el bucle pasivo de recompensas por programación que desbloquea nuevas especies con el tiempo, y el Artículo~3~\cite{rodriguez2026engine} modela el motor Canvas~2D que consume las URI de \textit{sprites} en caché. Este trabajo aísla el almacenamiento en caché del lado del anfitrión, la deduplicación y la frontera CSP que mantienen compacto el paquete de la extensión mientras sirven dichos \textit{sprites} en tiempo de ejecución de forma segura.
+
+\section{Arquitectura y Diseño}
+La tubería de activos divide las responsabilidades entre dos dominios de confianza:
+\begin{enumerate}
+    \item \textbf{Anfitrión de la Extensión (\texttt{SpriteCache}):} Gestiona la recuperación HTTPS/archivo, la sanitización de nombres de archivo, la coalescencia de promesas en vuelo (\texttt{Map<string, Promise<string | null>>}) y el desalojo LRU en disco dentro de \texttt{globalStorageUri/sprites}.
+    \item \textbf{Entorno Aislado del Webview (\texttt{WebViewProvider}):} Configura \texttt{localResourceRoots} estrictamente a \texttt{media/} y \texttt{globalStorageUri/sprites}, aplica cabeceras CSP con \textit{nonces} por renderizado y resuelve las rutas de \textit{sprites} mediante \texttt{webview.asWebviewUri(...)}.
+\end{enumerate}
+
+El \textit{webview} nunca construye rutas arbitrarias del sistema de archivos y nunca escribe en \texttt{globalStorageUri}. En su lugar, los \textit{sprites} de especies ausentes activan una búsqueda asíncrona en el anfitrión que devuelve una URI segura para \textit{webview} una vez persistida localmente.
+
+\section{Detalles de Implementación}
+\subsection{Sanitización de Rutas y LRU Acotado}
+En \texttt{extension/src/sprite-cache.ts}, \texttt{SpriteCache} elimina todos los caracteres no alfanuméricos fuera de \texttt{[a-zA-Z0-9\_-]} antes de añadir \texttt{.png}, garantizando que las cadenas de recorrido de rutas colapsen en nombres planos (por ejemplo, \texttt{../../etc/passwd} se mapea de forma determinista a \texttt{etcpasswd.png}).
+
+Cuando se completa un fallo de caché y se escriben los bytes de forma atómica en disco, \texttt{evictOldestIfNeeded()} inspecciona todas las entradas \texttt{.png} en la carpeta de caché, las ordena por marca de tiempo de modificación (\texttt{mtimeMs}) y elimina las entradas más antiguas siempre que el recuento supere \texttt{maxCachedSprites} ($80$). En los aciertos de caché, \texttt{utimesSync} refresca las marcas de tiempo de acceso para mantener calientes las especies activas del jardín.
+
+\subsection{Coalescencia de Solicitudes en Vuelo}
+Si $N$ llamadores solicitan un \textit{sprite} concurrentemente antes de que finalice la primera escritura en disco, \texttt{ensureSpriteCached()} consulta un mapa en memoria \texttt{inFlight} indexado por el nombre sanitizado del \textit{sprite}. Los llamadores posteriores esperan la misma promesa, garantizando como máximo una descarga remota por especie no almacenada en caché, seguida de una limpieza en el bloque \texttt{finally} independientemente del resultado de la descarga.
+
+\section{Configuración Experimental}
+Todas las mediciones se ejecutaron directamente en Node.js v22.20.0 sobre la implementación compilada real de \texttt{SpriteCache} y los artefactos empaquetados en Linux:
+\begin{itemize}
+    \item \textbf{Deduplicación en vuelo:} $20$ llamadas concurrentes con \texttt{Promise.all} para una clave de especie no almacenada frente a un contador instrumentado de descargas.
+    \item \textbf{Ablación LRU:} Inserción secuencial de $100$ \textit{sprites} distintos bajo \texttt{maxCachedSprites = 80}.
+    \item \textbf{Distribución de latencia:} $100$ escrituras en disco por fallo en frío frente a $100$ búsquedas con acierto en caliente medidas con \texttt{process.hrtime.bigint()}.
+    \item \textbf{Auditoría de seguridad y empaquetado:} Comprobación de sanitización frente a recorrido de rutas sobre \texttt{../../etc/passwd}, inspección del tamaño del archivo VSIX (\texttt{wpokemon-1.9.8.vsix}) y conteo de entradas del catálogo en \texttt{extended-pokedex.json}.
+\end{itemize}
+
+\section{Resultados y Análisis Cuantitativo}
+La Tabla~\ref{tab:p11-metrics} y la Fig.~\ref{fig:p11-latency} resumen los resultados medidos de latencia y deduplicación. Los aciertos en caché caliente promedian $7.99\,\mu\text{s}$ ($p_{50}=5.84\,\mu\text{s}$, $p_{95}=12.11\,\mu\text{s}$, $p_{99}=134.73\,\mu\text{s}$), ofreciendo una aceleración media de $44.3\times$ respecto a las escrituras por fallo en frío ($353.85\,\mu\text{s}$ de media, $p_{50}=297.97\,\mu\text{s}$, $p_{95}=599.35\,\mu\text{s}$, $p_{99}=3{,}961.95\,\mu\text{s}$). En $20$ solicitudes simultáneas, las descargas remotas disminuyeron un $95.0\%$ ($20 \rightarrow 1$), resolviendo todos los llamadores a la misma ruta local. El paquete distribuido \texttt{wpokemon-1.9.8.vsix} ocupa $3{,}508{,}532\,\text{bytes}$ ($3.35\,\text{MiB}$) mientras da soporte a $480$ especies del catálogo extendido.
+
+\begin{table}[!t]
+\centering
+\caption{Métricas Medidas de Rendimiento y Empaquetado de \texttt{SpriteCache} (Node.js v22.20.0)}
+\label{tab:p11-metrics}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Operación / Métrica & Media & $p_{50}$ & $p_{95}$ & $p_{99}$ \\
+\midrule
+Escritura Fallo en Frío ($\mu\text{s}$) & 353.85 & 297.97 & 599.35 & 3961.95 \\
+Acierto Caché Caliente ($\mu\text{s}$) & 7.99 & 5.84 & 12.11 & 134.73 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p11_cache_latency_comparison.pdf}
+\caption{Latencia de escritura por fallo en frío frente a latencia de acierto en caché caliente (aceleración de $44.3\times$) y deduplicación de descargas concurrentes.}
+\label{fig:p11-latency}
+\end{figure}
+
+\section{Estudio de Ablación}
+Evaluamos de forma independiente el acotamiento de caché y la coalescencia de concurrencia (Fig.~\ref{fig:p11-lru}):
+\begin{enumerate}
+    \item \textbf{Sin límite LRU:} Insertar $100$ \textit{sprites} extendidos retiene los $100$ archivos indefinidamente; con \texttt{maxCachedSprites = 80}, exactamente las $20$ entradas más antiguas se desalojan y $80$ permanecen en disco.
+    \item \textbf{Sin deduplicación en vuelo:} $20$ búsquedas concurrentes emiten $20$ transferencias remotas; habilitar el mapa \texttt{inFlight} impone $1$ transferencia.
+    \item \textbf{Sin lista blanca de caracteres:} Las rutas relativas podrían escapar del subdirectorio de caché; eliminar los caracteres no permitidos confina \texttt{../../etc/passwd} a \texttt{etcpasswd.png}.
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p11_lru_eviction_profile.pdf}
+\caption{Desalojo LRU a lo largo de 100 \textit{sprites} insertados (límite = 80) y coalescencia de solicitudes concurrentes (20 solicitudes $\rightarrow$ 1 descarga).}
+\label{fig:p11-lru}
+\end{figure}
+
+\section{Caso de Estudio: Hidratación de Extremo a Extremo de Especies Extendidas}
+Cuando un desarrollador desbloquea una especie del catálogo extendido mediante recompensas pasivas por programación~\cite{rodriguez2026passive}, el \textit{webview} solicita el \textit{sprite} por clave. \texttt{WebViewProvider} reenvía la solicitud a \texttt{SpriteCache.ensureSpriteCached()}, que comprueba la presencia en disco, deduplica las llamadas concurrentes, almacena el PNG dentro de \texttt{globalStorageUri/sprites}, actualiza las marcas de tiempo LRU y devuelve una cadena \texttt{asWebviewUri} compatible con CSP para que el motor Canvas~\cite{rodriguez2026engine} renderice el \textit{sprite} sin relajar las reglas CSP del \textit{webview}.
+
+\section{Amenazas a la Validez}
+\textbf{Validez interna:} Las mediciones de referencia se ejecutan frente a un descargador simulado en proceso para aislar la sobrecarga del sistema de archivos, la ordenación LRU y el mapa de promesas sin fluctuaciones de internet. La latencia WAN real dominará los fallos iniciales en frío, haciendo que el almacenamiento en caché caliente y la deduplicación sean aún más valiosos en la práctica.
+\textbf{Validez externa:} La granularidad de \texttt{mtimeMs} en disco depende de la resolución del sistema de archivos anfitrión; ráfagas rápidas de inserciones dentro del mismo milisegundo pueden romper el orden estricto de empates LRU, aunque el recuento total de archivos permanece acotado en $80$.
+
+\section{Impacto General y Consideraciones Éticas}
+Separar el almacenamiento en caché de activos hacia el proceso anfitrión de la extensión evita que compromisos de scripts en el \textit{webview} escalen hacia lecturas arbitrarias del sistema de archivos local o exfiltraciones de red no aprobadas. Mantener los paquetes VSIX compactos ($3.35\,\text{MiB}$) también reduce el desperdicio de ancho de banda en ejecutores CI/CD y entornos de contenedores remotos como \texttt{code-server}.
+
+\section{Limitaciones y Trabajo Futuro}
+Los disparadores de desalojo actuales escanean las entradas del directorio de forma síncrona mediante \texttt{readdirSync} y ordenan por \texttt{mtimeMs}, lo cual es rápido para $N=80$ pero se beneficiaría de una lista doblemente enlazada en memoria si \texttt{maxCachedSprites} creciera en órdenes de magnitud. Añadir resúmenes de contenido SHA-256 permitiría además validar la caché entre versiones cuando se actualicen las hojas de \textit{sprites} remotas.
+
+\section{Conclusión}
+wPokemon demuestra que las extensiones de IDE pueden indexar $480$ activos de catálogo extendido con un presupuesto VSIX de $3.35\,\text{MiB}$ sin debilitar el aislamiento CSP del \textit{webview}. \texttt{SpriteCache} en el lado del anfitrión combina sanitización estricta de rutas, deduplicación en vuelo ($20 \rightarrow 1$), desalojo LRU acotado ($80$ archivos) y aciertos en caliente de $7.99\,\mu\text{s}$ ($44.3\times$ más rápidos que las escrituras en frío) para ofrecer un renderizado visual ágil y aislado.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
