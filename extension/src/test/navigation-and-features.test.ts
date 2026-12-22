@@ -133,6 +133,12 @@ describe('Navigation (Obstacle Collision & A* Pathfinding)', () => {
         expect(Navigation.collidesAt(48, 32, 32, 32, waterObstacles)).toBe(false);
         // Non-water-type is blocked by the pond
         expect(Navigation.collidesAt(48, 32, 32, 32, landObstacles)).toBe(true);
+
+        // Non-water flying Pokemon (e.g. Charizard) must also be blocked by water
+        expect(Navigation.isFlyingSpecies('Charizard')).toBe(true);
+        expect(Navigation.isWaterSpecies('Charizard')).toBe(false);
+        const flyingObstacles = Navigation.getObstacleRects(decorations, { allowWater: false, allowFlying: true });
+        expect(Navigation.collidesAt(48, 32, 32, 32, flyingObstacles)).toBe(true);
     });
 
     /**
