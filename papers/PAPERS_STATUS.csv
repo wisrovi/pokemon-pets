@@ -9,3 +9,6 @@ paper_7_stealth_progressive_disclosure,"Stealth-First Progressive Disclosure in 
 paper_8_serverless_edge_d1_sync,"Serverless Edge Sync and Conditional ETag 304 Caching on Cloudflare D1: Quota-Safe State Replication for IDE Teams",Distributed Systems / Edge,APPROVED,en/main.pdf,es/main.pdf
 paper_9_privacy_preserving_ai_telemetry,"Privacy-Preserving Local AI CLI Telemetry Without Prompt Exfiltration: Bounded Metadata Scanning for IDE Workflows",Privacy / AI Telemetry,APPROVED,en/main.pdf,es/main.pdf
 paper_10_corrupt_state_recovery,"Corrupt-State Recovery and Deterministic Schema Sanitization in Local IDE Storage: Crash-Safe Persistence in wPokemon",Systems / Fault Tolerance,APPROVED,en/main.pdf,es/main.pdf
+paper_11_lazy_asset_caching_csp,"Lazy Content-Addressed Asset Caching and Webview CSP Isolation in Extended-Catalog IDE Extensions",Security / Caching,APPROVED,en/main.pdf,es/main.pdf
+paper_12_namespace_isolation_migration,"Zero-Loss Namespace Isolation and Non-Destructive Legacy State Migration in Side-by-Side IDE Extensions",Software Engineering / Storage,APPROVED,en/main.pdf,es/main.pdf
+paper_13_spatial_obstacle_pathfinding,"Frame-Cached Multi-Layer Obstacle Indexing and Bounded A* Pathfinding for Multi-Entity IDE Canvases",Computer Graphics / Pathfinding,APPROVED,en/main.pdf,es/main.pdf
