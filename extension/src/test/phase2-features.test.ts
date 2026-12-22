@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getDailyMerchantDeals, UTILITY_HELD_ITEMS, Consumables } from '../game-data';
-import { getPetLevel, getCombatStats, grantPetXp, resolveEggHatchNature } from '../models';
+import { getPetLevel, getCombatStats, grantPetXp, resolveEggHatchNature, PRISMATIC_BALL_SPRITE_COIN_COST, resolveEpicShinyCapture } from '../models';
 import { computePlantPhase, GREENHOUSE_MULTIPLIER } from '../plant-growth';
 import { isConventionalCommitMessage } from '../coding-rewards';
 
@@ -76,5 +76,33 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
         expect(boosted.phase).toBe(1);
 
         expect(isConventionalCommitMessage('[FEATURE] Complete Phase 2')).toBe(true);
+    });
+
+    /**
+     * Verifies v1.10.0 contracts: enableEggs disabled by default, Prismatic Ball
+     * priced at 25 Sprite Coins, epic Shiny odds (1/512, 1/256, 1/128), and 2x HD atlas.
+     */
+    it('enforces enableEggs=false default, Prismatic Ball epic Shiny odds, and 2x HD decoration atlas', () => {
+        const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+        const props = pkg.contributes.configuration.properties;
+        expect(props['wpokemon.enableEggs'].default).toBe(false);
+        expect(props['wpokemon.defaultBallTier'].enum).toContain('prismatic');
+
+        expect(PRISMATIC_BALL_SPRITE_COIN_COST).toBe(25);
+        expect(resolveEpicShinyCapture('poke', 1 / 512 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('poke', 1 / 512 + 1e-6).isEpicShiny).toBe(false);
+        expect(resolveEpicShinyCapture('master', 1 / 256 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('master', 1 / 256 + 1e-6).isEpicShiny).toBe(false);
+        expect(resolveEpicShinyCapture('prismatic', 1 / 128 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('prismatic', 1 / 128 + 1e-6).isEpicShiny).toBe(false);
+
+        const basePng = readFileSync(join(ROOT, 'media', 'sprites', 'decoration.png'));
+        const hdPng = readFileSync(join(ROOT, 'media', 'sprites', 'decoration_hd.png'));
+        const baseW = basePng.readUInt32BE(16);
+        const baseH = basePng.readUInt32BE(20);
+        const hdW = hdPng.readUInt32BE(16);
+        const hdH = hdPng.readUInt32BE(20);
+        expect(hdW).toBe(baseW * 2);
+        expect(hdH).toBe(baseH * 2);
     });
 });
