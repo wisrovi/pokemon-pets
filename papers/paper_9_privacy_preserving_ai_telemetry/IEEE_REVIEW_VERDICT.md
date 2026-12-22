@@ -121,3 +121,49 @@ Produce a structured IEEE peer review summary enabling handoff to another coding
 - `evidencias/bench_paper9.js`: Benchmark harness source (referenced in manuscript).
 - `figures/fig1_privacy_telemetry_arch.pdf`, `figures/fig2_ablation_scaling.pdf`: Cited figures (existence verified by 0 Overfull count).
 Continue if you have next steps, or stop and ask for clarification if you are unsure how to proceed.
+
+---
+## IEEE Peer Review Report (OpenCode) — paper_9_privacy_preserving_ai_telemetry
+
+**Veredicto:** ACEPTADO
+
+### Subagent A: AI-detection & academic voice
+- **Burstiness:** High sentence-length variation with concrete numbers over adjectives; active voice throughout ("We present," "We address," "Modern software engineers increasingly")
+- **LLM buzzwords:** Zero detected. Terms like "integrating" appear only in legitimate technical contexts. No "delve," "showcasing," "leveraging," or other typical LLM filler.
+- **Academic voice:** Proper IEEE conference style; citations real; concrete metrics dominate; zero fabrications.
+
+### Subagent B: Bibliography & author check
+- **Author:** Correctly identified as William Steve Rodriguez Villamizar (wisrovi rodriguez), affiliation: AI Leader & Solutions Architect, wisrovi-suit, Badajoz, Extremadura, Spain, wisrovi.rodriguez@gmail.com. NEVER eCaptureDtech.
+- **BibTeX keys:** All 7 references have real DOIs and authors; keys consistently cited in text.
+- **Affiliation:** Matches the strict requirement; no discrepancies.
+
+### Subagent C: Technical rigor, layout, ablation, validity, numeric consistency
+- **Layout:** 3 pages (en/main.pdf, es/main.pdf), 0 Overfull hbox in both language logs. IEEE double-column format with microtype, cleveref, booktabs, \raggedbottom.
+- **Ablation study:** Complete Table 1 + Figure 2 with 4 scale points (60/120/360/720 files). All latency numbers and speedup factors match benchmark JSON exactly.
+- **Numeric consistency:** Full concordance between main.tex abstract/body and benchmark JSON:
+  - 647.84 μs mean, p95=692.05 μs bounded scanning ✓
+  - 63.11× speedup over JSONL (40,884.45 μs) ✓
+  - 2.71× speedup over unbounded statSync (1,755.22 μs) ✓
+  - 0 prompt bytes read ✓
+  - KeystrokeFlowTracker 10k: 0.52 μs mean, p50=0.61, p95=0.73, p99=0.77 ✓
+  - Daily reward idempotency: first claim 150 coins, repeat 0 ✓
+  - 720 files × 11,680 bytes = 8,409,600 bytes (8.41 MB / 8.02 MiB) ✓
+- **Threats to Validity:** Section 7 explicitly discusses byte-size heuristics approximation and the 40-entry readdirSync assumption, with future work directions.
+- **No issues found** in technical methodology or experimental reproducibility.
+
+### Strengths
+- Zero-content privacy guarantee: `fs.readFileSync` never called on transcripts; only `statSync` metadata inspected
+- Sub-millisecond latency (647.84 μs at 720 files) enables real-time IDE integration
+- 63.11× speedup over full JSONL parsing with zero prompt byte exposure
+- Idempotent daily coin reward prevents farming
+- In-memory keystroke flow tracking (0.52 μs per 10k evaluations)
+- Clear ablation across four workspace scales
+- Explicit threats discussion with concrete mitigation paths
+
+### Weaknesses
+- The 40-entry `readdirSync` slice assumes active files appear within first 40 OS directory entries; could undercount if >40 older entries precede today's files
+- Byte-size-to-token heuristic (bytes/4) approximates rather than exacts BPE tokenizer counts
+- No OS file-watcher integration yet (noted as future work)
+
+### Action Plan
+- **ACEPTADO** — no changes required. The manuscript is technically sound, numerically consistent with provided benchmarks, properly authored, and follows IEEE format with 0 Overfull hbox. Minor documentation of the 40-entry assumption's OS-dependence could be added, but is not required for acceptance.
