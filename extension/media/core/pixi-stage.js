@@ -731,24 +731,9 @@
                     this.#detailLayer.ellipse(px, (pet.pos.y + pet.size.y + 4 - camY) * scale, 6 * scale, 3 * scale)
                         .fill({ color: 0x0f172a, alpha: 0.14 });
                 }
-                const elCol = getElementalColor(pet.specie);
-                if (elCol && Math.random() < 0.05 && this.#auraMotes.length < 28) {
-                    this.#auraMotes.push({
-                        wx: pet.pos.x + pet.size.x * (0.2 + Math.random() * 0.6),
-                        wy: pet.pos.y + pet.size.y * (0.3 + Math.random() * 0.5),
-                        color: elCol,
-                        life: 1.0,
-                    });
-                }
+                // Elemental aura motes disabled to keep the garden clean
             }
-            for (let i = this.#auraMotes.length - 1; i >= 0; i--) {
-                const m = this.#auraMotes[i];
-                m.wy -= 0.15;
-                m.life -= 0.03;
-                if (m.life <= 0) { this.#auraMotes.splice(i, 1); continue; }
-                this.#detailLayer.circle((m.wx - camX) * scale, (m.wy - camY) * scale, 1.4 * scale)
-                    .fill({ color: m.color, alpha: m.life * 0.65 });
-            }
+            this.#auraMotes.length = 0;
         }
 
         #renderWeatherAndAtmosphere(w, h, suppressed, mode, night) {
@@ -786,17 +771,8 @@
                 this.#detailLayer.ellipse(s.x, s.y, s.r, s.r * 0.42).stroke({ color: 0xbae6fd, width: 1, alpha: s.life * 0.55 });
             }
 
-            // Floating pollen in clear spring/summer
+            // Floating pollen/motes disabled per UX cleanliness
             const season = typeof SeasonSystem !== 'undefined' ? SeasonSystem.season : 'spring';
-            if (!suppressed && mode === 'clear' && (season === 'spring' || season === 'summer')) {
-                for (const m of this.#pollen) {
-                    m.x = (m.x + m.vx) % w;
-                    m.y += Math.sin(this.#time * 1.5 + m.phase) * 0.25;
-                    if (m.y < 0) { m.y = h; }
-                    if (m.y > h) { m.y = 0; }
-                    this.#detailLayer.circle(m.x, m.y, 1.3).fill({ color: 0xfef9c3, alpha: 0.45 });
-                }
-            }
 
             // Winter frost corners + Cinematic soft vignette
             this.#vignetteGraphics.clear();
