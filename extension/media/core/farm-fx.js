@@ -608,13 +608,6 @@
                 this._lastPetPos.set(p, { x: px, y: py, wasMoving: moved > 1 });
 
                 const pType = String(p.type || p.element || '').toLowerCase();
-                if (this._frame % 24 === 0 && pType && ELEM_COLORS[pType]) {
-                    this._pushParticle({
-                        x: px + (Math.random() - 0.5) * 14,
-                        y: py - 10 + (Math.random() - 0.5) * 8,
-                        vx: 0, vy: -0.35, life: 18, maxL: 18, size: 1.7, col: ELEM_COLORS[pType], kind: 'circle',
-                    });
-                }
 
                 // Weather reactions by type (#31)
                 if (isRain && this._frame % 160 === 0) {
@@ -649,14 +642,7 @@
                     this.spawnEmote(px + 6, py - 24, 'zzz', 'Z');
                 }
 
-                // Pulsing ★ Leader indicator (#32)
-                if (p.isLeader || p.isRaider) {
-                    const bob = Math.sin(this._frame * 0.1) * 1.5;
-                    ctx.fillStyle = '#facc15';
-                    ctx.font = 'bold 9px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('★', px, py - 30 + bob);
-                }
+                // Pulsing star leader indicator disabled per clean garden UX
             }
 
             this._footprints = this._footprints.filter(fp => {
