@@ -1,0 +1,137 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Aislamiento de Espacios de Nombres sin P\'erdidas y Migraci\'on No Destructiva de Estado Heredado en Extensiones de IDE Paralelas\\
+\thanks{Respaldado por wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Espa\~na \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Cuando una extensi\'on de IDE evoluciona a partir de un complemento comunitario existente, los identificadores de comandos compartidos, las claves de configuraci\'on y las rutas de almacenamiento provocan sobrescrituras silenciosas de estado y fallos de activaci\'on siempre que ambas extensiones est\'an instaladas en paralelo. Presentamos la arquitectura de aislamiento de espacios de nombres sin p\'erdidas y migraci\'on no destructiva de estado heredado implementada en wPokemon (\texttt{legacy-migration.ts} y aislamiento del manifiesto \texttt{package.json}). Todas las $49$ propiedades de configuraci\'on, los $23$ comandos y la vista del explorador (\texttt{wpokemon}) est\'an estrictamente acotados bajo \texttt{wpokemon.*}, logrando $0$ colisiones con el proyecto original \texttt{Anasfiguigui.pokemon-pets} mientras se eleva el l\'imite local de entidades a $100$. Al iniciar o mediante importaci\'on expl\'icita, \texttt{migrateLegacySaveIfNeeded()} descubre directorios hermanos de \texttt{globalStorageUri} sin distinguir may\'usculas de min\'usculas y realiza una copia no destructiva solo si el estado de destino est\'a ausente. A lo largo de $100$ ciclos de migraci\'on evaluados sobre una instant\'anea de producci\'on ($12$ mascotas, $184$ decoraciones, $30$ plantas, $712{,}183$ monedas), la migraci\'on completa finaliza en $0.387\,\text{ms}$ de media ($p_{95}=0.577\,\text{ms}$) con un $100\%$ de preservaci\'on sin p\'erdidas e idempotencia estricta sobre archivos de destino existentes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Aislamiento de Espacios de Nombres, Migraci\'on de Estado, Extensiones de IDE, Almacenamiento No Destructivo, Compatibilidad, Evoluci\'on del Software.
+\end{IEEEkeywords}
+
+\section{Introducci\'on}
+Bifurcar o suceder a una extensi\'on de IDE popular suele dejar a los usuarios en un per\'iodo de transici\'on donde tanto la extensi\'on heredada como la nueva coexisten dentro del mismo perfil del editor~\cite{meyer2014perceptions,parnin2011resumption}. Si ambos paquetes registran nombres de comandos, identificadores de vista o esquemas de configuraci\'on id\'enticos, Visual Studio Code emite errores de registro de comandos en tiempo de ejecuci\'on y mezcla ajustes entre anfitriones de extensi\'on no relacionados. Por el contrario, forzar un espacio de nombres limpio sin migraci\'on automatizada descarta jardines, decoraciones y progresos acumulados durante meses por el usuario.
+
+wPokemon resuelve esta tensi\'on mediante dos mecanismos complementarios: aislamiento est\'atico completo del manifiesto bajo el espacio de nombres \texttt{wpokemon.*} y descubrimiento de almacenamiento heredado no destructivo e idempotente en \texttt{extension/src/legacy-migration.ts}.
+
+\section{Motivaci\'on y Planteamiento del Problema}
+La coexistencia temprana entre wPokemon y la extensi\'on original \texttt{Anasfiguigui.pokemon-pets} expuso tres modos de fallo concretos:
+\begin{enumerate}
+    \item \textbf{Colisiones de Comandos y Vistas:} Las cadenas de comandos compartidas provocan errores de ``comando no encontrado'' o de enrutamiento del anfitri\'on cuando una extensi\'on sobrescribe a la otra.
+    \item \textbf{P\'erdida Silenciosa de Coordenadas e Inventario:} Los scripts de importaci\'on ingenuos que transfieren solo listas de compa\~neros omiten decoraciones del jard\'in, flora plantada y pares de coordenadas.
+    \item \textbf{Sobrescrituras Destructivas:} Copiar archivos heredados a ciegas en una carpeta de almacenamiento activa corre el riesgo de borrar el progreso m\'as reciente creado tras actualizar.
+\end{enumerate}
+
+\section{Trabajo Relacionado}
+Los principios de separaci\'on de privilegios y m\'inimo mecanismo com\'un de Saltzer y Schroeder~\cite{saltzer1975protection} establecen por qu\'e los componentes de software independientes deben evitar espacios de nombres mutables compartidos. Los estudios de consistencia ante fallos en sistemas de archivos de Pillai et al.~\cite{pillai2014all} destacan los peligros de las mutaciones en el lugar durante las transiciones de estado, mientras que Shapiro et al.~\cite{shapiro2011conflict} formalizan propiedades de convergencia de estado idempotente.
+
+Dentro de la serie wPokemon, el Art\'iculo~10~\cite{rodriguez2026recovery} aborda la persistencia at\'omica, el saneamiento de esquemas y la recuperaci\'on de archivos corruptos dentro de \texttt{SaveManager}. Este art\'iculo complementa al Art\'iculo~10 garantizando que los l\'imites del espacio de nombres impidan interferencias entre extensiones y que la incorporaci\'on inicial de estado desde directorios heredados sea no destructiva y sin p\'erdidas.
+
+\section{Arquitectura y Dise\~no}
+La frontera de aislamiento e incorporaci\'on impone tres invariantes:
+\begin{enumerate}
+    \item \textbf{Aislamiento Estricto por Prefijo:} Cada comando, propiedad de configuraci\'on y contenedor de vista en \texttt{extension/package.json} lleva el prefijo \texttt{wpokemon} (\texttt{wpokemon.*}, vista \texttt{wpokemon}).
+    \item \textbf{Descubrimiento de Hermanos sin Distinci\'on de May\'usculas:} \texttt{findLegacyStorageDir()} inspecciona el directorio padre \texttt{globalStorage} en busca de \texttt{anasfiguigui.pokemon-pets}, ignorando autorreferencias y verificando la presencia de \texttt{save.json} o \texttt{pets.json}.
+    \item \textbf{Sem\'antica de Origen de Solo Lectura:} \texttt{migrateLegacySaveIfNeeded()} copia bytes desde la carpeta heredada al almacenamiento aislado de wPokemon solo cuando ni \texttt{save.json} ni \texttt{pets.json} existen localmente, dejando el directorio original completamente intacto.
+\end{enumerate}
+
+\section{Detalles de Implementaci\'on}
+En \texttt{extension/src/legacy-migration.ts}, \texttt{migrateLegacySaveIfNeeded(\allowbreak{}currentStorageDir)} comprueba primero si el archivo de destino \texttt{save.json} o \texttt{pets.json} ya existe; de ser as\'i, devuelve \texttt{\{ migrated: false \}} inmediatamente en tiempo constante sin tocar el estado en disco. En caso contrario, \texttt{findLegacyStorageDir()} enumera los directorios hermanos, empareja \texttt{LEGACY\_STORAGE\_FOLDER\_LOWER} sin distinguir may\'usculas de min\'usculas, crea el directorio de destino recursivamente si es necesario y copia \texttt{save.json} (o \texttt{pets.json} como respaldo) mediante \texttt{fs.copyFileSync}. Adem\'as, la extensi\'on eleva el l\'imite de capacidad de compa\~neros a $100$ entidades para que los jardines importados con plantillas grandes nunca se trunquen.
+
+\section{Configuraci\'on Experimental}
+Evaluamos el aislamiento de espacios de nombres y el rendimiento de migraci\'on utilizando Node.js v22.20.0 frente a una instant\'anea real de configuraci\'on de producci\'on exportada que contiene $12$ mascotas, $184$ decoraciones, $30$ plantas y $712{,}183$ unidades monetarias:
+\begin{itemize}
+    \item \textbf{Auditor\'ia de aislamiento del manifiesto:} Escaneo program\'atico de \texttt{extension/package.json} verificando todas las claves de configuraci\'on, comandos registrados e identificadores de vista frente a prefijos heredados.
+    \item \textbf{Benchmark de migraci\'on de 100 ciclos:} Migraciones repetidas en directorios limpios cronometradas mediante \texttt{process.hrtime.bigint()}, comprobando los conteos exactos de campos y valores monetarios tras la copia.
+    \item \textbf{Comprobaci\'on de guarda no destructiva:} Reejecuci\'on de \texttt{migrateLegacySaveIfNeeded()} cuando el archivo \texttt{save.json} de destino ya existe.
+\end{itemize}
+
+\section{Resultados y An\'alisis Cuantitativo}
+La Tabla~\ref{tab:p12-metrics} y la Fig.~\ref{fig:p12-latency} reportan los tiempos de migraci\'on y los conteos de aislamiento. A lo largo de $100$ ciclos completos de migraci\'on, la latencia media es de $0.387\,\text{ms}$ ($p_{50}=0.343\,\text{ms}$, $p_{95}=0.577\,\text{ms}$, $p_{99}=2.491\,\text{ms}$). Cada clase de entidad ---$12$ mascotas, $184$ decoraciones con coordenadas, $30$ plantas y $712{,}183$ monedas--- se transfiere con un $100\%$ de fidelidad. El escaneo del manifiesto confirma $49$ propiedades de configuraci\'on, $23$ comandos, $1$ vista de explorador (\texttt{wpokemon}), un l\'imite de capacidad de $100$ y $0$ colisiones con espacios de nombres heredados.
+
+\begin{table}[!t]
+\centering
+\caption{Latencia de Migraci\'on Medida (100 Ciclos) y Auditor\'ia de Aislamiento}
+\label{tab:p12-metrics}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lr@{}}
+\toprule
+M\'etrica / Auditor\'ia & Valor Medido \\
+\midrule
+Latencia Media / $p_{50}$ de Migraci\'on & 0.387\,ms / 0.343\,ms \\
+Latencia $p_{95}$ / $p_{99}$ de Migraci\'on & 0.577\,ms / 2.491\,ms \\
+Preservaci\'on sin P\'erdidas (12 masc., 184 dec., 30 pl.) & 100\% \\
+Propiedades de Config. / Comandos Aislados & 49 / 23 \\
+Colisiones de Espacios de Nombres Heredados & 0 \\
+Omisi\'on No Destructiva sobre Estado Existente & Verificado (\texttt{true}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p12_migration_latency_percentiles.pdf}
+\caption{Percentiles de duraci\'on de migraci\'on de estado heredado en 100 ciclos completos de copia ($0.387\,\text{ms}$ de media, $100\%$ sin p\'erdidas).}
+\label{fig:p12-latency}
+\end{figure}
+
+\section{Estudio de Ablaci\'on}
+La Fig.~\ref{fig:p12-matrix} resume la superficie estructural de aislamiento. Eliminar la comprobaci\'on previa de existencia en \texttt{migrateLegacySaveIfNeeded()} sobrescribir\'ia los guardados activos de wPokemon cada vez que una carpeta hermana heredada permaneciera presente en disco; mantener la guarda garantiza idempotencia estricta (\texttt{non\_destructive\_skip\_on\_existing = true}). De manera similar, dejar nombres de comandos heredados sin prefijo en \texttt{package.json} reintroduce colisiones paralelas en el anfitri\'on, mientras que prefijar los $23$ comandos y $49$ ajustes reduce las colisiones a $0$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p12_namespace_isolation_matrix.pdf}
+\caption{Superficie de aislamiento de espacios de nombres (49 propiedades de configuraci\'on, 23 comandos, 0 colisiones) y conteos de entidades migradas sin p\'erdidas.}
+\label{fig:p12-matrix}
+\end{figure}
+
+\section{Caso de Estudio: Recorrido de Coexistencia Paralela}
+Un desarrollador que ejecuta tanto \texttt{Anasfiguigui.pokemon-pets} como wPokemon en paralelo activa wPokemon por primera vez. Al activarse, \texttt{migrateLegacySaveIfNeeded()} localiza el archivo hermano \texttt{anasfiguigui.pokemon-pets/save.json}, copia la carga JSON completa al \texttt{globalStorageUri} de wPokemon en menos de $0.6\,\text{ms}$ en $p_{95}$ y entrega la carga restaurada a \texttt{SaveManager}~\cite{rodriguez2026recovery}. Los reinicios posteriores omiten la migraci\'on inmediatamente y ambas extensiones se ejecutan simult\'aneamente con cero interferencia de comandos o ajustes.
+
+\section{Amenazas a la Validez}
+\textbf{Validez interna:} Los tiempos del benchmark reflejan copias en SSD local de una \'unica instant\'anea real de usuario ($184$ decoraciones, $12$ mascotas); los directorios personales montados en red podr\'ian exhibir mayor latencia de E/S en $p_{99}$, aunque la copia ocurre como m\'aximo una vez por instalaci\'on.
+\textbf{Validez externa:} La coincidencia de directorios hermanos sin distinci\'on de may\'usculas asume la disposici\'on est\'andar \texttt{globalStorage} de VS Code donde las extensiones comparten un directorio padre; los indicadores port\'atiles personalizados \texttt{--user-data-dir} a\'islan perfiles separados por dise\~no.
+
+\section{Impacto Social y Consideraciones \'Eticas}
+La migraci\'on no destructiva protege la confianza del desarrollador durante las actualizaciones de software al garantizar que los usuarios puedan probar una extensi\'on sucesora sin arriesgar la p\'erdida irreversible o mutaci\'on de los datos de su extensi\'on original.
+
+\section{Limitaciones y Trabajo Futuro}
+Debido a que la migraci\'on se ejecuta solo cuando los archivos de destino \texttt{save.json} y \texttt{pets.json} est\'an ausentes, los usuarios que prueben wPokemon antes de querer importar datos heredados deben activar una acci\'on de importaci\'on expl\'icita mediante el panel de ajustes. A\~nadir soporte de fusi\'on diferencial entre dos guardados activos queda como trabajo futuro.
+
+\section{Conclusi\'on}
+El prefijado estricto del manifiesto ($49$ ajustes, $23$ comandos, $0$ colisiones) combinado con el descubrimiento no destructivo de almacenamiento hermano (\texttt{migrateLegacySaveIfNeeded}) permite una coexistencia paralela fluida y una incorporaci\'on de estado $100\%$ sin p\'erdidas con una latencia media de $0.387\,\text{ms}$.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
