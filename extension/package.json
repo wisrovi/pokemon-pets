@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.9.9",
+    "version": "1.10.0",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -113,6 +113,11 @@
                     "type": "boolean",
                     "default": true,
                     "description": "Toggles if wild Pokémon can spawn."
+                },
+                "wpokemon.enableEggs": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Toggles if Pokémon Eggs can appear or be hatched in the garden (disabled by default)."
                 },
                 "wpokemon.maxPokemon": {
                     "type": "number",
@@ -347,7 +352,7 @@
                 },
                 "wpokemon.defaultBallTier": {
                     "type": "string",
-                    "enum": ["poke", "great", "ultra", "master"],
+                    "enum": ["poke", "great", "ultra", "master", "prismatic"],
                     "default": "poke",
                     "description": "Default Poké Ball tier used when throwing Poké Balls in the garden."
                 },
