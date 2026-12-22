@@ -320,6 +320,13 @@ class GameObject {
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
         const drawX = Math.round(pos.x);
         const drawY = Math.round(pos.y);
+        const texScale = (typeof this.spriteAtlasScale === 'number' && this.spriteAtlasScale > 1 && this.image.naturalWidth > 1200)
+            ? this.spriteAtlasScale
+            : 1;
+        const srcX = (this.spriteSheetOffset.x + this.spriteOffset.x) * texScale;
+        const srcY = (this.spriteSheetOffset.y + this.spriteOffset.y) * texScale;
+        const srcW = this.size.x * texScale;
+        const srcH = this.size.y * texScale;
 
         //Flip sprite
         if (this.animation?.flip) {
@@ -328,9 +335,7 @@ class GameObject {
             ctx.scale(-1, 1);
             ctx.drawImage(
                 this.image,
-                this.spriteSheetOffset.x + this.spriteOffset.x,
-                this.spriteSheetOffset.y + this.spriteOffset.y,
-                this.size.x, this.size.y,
+                srcX, srcY, srcW, srcH,
                 0, 0,
                 this.size.x, this.size.y
             );
@@ -339,9 +344,7 @@ class GameObject {
             //Draw sprite directly (no save/restore needed)
             ctx.drawImage(
                 this.image,
-                this.spriteSheetOffset.x + this.spriteOffset.x,
-                this.spriteSheetOffset.y + this.spriteOffset.y,
-                this.size.x, this.size.y,
+                srcX, srcY, srcW, srcH,
                 drawX, drawY,
                 this.size.x, this.size.y
             );
