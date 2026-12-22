@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { getDailyMerchantDeals, UTILITY_HELD_ITEMS, Consumables } from '../game-data';
 import { getPetLevel, getCombatStats, grantPetXp, resolveEggHatchNature, PRISMATIC_BALL_SPRITE_COIN_COST, resolveEpicShinyCapture } from '../models';
 import { computePlantPhase, GREENHOUSE_MULTIPLIER } from '../plant-growth';
-import { isConventionalCommitMessage } from '../coding-rewards';
+import { isConventionalCommitMessage, evaluateCleanRefactor, WEEKLY_QUALITY_MISSIONS } from '../coding-rewards';
 
 const ROOT = join(__dirname, '..', '..');
 
@@ -88,7 +88,13 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
         expect(props['wpokemon.enableEggs'].default).toBe(false);
         expect(props['wpokemon.enableSparkles'].default).toBe(false);
         expect(props['wpokemon.enableAmbientCritters'].default).toBe(true);
+        expect(props['wpokemon.deepWorkLock'].default).toBe(true);
         expect(props['wpokemon.defaultBallTier'].enum).toContain('prismatic');
+        expect(pkg.contributes.commands.some((c: { command: string }) => c.command === 'wpokemon.exportGardenPng')).toBe(true);
+
+        expect(evaluateCleanRefactor(5, 20, true)).toEqual({ qualified: true, spriteCoins: 3, xp: 15 });
+        expect(evaluateCleanRefactor(25, 10, true).qualified).toBe(false);
+        expect(WEEKLY_QUALITY_MISSIONS.length).toBe(3);
 
         expect(PRISMATIC_BALL_SPRITE_COIN_COST).toBe(25);
         expect(resolveEpicShinyCapture('poke', 1 / 512 - 1e-6).isEpicShiny).toBe(true);
