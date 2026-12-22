@@ -486,11 +486,13 @@ class Decoration extends GameObject {
             const drawOptions = sway !== 0 ? { ...options, pos: { x: pos.x + sway, y: pos.y } } : options;
             super.draw(ctx, drawOptions);
 
-            // Passive progression: golden crest on language banners when developer streak >= 1
+            // Passive progression: Bronze (1d) -> Silver (3d) -> Gold (7d) crest on language banners
             if (isBanner && !this.#moving && typeof Game !== 'undefined' && (Game.streakDays || 0) >= 1) {
+                const days = Game.streakDays || 0;
+                const crestColor = days >= 7 ? '#fbbf24' : (days >= 3 ? '#cbd5e1' : '#cd7f32');
                 const bx = Math.round(pos.x + sway);
                 const by = Math.round(pos.y);
-                ctx.fillStyle = '#fbbf24';
+                ctx.fillStyle = crestColor;
                 ctx.fillRect(bx + 3, by + 2, this.size.x - 6, 2);
                 ctx.fillRect(bx + Math.floor(this.size.x / 2) - 2, by + 1, 4, 3);
             }
