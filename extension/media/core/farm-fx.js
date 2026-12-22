@@ -830,9 +830,21 @@
             const amb = this._ambient;
             const nearPet = (x, y, dist = 24) => pets.some(p => p && p.active && Math.hypot((p.pos?.x ?? 0) + 14 - x, (p.pos?.y ?? 0) + 16 - y) < dist);
 
-            // 1. Pond mini Magikarp fish jump (every ~280 frames)
-            if (!amb.fish && this._frame % 280 === 90) {
-                const waters = decors.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
+            ctx.save();
+            if (Game.zoom && Game.zoom !== 1) {
+                ctx.scale(Game.zoom, Game.zoom);
+            }
+            if (Game.camera) {
+                ctx.translate(-Math.round(Game.camera.x || 0), -Math.round(Game.camera.y || 0));
+            }
+
+            // 1. Pond ripples + mini Magikarp fish jump (every ~90 frames)
+            const waters = decors.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
+            if (waters.length > 0 && this._frame % 36 === 0) {
+                const wt = waters[Math.floor(Math.random() * waters.length)];
+                this._waves.push({ x: wt.pos.x + wt.size.x * 0.5, y: wt.pos.y + wt.size.y * 0.5, r: 1.5, maxR: 8, alpha: 0.45, col: '#bae6fd' });
+            }
+            if (!amb.fish && this._frame % 90 === 20) {
                 if (waters.length > 0) {
                     const t = waters[Math.floor(Math.random() * waters.length)];
                     amb.fish = { x: t.pos.x + t.size.x * 0.5, y: t.pos.y + t.size.y * 0.55, age: 0, maxAge: 28 };
@@ -860,7 +872,7 @@
             }
 
             // 2. Bush / shrub peek (tiny creature ears peeking out briefly)
-            if (!amb.bushPeek && this._frame % 340 === 140) {
+            if (!amb.bushPeek && this._frame % 120 === 35) {
                 const bushes = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && !d.isWater && !d.isLamp && !d.isBridge && !d.isGate && d.size.x === 16 && d.size.y === 16 && (d.sortingLayer ?? 0) >= 0);
                 if (bushes.length > 0) {
                     const b = bushes[Math.floor(Math.random() * bushes.length)];
@@ -884,8 +896,8 @@
                 if (bp.age >= bp.maxAge) { amb.bushPeek = null; }
             }
 
-            // 3. Butterflies (max 2) fluttering between flowers & perching on fences
-            if (amb.butterflies.length < 2 && this._frame % 160 === 20) {
+            // 3. Butterflies (max 3) fluttering between flowers & perching on fences
+            if (amb.butterflies.length < 3 && this._frame % 60 === 10) {
                 const perches = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && (String(d.name || '').includes('Fence') || (d.size.x === 16 && d.size.y === 16 && !d.isWater)));
                 if (perches.length > 0) {
                     const target = perches[Math.floor(Math.random() * perches.length)];
@@ -932,7 +944,7 @@
             });
 
             // 4. Tiny bird perching on benches / statues / fences
-            if (!amb.bird && this._frame % 380 === 210) {
+            if (!amb.bird && this._frame % 140 === 50) {
                 const spots = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && !d.isWater && (String(d.name || '').includes('Fence') || d.size.x >= 32));
                 if (spots.length > 0) {
                     const s = spots[Math.floor(Math.random() * spots.length)];
@@ -970,6 +982,7 @@
             } else if (amb.moths.length > 0) {
                 amb.moths = [];
             }
+            ctx.restore();
         },
 
         _drawProtect(ctx, pet, alpha) {
