@@ -13,12 +13,12 @@ class Navigation {
         'mudkip', 'marshtomp', 'swampert',
         'piplup', 'prinplup', 'empoleon',
         'oshawott', 'dewott', 'samurott',
-        'vaporeon',
+        'vaporeon', 'gyarados',
     ]);
 
     static FLYING_SPECIES = new Set([
         'charizard', 'butterfree', 'beedrill', 'pidgey', 'pidgeotto', 'pidgeot',
-        'zubat', 'golbat', 'crobat', 'gyarados', 'dragonite', 'togetic', 'rayquaza',
+        'zubat', 'golbat', 'crobat', 'dragonite', 'togetic', 'rayquaza',
     ]);
 
     /**
@@ -86,7 +86,7 @@ class Navigation {
             const isWater = Boolean(decor.isWater);
             const isGround = decor.sortingLayer < 0;
             if (isGround && !isWater) { continue; }
-            if (isWater && (allowWater || allowFlying)) { continue; }
+            if (isWater && allowWater) { continue; }
 
             const w = decor.size?.x ?? 16;
             const h = decor.size?.y ?? 16;
@@ -109,7 +109,7 @@ class Navigation {
                 rects.push({ x, y: y + h - 16, width: w, height: 16, isWater: false });
             }
         }
-        if (!allowWater && !allowFlying && typeof Game !== 'undefined' && typeof Game.getNaturalPondRect === 'function') {
+        if (!allowWater && typeof Game !== 'undefined' && typeof Game.getNaturalPondRect === 'function') {
             const pond = Game.getNaturalPondRect();
             if (pond) { rects.push({ ...pond, isWater: true }); }
         }
