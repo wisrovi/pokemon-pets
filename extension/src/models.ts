@@ -103,7 +103,34 @@ export type GardenLayoutSlot = {
     decoration: Decoration[];
 };
 
-export type BallTier = 'poke' | 'great' | 'ultra' | 'master';
+export type BallTier = 'poke' | 'great' | 'ultra' | 'master' | 'prismatic';
+
+export const PRISMATIC_BALL_SPRITE_COIN_COST = 25;
+
+export const EPIC_LEGENDARY_SPECIES = [
+    'Mewtwo', 'Rayquaza', 'Mew', 'Articuno', 'Zapdos', 'Moltres',
+    'Raikou', 'Entei', 'Suicune', 'Lugia', 'Ho-Oh', 'Dialga', 'Palkia', 'Giratina',
+] as const;
+
+/**
+ * Computes epic Shiny capture probability by Poké Ball tier:
+ * - poke / great / ultra: 1 / 512
+ * - master: 1 / 256
+ * - prismatic: 1 / 128
+ */
+export function getEpicShinyProbability(ballType: BallTier): number {
+    if (ballType === 'prismatic') { return 1 / 128; }
+    if (ballType === 'master') { return 1 / 256; }
+    return 1 / 512;
+}
+
+/**
+ * Resolves whether a wild capture triggers an Epic Legendary Shiny roll.
+ */
+export function resolveEpicShinyCapture(ballType: BallTier, roll: number = Math.random()): { isEpicShiny: boolean; probability: number } {
+    const probability = getEpicShinyProbability(ballType);
+    return { isEpicShiny: roll < probability, probability };
+}
 
 export type CapturedBall = {
     id: string;
@@ -225,6 +252,7 @@ export class Save {
     public raidStars: number = 0;
     public defenseMedals: number = 0;
     public spriteCoins: number = 0;
+    public prismaticBalls?: number = 0;
     public unlockedExtendedSpecies: string[] = [];
     public arenaCharge: number = 0;
     public decoration: Decoration[] = [];
