@@ -115,6 +115,7 @@ function stopFocusTimer() {
     const label = document.getElementById('actionsFocusLabel');
     if (badge) { badge.hidden = true; }
     if (label) { label.innerText = 'Focus Timer (25m)'; }
+    if (typeof Game !== 'undefined') { Game.deepWorkActive = false; }
 }
 
 function toggleFocusTimer() {
@@ -136,7 +137,8 @@ function toggleFocusTimer() {
     };
     renderTimer();
     if (label) { label.innerText = 'Stop Focus Timer'; }
-    Game.showMessage('Focus session started (25m)!');
+    if (typeof Game !== 'undefined') { Game.deepWorkActive = Game.deepWorkLock !== false; }
+    Game.showMessage(Game.deepWorkActive ? 'Focus session started (25m · Deep Work Lock ON)!' : 'Focus session started (25m)!');
 
     focusInterval = setInterval(() => {
         focusRemainingSec -= 1;
@@ -244,6 +246,10 @@ function applyPreferences(prefs) {
     }
     if (typeof prefs.enableAmbientCritters === 'boolean' && typeof Game !== 'undefined') {
         Game.enableAmbientCritters = prefs.enableAmbientCritters;
+    }
+    if (typeof prefs.deepWorkLock === 'boolean' && typeof Game !== 'undefined') {
+        Game.deepWorkLock = prefs.deepWorkLock;
+        if (!prefs.deepWorkLock) { Game.deepWorkActive = false; }
     }
     if (typeof prefs.weather === 'string' && typeof WeatherSystem !== 'undefined') {
         if (prefs.weather === 'auto') {
@@ -2755,6 +2761,13 @@ function handleSpawnMessage(message) {
             }
             break;
         }
+        case 'request_garden_snapshot': {
+            if (typeof Game !== 'undefined' && Game.canvas) {
+                const dataUrl = Game.canvas.toDataURL('image/png');
+                vscode.postMessage({ type: 'garden_snapshot_data', dataUrl });
+            }
+            break;
+        }
         case 'layouts':
             openLayoutsMenu(message.value);
             break;
@@ -3076,6 +3089,25 @@ setInterval(tryStartPetPlay, PET_PLAY_CHECK_MS);
 let chainBuildState = null;
 let mapPanState = null;
 
+function computeAreaGridPoints(startPos, endPos, stepX, stepY) {
+    const points = [];
+    const sx = Math.round(startPos.x / stepX) * stepX;
+    const sy = Math.round(startPos.y / stepY) * stepY;
+    const ex = Math.round(endPos.x / stepX) * stepX;
+    const ey = Math.round(endPos.y / stepY) * stepY;
+    const minX = Math.min(sx, ex);
+    const maxX = Math.max(sx, ex);
+    const minY = Math.min(sy, ey);
+    const maxY = Math.max(sy, ey);
+    for (let y = minY; y <= maxY; y += stepY) {
+        for (let x = minX; x <= maxX; x += stepX) {
+            points.push(new Vec2(x, y));
+            if (points.length >= 36) { return points; }
+        }
+    }
+    return points;
+}
+
 function computeChainGridPoints(startPos, endPos, stepX, stepY) {
     const points = [];
     const sx = Math.round(startPos.x / stepX) * stepX;
@@ -3187,7 +3219,9 @@ document.body.addEventListener('mousemove', (event) => {
     }
     if (chainBuildState) {
         const { pending, stepX, stepY, start } = chainBuildState;
-        const pts = computeChainGridPoints(start, Cursor.posScaled, stepX, stepY);
+        const pts = event.shiftKey
+            ? computeAreaGridPoints(start, Cursor.posScaled, stepX, stepY)
+            : computeChainGridPoints(start, Cursor.posScaled, stepX, stepY);
         chainBuildState.points = pts;
         const totalCost = (pending.price || 0) * pts.length;
         Game.chainBuildPreview = pts.length > 1
@@ -3558,6 +3592,7 @@ function stopFocusTimer() {
     const label = document.getElementById('actionsFocusLabel');
     if (badge) { badge.hidden = true; }
     if (label) { label.innerText = 'Focus Timer (25m)'; }
+    if (typeof Game !== 'undefined') { Game.deepWorkActive = false; }
 }
 
 function toggleFocusTimer() {
@@ -3579,7 +3614,8 @@ function toggleFocusTimer() {
     };
     renderTimer();
     if (label) { label.innerText = 'Stop Focus Timer'; }
-    Game.showMessage('Focus session started (25m)!');
+    if (typeof Game !== 'undefined') { Game.deepWorkActive = Game.deepWorkLock !== false; }
+    Game.showMessage(Game.deepWorkActive ? 'Focus session started (25m · Deep Work Lock ON)!' : 'Focus session started (25m)!');
 
     focusInterval = setInterval(() => {
         focusRemainingSec -= 1;
