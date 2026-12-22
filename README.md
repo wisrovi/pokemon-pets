@@ -263,6 +263,13 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 - **On-Demand Extended Pokédex (`480+` families):** Generated automatically via `python3 scripts/sync_pokedex.py` (PokeAPI + PMD Sprite Collab) into `extension/media/extended-pokedex.json`, with lazy per-unlock sprite caching in `globalStorageUri/sprites/`.
 - **100% Passive `Arena Charge` & `Sprite Coins`:** Manual duel triggers are replaced by anti-spam `ArenaChargeTracker` (`0 -> 100/130/160` via Flow, passing tests, conventional commits, cleared diagnostics, and AI milestones). Rare/Legendary Raiders earn `+2` to `+3` `Sprite Coins` per victory.
 
+## What's New in `v1.11.0`
+
+- **`2x` Scale2x HD Atlases (`decoration_hd.png` & `plants_hd.png`):** Crisp `2x` pixel-art sprites for decorations and plants while preserving exact `save.json` coordinates, collisions, and zero-loss legacy migration (`save.pre-import.json` backup + import summary).
+- **`Prismatic Ball` (`25` Sprite Coins) & Epic Shiny Odds:** Keep wild spawns fair while adding rare Shiny Legendary capture odds (`1/512` Poké Ball · `1/256` Master Ball · `1/128` Prismatic Ball).
+- **Zen & Productivity Controls:** Opt-in settings for `wpokemon.enableEggs` (`false`), `wpokemon.enableSparkles` (`false`), `wpokemon.enableAmbientCritters` (`true`), and `wpokemon.deepWorkLock` (`true` during 25m Focus sessions), plus Bronze/Silver/Gold language banner tiers and Clean Refactor rewards.
+- **Builder & Sharing Tools:** `Shift + Drag` 2D Area Brush in Build Mode and `wPokemon: Export Garden Snapshot (PNG)`.
+
 ## Thanks & Credits
 
 - **[BOTPanzer](https://github.com/BOTPanzer)** - This project was inspired by their [Stardew Pets](https://marketplace.visualstudio.com/items?itemName=botpa.stardew-pets) extension for VS Code. Thank you for the amazing work and inspiration!
