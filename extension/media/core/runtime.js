@@ -543,6 +543,16 @@ class CapturedPokeball extends GameObject {
     }
 
     draw(ctx, options = {}) {
+        if (this.#ballType === 'prismatic') {
+            ctx.save();
+            ctx.filter = 'hue-rotate(245deg) saturate(1.8) brightness(1.15)';
+            super.draw(ctx, options);
+            ctx.restore();
+            const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(Math.round(pos.x) + 3, Math.round(pos.y) + 1, 4, 2);
+            return;
+        }
         super.draw(ctx, options);
         if (this.#ballType === 'poke') { return; }
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
