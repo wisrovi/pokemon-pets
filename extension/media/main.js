@@ -2737,6 +2737,18 @@ function handleSpawnMessage(message) {
         case 'eggs':
             syncEggs(message.value);
             break;
+        case 'prismatic_balls': {
+            const count = Math.max(0, Math.floor(Number(message.value ?? 0)));
+            Game.prismaticBalls = count;
+            if (message.select && count > 0) {
+                Game.selectedBallTier = 'prismatic';
+            }
+            const lbl = document.getElementById('prismaticBallBtnLabel');
+            if (lbl) {
+                lbl.textContent = count > 0 ? `Buy Prismatic Ball (25 🪙 · Owned: ${count})` : 'Buy Prismatic Ball (25 🪙)';
+            }
+            break;
+        }
         case 'layouts':
             openLayoutsMenu(message.value);
             break;
@@ -3620,6 +3632,10 @@ function toggleFocusTimer() {
     on('actionsEggBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'buy_mystery_egg' });
+    });
+    on('actionsPrismaticBallBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'buy_prismatic_ball' });
     });
     on('actionsWaterBtn', () => {
         Menus.close();
