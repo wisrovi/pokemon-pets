@@ -48,7 +48,7 @@ Even when processing stays local, parsing multi-megabyte JSONL logs on every IDE
 \end{enumerate}
 
 \section{Related Work}
-Meyer et al.\ demonstrated that developers equate productivity with sustained progress and low interruption \cite{meyer2014perceptions}, reinforcing Csikszentmihalyi's Flow model \cite{csikszentmihalyi1990flow}. Mark et al.\ and Parnin and Rugaber quantified the high cognitive cost of interruptions during programming tasks \cite{mark2008cost,parnin2011resumption}. Systematic reviews of software engineering gamification \cite{pedreira2015gamification} note that telemetry collectors often over-collect behavioral traces. By restricting collection to file-system byte counts and in-memory keystroke counters, our approach eliminates prompt leakage by design.
+Meyer et al.\ demonstrated that developers equate productivity with sustained progress and low interruption \cite{meyer2014perceptions}, reinforcing Csikszentmihalyi's Flow model \cite{csikszentmihalyi1990flow}. Mark et al.\ and Parnin and Rugaber quantified the high cognitive cost of interruptions during programming tasks \cite{mark2008cost,parnin2011resumption}. Systematic reviews of software engineering gamification \cite{pedreira2015gamification} note that telemetry collectors often over-collect behavioral traces. By restricting collection to file-system byte counts and in-memory keystroke counters, our approach eliminates prompt leakage by design and extends prior zero-focus-steal and quality-gated telemetry in wPokemon \cite{rodriguez2026passive,rodriguez2026qualitygates}.
 
 \section{Proposed Architecture and Methodology}
 \Cref{fig:p9_arch} shows the two parallel, zero-prompt telemetry paths in the extension host.
