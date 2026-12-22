@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.10.0",
+    "version": "1.10.1",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -118,6 +118,16 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Toggles if Pokémon Eggs can appear or be hatched in the garden (disabled by default)."
+                },
+                "wpokemon.enableSparkles": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Toggles decorative sparkle/star particle effects in the garden (disabled by default)."
+                },
+                "wpokemon.enableAmbientCritters": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Toggles subtle ambient garden micro-animations (pond fish, butterflies, birds, bushes)."
                 },
                 "wpokemon.maxPokemon": {
                     "type": "number",
