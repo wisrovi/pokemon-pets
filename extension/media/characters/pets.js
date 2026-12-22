@@ -151,6 +151,10 @@ class AI {
                     this.#movePos = new Vec2(first.x, first.y);
                     return;
                 }
+                // Unreachable through solid/water obstacles: stay put instead of walking straight through walls/water
+                this.#waypoints = [];
+                this.#movePos = new Vec2(this.character.pos.x, this.character.pos.y);
+                return;
             }
         }
         this.#waypoints = [];
@@ -399,7 +403,14 @@ class AI {
                 if (!this.character.isWaterType && this.#waterCooldown <= 0 && Util.randomExclusive(100) < 18) {
                     const tile = pondSources[Util.randomExclusive(pondSources.length)];
                     const offsets = [[Math.floor(tile.size.x / 2), tile.size.y + 4], [Math.floor(tile.size.x / 2), -14], [tile.size.x + 4, Math.floor(tile.size.y / 2)], [-14, Math.floor(tile.size.y / 2)]];
-                    const off = offsets[Util.randomExclusive(offsets.length)];
+                    const landObs = typeof Game.getObstacles === 'function' ? Game.getObstacles(false, false) : [];
+                    const validOffsets = offsets.filter(off => {
+                        const sx = Util.clamp(tile.pos.x + off[0], 0, this.character.maxPosX);
+                        const sy = Util.clamp(tile.pos.y + off[1], 0, this.character.maxPosY);
+                        return typeof Navigation === 'undefined' || !Navigation.collidesAt(sx, sy, this.character.size.x, this.character.size.y, landObs);
+                    });
+                    if (validOffsets.length === 0) { return; }
+                    const off = validOffsets[Util.randomExclusive(validOffsets.length)];
                     const shoreSpot = new Vec2(
                         Util.clamp(tile.pos.x + off[0], 0, this.character.maxPosX),
                         Util.clamp(tile.pos.y + off[1], 0, this.character.maxPosY)
@@ -792,7 +803,17 @@ class PetAI extends AI {
         //Try to move
         if (this._moveTowardsMovePos()) { return; }
 
-        //Didn't move -> Point reached, notify game that the ball was reached
+        // Only claim the ball if this pet actually reached near Game.ball
+        const distToBall = Game.ball
+            ? Math.hypot((this.character.pos.x + this.character.size.x * 0.5) - (Game.ball.pos.x + Game.ball.size.x * 0.5),
+                         (this.character.pos.y + this.character.size.y * 0.5) - (Game.ball.pos.y + Game.ball.size.y * 0.5))
+            : 999;
+        if (distToBall > 32) {
+            this.setState(AI.IDLE);
+            return;
+        }
+
+        //Point reached, notify game that the ball was reached
         Game.ball.onReached();
 
         //Notify extension which pet caught the ball (for friendship gain)
