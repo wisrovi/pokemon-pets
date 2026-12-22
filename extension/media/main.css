@@ -1671,6 +1671,35 @@ body.terminal-arena #sessionNotice {
     flex: 0 0 auto;
 }
 
+.hudSpriteCoinBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #bae6fd;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 1px 5px;
+    line-height: 1.2;
+}
+
+.hudSpriteCoinOrb {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #38bdf8 0%, #a855f7 100%);
+    border: 1px solid #e0f2fe;
+    box-shadow: 0 0 4px rgba(56, 189, 248, 0.65);
+    flex: 0 0 auto;
+}
+
+.prismaticIcon {
+    filter: hue-rotate(245deg) saturate(1.8) brightness(1.15);
+}
+
 body.cinema-mode #topBar,
 body.cinema-mode #flowXpHud,
 body.cinema-mode #focusTimerBadge,
