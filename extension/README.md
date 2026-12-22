@@ -215,6 +215,13 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.11.0`
+
+- **`2x` Scale2x HD Atlases (`decoration_hd.png` & `plants_hd.png`):** Crisp `2x` pixel-art sprites for decorations and plants while preserving exact `save.json` coordinates, collisions, and zero-loss legacy migration (`save.pre-import.json` backup + import summary).
+- **`Prismatic Ball` (`25` Sprite Coins) & Epic Shiny Odds:** Rare Shiny Legendary capture odds (`1/512` Poké Ball · `1/256` Master Ball · `1/128` Prismatic Ball).
+- **Zen & Productivity Controls:** Opt-in settings for `wpokemon.enableEggs` (`false`), `wpokemon.enableSparkles` (`false`), `wpokemon.enableAmbientCritters` (`true`), and `wpokemon.deepWorkLock` (`true` during 25m Focus sessions), plus Bronze/Silver/Gold language banner tiers and Clean Refactor rewards.
+- **Builder & Sharing Tools:** `Shift + Drag` 2D Area Brush in Build Mode and `wPokemon: Export Garden Snapshot (PNG)`.
+
 ## Scientific Research & Technical Whitepapers
 
 The engineering architecture behind **wPokemon** is documented in thirteen IEEE-formatted technical papers (available in **English** and **Spanish** in the repository's `papers/` directory):
