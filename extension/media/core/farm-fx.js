@@ -51,6 +51,7 @@
         _floats: [],
         _coins: [],
         _duel: null,
+        _ambient: { butterflies: [], fish: null, bushPeek: null, bird: null, moths: [] },
         _wasRaining: false,
         _rainbowFrames: 0,
         _lightningAlpha: 0,
@@ -264,6 +265,7 @@
             this._renderDecorAndBuildings(ctx, Game, isNight);
             this._renderPetsLife(ctx, Game, isNight, isRain, isSnow, hour);
             this._renderCombatAndParticles(ctx, Game);
+            this._renderAmbientDecor(ctx, Game, sw, sh, isNight);
 
             ctx.restore();
         },
@@ -815,6 +817,159 @@
                 }
                 return c.t < 1;
             });
+        },
+
+        _renderAmbientDecor(ctx, Game, sw, sh, isNight) {
+            if (!Game || Game.isArenaMode || !Array.isArray(Game.decoration)) { return; }
+            if (typeof Game.isAction === 'function' && typeof Action !== 'undefined' && Game.isAction(Action.DECOR)) { return; }
+            const quality = (typeof window !== 'undefined' && window.PixiStage && window.PixiStage.quality) || 'high';
+            if (quality === 'low') { return; }
+
+            const decors = Game.decoration;
+            const pets = Array.isArray(Game.pets) ? Game.pets : [];
+            const amb = this._ambient;
+            const nearPet = (x, y, dist = 24) => pets.some(p => p && p.active && Math.hypot((p.pos?.x ?? 0) + 14 - x, (p.pos?.y ?? 0) + 16 - y) < dist);
+
+            // 1. Pond mini Magikarp fish jump (every ~280 frames)
+            if (!amb.fish && this._frame % 280 === 90) {
+                const waters = decors.filter(d => d && d.active && d.isWater && !d.moving && !d.isPendingPurchase);
+                if (waters.length > 0) {
+                    const t = waters[Math.floor(Math.random() * waters.length)];
+                    amb.fish = { x: t.pos.x + t.size.x * 0.5, y: t.pos.y + t.size.y * 0.55, age: 0, maxAge: 28 };
+                }
+            }
+            if (amb.fish) {
+                const f = amb.fish;
+                f.age++;
+                const p = f.age / f.maxAge;
+                const arc = Math.sin(p * Math.PI) * 9;
+                ctx.save();
+                // Water ripple
+                ctx.strokeStyle = `rgba(186, 230, 253, ${Math.max(0, 0.75 - p * 0.7)})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(f.x, f.y + 1, 2 + p * 7, 1 + p * 2.8, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                // Tiny orange Magikarp silhouette
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(Math.round(f.x - 2), Math.round(f.y - arc - 2), 4, 3);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(f.x + 2), Math.round(f.y - arc - 1), 2, 2);
+                ctx.restore();
+                if (f.age >= f.maxAge) { amb.fish = null; }
+            }
+
+            // 2. Bush / shrub peek (tiny creature ears peeking out briefly)
+            if (!amb.bushPeek && this._frame % 340 === 140) {
+                const bushes = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && !d.isWater && !d.isLamp && !d.isBridge && !d.isGate && d.size.x === 16 && d.size.y === 16 && (d.sortingLayer ?? 0) >= 0);
+                if (bushes.length > 0) {
+                    const b = bushes[Math.floor(Math.random() * bushes.length)];
+                    amb.bushPeek = { x: b.pos.x + 8, y: b.pos.y + 4, age: 0, maxAge: 42 };
+                }
+            }
+            if (amb.bushPeek) {
+                const bp = amb.bushPeek;
+                bp.age++;
+                const lift = bp.age < 10 ? bp.age / 10 : (bp.age > 32 ? (42 - bp.age) / 10 : 1);
+                const py = Math.round(bp.y - lift * 3);
+                ctx.save();
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(bp.x - 3, py, 6, 4);
+                ctx.fillRect(bp.x - 3, py - 3, 2, 3);
+                ctx.fillRect(bp.x + 1, py - 3, 2, 3);
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(bp.x - 2, py + 1, 1, 1);
+                ctx.fillRect(bp.x + 1, py + 1, 1, 1);
+                ctx.restore();
+                if (bp.age >= bp.maxAge) { amb.bushPeek = null; }
+            }
+
+            // 3. Butterflies (max 2) fluttering between flowers & perching on fences
+            if (amb.butterflies.length < 2 && this._frame % 160 === 20) {
+                const perches = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && (String(d.name || '').includes('Fence') || (d.size.x === 16 && d.size.y === 16 && !d.isWater)));
+                if (perches.length > 0) {
+                    const target = perches[Math.floor(Math.random() * perches.length)];
+                    const streakBonus = (Game.streakDays || 0) >= 2 ? 1.25 : 1;
+                    amb.butterflies.push({
+                        x: Math.random() * sw,
+                        y: Math.max(24, target.pos.y - 14),
+                        tx: target.pos.x + target.size.x * 0.5,
+                        ty: target.pos.y + 2,
+                        perchTimer: 0,
+                        maxPerch: Math.round(75 * streakBonus),
+                        color: amb.butterflies.length === 0 ? '#f472b6' : '#38bdf8',
+                    });
+                }
+            }
+            amb.butterflies = amb.butterflies.filter(bf => {
+                if (bf.perchTimer > 0) {
+                    bf.perchTimer++;
+                    if (nearPet(bf.x, bf.y, 22)) { bf.perchTimer = bf.maxPerch + 1; }
+                    if (bf.perchTimer > bf.maxPerch) {
+                        bf.tx = bf.x + (Math.random() < 0.5 ? -40 : 40);
+                        bf.ty = bf.y - 24;
+                        bf.perchTimer = -1;
+                    }
+                } else {
+                    const dx = bf.tx - bf.x;
+                    const dy = bf.ty - bf.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 2) {
+                        if (bf.perchTimer === -1) { return false; }
+                        bf.perchTimer = 1;
+                    } else {
+                        bf.x += (dx / d) * 0.75;
+                        bf.y += (dy / d) * 0.75 + Math.sin(this._frame * 0.25) * 0.35;
+                    }
+                }
+                const flap = Math.floor(this._frame / (bf.perchTimer > 0 ? 10 : 3)) % 2 === 0 ? 2 : 1;
+                ctx.fillStyle = bf.color;
+                ctx.fillRect(Math.round(bf.x - flap), Math.round(bf.y - 1), flap, 2);
+                ctx.fillRect(Math.round(bf.x + 1), Math.round(bf.y - 1), flap, 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(Math.round(bf.x), Math.round(bf.y - 1), 1, 2);
+                return bf.x > -20 && bf.x < sw + 20 && bf.y > -20 && bf.y < sh + 20;
+            });
+
+            // 4. Tiny bird perching on benches / statues / fences
+            if (!amb.bird && this._frame % 380 === 210) {
+                const spots = decors.filter(d => d && d.active && !d.moving && !d.isPendingPurchase && !d.isWater && (String(d.name || '').includes('Fence') || d.size.x >= 32));
+                if (spots.length > 0) {
+                    const s = spots[Math.floor(Math.random() * spots.length)];
+                    amb.bird = { x: s.pos.x + s.size.x * 0.5, y: s.pos.y + 1, age: 0, fleeing: false };
+                }
+            }
+            if (amb.bird) {
+                const bd = amb.bird;
+                bd.age++;
+                if (!bd.fleeing && (nearPet(bd.x, bd.y, 26) || bd.age > 110)) { bd.fleeing = true; }
+                if (bd.fleeing) {
+                    bd.x += 1.4;
+                    bd.y -= 1.1;
+                }
+                ctx.fillStyle = '#a16207';
+                ctx.fillRect(Math.round(bd.x - 2), Math.round(bd.y - 3), 4, 3);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(Math.round(bd.x + 2), Math.round(bd.y - 2), 1, 1);
+                if (bd.y < -10 || bd.x > sw + 20) { amb.bird = null; }
+            }
+
+            // 5. Night moths orbiting active lamps
+            if (isNight) {
+                const lamps = decors.filter(d => d && d.active && d.isLamp && !d.moving);
+                if (amb.moths.length < Math.min(3, lamps.length) && this._frame % 60 === 0) {
+                    const l = lamps[amb.moths.length % lamps.length];
+                    amb.moths.push({ lx: l.pos.x + l.size.x * 0.5, ly: l.pos.y + l.size.y * 0.25, phase: Math.random() * Math.PI * 2 });
+                }
+                for (const m of amb.moths) {
+                    const mx = m.lx + Math.cos(this._frame * 0.1 + m.phase) * 7;
+                    const my = m.ly + Math.sin(this._frame * 0.16 + m.phase) * 4;
+                    ctx.fillStyle = '#fef9c3';
+                    ctx.fillRect(Math.round(mx), Math.round(my), 2, 1);
+                }
+            } else if (amb.moths.length > 0) {
+                amb.moths = [];
+            }
         },
 
         _drawProtect(ctx, pet, alpha) {
