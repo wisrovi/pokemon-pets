@@ -86,6 +86,8 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
         const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
         const props = pkg.contributes.configuration.properties;
         expect(props['wpokemon.enableEggs'].default).toBe(false);
+        expect(props['wpokemon.enableSparkles'].default).toBe(false);
+        expect(props['wpokemon.enableAmbientCritters'].default).toBe(true);
         expect(props['wpokemon.defaultBallTier'].enum).toContain('prismatic');
 
         expect(PRISMATIC_BALL_SPRITE_COIN_COST).toBe(25);
@@ -104,5 +106,10 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
         const hdH = hdPng.readUInt32BE(20);
         expect(hdW).toBe(baseW * 2);
         expect(hdH).toBe(baseH * 2);
+
+        const basePlantPng = readFileSync(join(ROOT, 'media', 'sprites', 'plants.png'));
+        const hdPlantPng = readFileSync(join(ROOT, 'media', 'sprites', 'plants_hd.png'));
+        expect(hdPlantPng.readUInt32BE(16)).toBe(basePlantPng.readUInt32BE(16) * 2);
+        expect(hdPlantPng.readUInt32BE(20)).toBe(basePlantPng.readUInt32BE(20) * 2);
     });
 });
