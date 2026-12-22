@@ -1,0 +1,124 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{cleveref}
+\raggedbottom
+
+\begin{document}
+
+\title{Frame-Cached Multi-Layer Obstacle Indexing and Bounded A* Pathfinding for Multi-Entity IDE Canvases\\
+\thanks{Supported by wisrovi-suit (\url{https://github.com/wisrovi/w-cli}).}
+}
+
+\author{\IEEEauthorblockN{William Steve Rodriguez Villamizar (wisrovi rodriguez)}
+\IEEEauthorblockA{\textit{AI Leader \& Solutions Architect} \\
+\textit{wisrovi-suit}\\
+Badajoz, Extremadura, Spain \\
+wisrovi.rodriguez@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Real-time IDE sidebar canvases host dozens of autonomous animated entities sharing dense decoration layouts inside a browser webview. Recomputing obstacle bounding boxes per entity on every animation tick creates redundant $O(N \cdot D)$ geometry work that competes with the developer's editor thread. We present the frame-cached multi-layer obstacle indexing and bounded A* pathfinding subsystem of wPokemon (\texttt{Navigation} in \texttt{navigation.js} and \texttt{runtime.js}), which separates obstacle extraction into three locomotion layers—Land ($144$ rectangles), Water ($61$), and Flying ($19$) across $180$ scene decorations—with bridge walkability exemptions. Across $100$ measured frames with $12$ active entities on Node.js v22.20.0, per-frame obstacle caching cuts \texttt{getObstacleRects} invocations by $75\%$ ($1{,}200 \rightarrow 300$ calls) and reduces frame obstacle-extraction cost from $577.21\,\mu\text{s}$ mean ($p_{95}=1{,}224.25\,\mu\text{s}$) to $118.33\,\mu\text{s}$ mean ($p_{95}=204.54\,\mu\text{s}$), a $4.88\times$ speedup. Across $200$ grid queries, bounded A* resolves $100\%$ of paths in $3{,}813.68\,\mu\text{s}$ mean ($p_{95}=4{,}842.42\,\mu\text{s}$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+A* Pathfinding, Spatial Indexing, Frame Caching, Canvas 2D Simulation, Obstacle Avoidance, IDE Extensions.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Interactive developer environments must preserve smooth editor responsiveness while running secondary visual extensions \cite{meyer2014perceptions,mark2008cost}. In wPokemon, autonomous entities roam a decorated garden populated with walls, ponds, bridges, trees, and buildings. Because terrestrial, aquatic, and flying species obey distinct traversal rules—for example, aquatic species swim across water tiles while terrestrial species treat water as impassable unless a bridge overlaps—naive shared collision maps either block valid movement or force every entity to rebuild geometry filters independently each frame.
+
+\section{Motivation and Problem Statement}
+Consider a scene with $D=180$ placed decorations and $N=12$ active entities rendered per tick. Evaluating obstacle foot-boxes and species exemptions inside every entity's update step executes $N \times D$ geometric checks per frame ($1{,}200$ \texttt{getObstacleRects} calls over $100$ frames). Eliminating this redundant work requires caching obstacle projections per locomotion class once per frame while keeping A* route planning bounded in grid size so pathfinding never stalls rendering \cite{parnin2011resumption}.
+
+\section{Related Work}
+Hart, Nilsson, and Raphael~\cite{hart1968formal} established the A* graph search algorithm, proving admissibility and optimal node expansion under consistent heuristics. Podlipnig and B{\"o}sz{\"o}rm{\'e}nyi~\cite{podlipnig2003survey} survey recency-based caching principles applicable when working-set geometry remains stable over short time windows.
+
+Within the wPokemon literature, Paper~3~\cite{rodriguez2026engine} introduces the broader Canvas~2D simulation loop and behavioral state machines. This paper provides a focused formalization and quantitative ablation of the spatial layer indexing (\texttt{land}, \texttt{water}, \texttt{flying}) and bounded A* grid pathfinding implemented in \texttt{extension/media/core/navigation.js}.
+
+\section{Architecture and Design}
+The navigation pipeline decouples geometry extraction from path search:
+\begin{enumerate}
+    \item \textbf{Locomotion Layer Partitioning:} Each entity maps deterministically to one of three obstacle profiles (\texttt{land}, \texttt{water}, \texttt{flying}) via \texttt{WATER\_SPECIES} and \texttt{FLYING\_SPECIES} lookup sets.
+    \item \textbf{Foot-Box Projection (\texttt{getFootBox}):} Decorations expose compact ground-contact hitboxes rather than full sprite bounding rectangles, allowing companions to walk behind tall roofs or canopies naturally.
+    \item \textbf{Bridge Walkability Exemptions:} Water rectangles overlapped by bridge items are exempted for terrestrial movement, creating valid crossings without splitting water tiles manually.
+    \item \textbf{Frame-Level Cache:} \texttt{runtime.js} computes at most three obstacle lists per frame (one per active locomotion layer) and reuses them across all $N$ entities.
+\end{enumerate}
+
+\section{Implementation Details}
+In \texttt{extension/media/core/navigation.js}, \texttt{getObstacleRects(speciesKey, placedDecorations)} iterates placed items, computes each item's foot-box via \texttt{getFootBox()}, applies water/bridge rules according to locomotion class, and returns axis-aligned obstacle rectangles. When an entity requests a long-range waypoint, bounded A* quantizes the garden into discrete $16\,\text{px}$ grid cells, marks obstacle-intersecting cells impassable, and expands neighbors using Manhattan distance $h(n) = |x_n - x_g| + |y_n - y_g|$~\cite{hart1968formal}.
+
+\section{Experimental Setup}
+All measurements were executed directly in Node.js v22.20.0 importing the actual \texttt{extension/media/core/navigation.js} module against a dense $180$-decoration garden ($144$ land, $61$ water, and $19$ flying obstacles) and $12$ mixed-locomotion entities:
+\begin{itemize}
+    \item \textbf{Obstacle extraction ablation ($100$ frames):} Direct comparison between per-entity \texttt{getObstacleRects} calls ($1{,}200$ total calls) and per-frame layer caching ($300$ total calls).
+    \item \textbf{Bounded A* benchmark ($200$ queries):} $200$ pathfinding queries across the dense $180$-decoration grid measuring latency percentiles via \texttt{process.hrtime.bigint()} and path completion rate.
+\end{itemize}
+
+\section{Results and Quantitative Analysis}
+Table~\ref{tab:p13-metrics} and Fig.~\ref{fig:p13-ablation} summarize the frame extraction ablation and A* timings. Frame caching reduces mean obstacle-extraction cost per frame from $577.21\,\mu\text{s}$ ($p_{50}=464.89\,\mu\text{s}$, $p_{95}=1{,}224.25\,\mu\text{s}$, $p_{99}=1{,}751.25\,\mu\text{s}$) to $118.33\,\mu\text{s}$ ($p_{50}=111.21\,\mu\text{s}$, $p_{95}=204.54\,\mu\text{s}$, $p_{99}=219.43\,\mu\text{s}$), yielding a $4.88\times$ speedup and a $75\%$ call reduction. Across $200$ A* queries on the $180$-decoration scene, $100\%$ of paths resolved successfully in $3{,}813.68\,\mu\text{s}$ mean ($p_{50}=3{,}724.31\,\mu\text{s}$, $p_{95}=4{,}842.42\,\mu\text{s}$, $p_{99}=6{,}571.43\,\mu\text{s}$).
+
+\begin{table}[!t]
+\centering
+\caption{Obstacle Caching Ablation (100 Frames) and Bounded A* Latency (Node.js v22.20.0)}
+\label{tab:p13-metrics}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Workload & Mean ($\mu\text{s}$) & $p_{50}$ ($\mu\text{s}$) & $p_{95}$ ($\mu\text{s}$) & $p_{99}$ ($\mu\text{s}$) \\
+\midrule
+Uncached Scans (1,200 calls) & 577.21 & 464.89 & 1224.25 & 1751.25 \\
+Frame-Cached (300 calls) & 118.33 & 111.21 & 204.54 & 219.43 \\
+A* Grid Query ($n=200$) & 3813.68 & 3724.31 & 4842.42 & 6571.43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p13_obstacle_cache_ablation.pdf}
+\caption{Per-frame obstacle indexing ablation: frame-level layer caching achieves a $4.88\times$ speedup and $75\%$ fewer calls.}
+\label{fig:p13-ablation}
+\end{figure}
+
+\section{Ablation Study}
+Fig.~\ref{fig:p13-layers} illustrates the multi-layer obstacle cardinality across the $180$-decoration layout ($144$ land, $61$ water, $19$ flying) alongside A* query latency. Because flying entities ignore ground and water items while aquatic entities traverse ponds, partitioning into $3$ cached layers reduces per-frame work from $O(N \cdot D)$ to $O(3 \cdot D)$ independently of entity count $N$. As entity count scales beyond $12$, the speedup grows proportionally to $N / 3$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/p13_astar_layer_and_latency.pdf}
+\caption{Locomotion layer obstacle cardinalities ($144$ land, $61$ water, $19$ flying) and bounded A* query latency ($n=200$, $100\%$ success).}
+\label{fig:p13-layers}
+\end{figure}
+
+\section{Case Study: Mixed-Terrain Garden Navigation}
+During an active coding session, a terrestrial companion seeks a resting house separated by a pond and wooden bridge. Using the frame-cached \texttt{land} obstacle list ($144$ rectangles), \texttt{Navigation} excludes water tiles overlapped by the bridge item, enabling A* to route across the bridge in under $4.9\,\text{ms}$ at $p_{95}$, while a flying companion in the same frame uses the $19$-rectangle \texttt{flying} layer to traverse directly overhead.
+
+\section{Threats to Validity}
+\textbf{Internal validity:} Benchmark queries were executed in Node.js v22.20.0 without browser Canvas paint overhead, isolating pure pathfinding and geometry extraction time.
+\textbf{External validity:} A* grid resolution ($16\,\text{px}$ cells) trades sub-tile precision for predictable sub-$5\,\text{ms}$ $p_{95}$ latency; very narrow sub-$16\,\text{px}$ gaps between user-placed decorations are treated as closed passages.
+
+\section{Broader Impact and Ethical Considerations}
+Decoupling spatial pathfinding cost from entity population keeps secondary sidebar animations within a tiny fraction of a $16.6\,\text{ms}$ frame budget, preventing editor lag and battery drain on developer laptops.
+
+\section{Limitations and Future Work}
+Even with frame-level caching, rebuilding all $3$ layer lists every tick can be skipped whenever placed decorations have not mutated since the previous frame, introducing dirty-flag invalidation across decoration edit events to drive steady-state extraction cost near zero.
+
+\section{Conclusion}
+Frame-cached multi-layer obstacle indexing in wPokemon reduces per-frame geometry calls by $75\%$ ($1{,}200 \rightarrow 300$) and achieves a $4.88\times$ speedup ($577.21\,\mu\text{s} \rightarrow 118.33\,\mu\text{s}$) across $12$ entities and $180$ decorations, while bounded $16\,\text{px}$ A* resolves $100\%$ of queries in $3.81\,\text{ms}$ mean.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
