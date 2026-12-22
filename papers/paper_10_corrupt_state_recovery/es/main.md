@@ -30,7 +30,7 @@ Escribir directamente mediante `fs.writeFileSync` trunca el archivo destino ante
 
 ## II. Trabajo relacionado
 
-Pillai et al. demostraron que la consistencia ante fallos a nivel de aplicación requiere ordenación explícita de escrituras, semántica de renombrado atómico y rutas de recuperación cuidadosas entre sistemas de archivos [1]. Los principios de ordenación de Lamport destacan por qué los escritores concurrentes deben detectar estados obsoletos antes de mutar el almacenamiento compartido [4]. Dentro de las herramientas de ingeniería de software [5], [2], los motores de persistencia local rara vez documentan garantías de saneamiento determinista; `SaveManager` empareja el reemplazo seguro de archivos ante fallos con una reparación estricta de esquemas.
+Pillai et al. demostraron que la consistencia ante fallos a nivel de aplicación requiere ordenación explícita de escrituras, semántica de renombrado atómico y rutas de recuperación cuidadosas entre sistemas de archivos [1]. Los principios de ordenación de Lamport destacan por qué los escritores concurrentes deben detectar estados obsoletos antes de mutar el almacenamiento compartido [4]. Dentro de las herramientas de ingeniería de software [5], [2], los motores de persistencia local rara vez documentan garantías de saneamiento determinista; `SaveManager` empareja el reemplazo seguro de archivos ante fallos con una reparación estricta de esquemas y se apoya en nuestra arquitectura de bloqueo multiventana [6].
 
 ---
 
@@ -114,3 +114,4 @@ El autor agradece a los colaboradores de código abierto del ecosistema `wisrovi
 3. C. Parnin and S. Rugaber, "Resumption Strategies for Interrupted Programming Tasks," *Software Quality Journal*, vol. 19, no. 1, pp. 5–34, 2011.
 4. L. Lamport, "Time, Clocks, and the Ordering of Events in a Distributed System," *Communications of the ACM*, vol. 21, no. 7, pp. 558–565, 1978.
 5. Ó. Pedreira, F. García, N. R. Brisaboa, and M. Piattini, "Gamification in Software Engineering -- A Systematic Mapping," *Information and Software Technology*, vol. 57, pp. 157–168, 2015.
+6. W. S. Rodriguez Villamizar, "Deterministic leader-follower state locking and hybrid LAN-edge synchronization for multi-instance IDE extensions," wPokemon Technical Series, Paper 2, 2026. [Online]. Available: <https://github.com/wisrovi/pokemon-pets/tree/main/papers/paper_2_multiwindow_lan_edge_sync>
