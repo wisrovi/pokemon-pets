@@ -1,0 +1,32 @@
+{
+  "runtime": "v22.20.0",
+  "migration_100_cycles": {
+    "mean_ms": 0.387,
+    "p50_ms": 0.343,
+    "p95_ms": 0.577,
+    "p99_ms": 2.491,
+    "input_counts": {
+      "pets": 12,
+      "decorations": 184,
+      "plants": 30,
+      "money": 712183
+    },
+    "preserved_counts": {
+      "pets": 12,
+      "decorations": 184,
+      "plants": 30,
+      "money": 712183
+    },
+    "lossless_pct": 100
+  },
+  "non_destructive_skip_on_existing": true,
+  "namespace_isolation": {
+    "config_properties_count": 49,
+    "commands_count": 23,
+    "explorer_views": [
+      "wpokemon"
+    ],
+    "legacy_namespace_collisions": 0,
+    "hard_cap_pokemon": 100
+  }
+}
