@@ -687,6 +687,7 @@ function initGame(): void {
     webview.postMessage({ type: 'houses', value: saveManager.save.houses });
     webview.postMessage({ type: 'gyms', value: saveManager.save.gyms });
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
@@ -1672,6 +1673,7 @@ function handlePetsPlayed(message: any): void {
         saveManager.save.eggs.push(egg);
         saveManager.scheduleSave();
         webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
         webview.postMessage({ type: 'show_message', text: `🥚 ${petA.name} & ${petB.name} found a Pokémon Egg!` });
     }
@@ -1711,6 +1713,7 @@ function handleBuyMysteryEgg(): void {
     saveManager.scheduleSave();
     webview.postMessage({ type: 'money', value: saveManager.save.money });
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     webview.postMessage({ type: 'show_message', text: '🥚 Bought a Mystery Egg! Click it to warm & hatch it!' });
 }
@@ -1753,6 +1756,7 @@ function handleWarmEgg(message: any): void {
     if (egg.steps < egg.requiredSteps) {
         saveManager.scheduleSave();
         webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
         return;
     }
@@ -1808,6 +1812,7 @@ function handleWarmEgg(message: any): void {
         webview.postMessage({ type: 'show_message', text: `🐣 Egg hatched into ${baby.name} (stored in Backpack)!` });
     }
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
 }
 
