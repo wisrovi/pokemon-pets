@@ -1327,8 +1327,10 @@ body[cursor="none"] {
 
 .ballModalPreview {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
+    max-width: calc(100vw - 16px);
     padding: 6px;
     margin-bottom: 6px;
     background: rgba(0, 0, 0, 0.2);
@@ -1471,8 +1473,10 @@ body[cursor="none"] {
     left: 8px;
     z-index: 950;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
+    max-width: calc(100vw - 16px);
     padding: 4px 10px;
     border-radius: 8px;
     background: rgba(12, 18, 28, 0.72);
