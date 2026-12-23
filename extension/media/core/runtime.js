@@ -425,7 +425,15 @@ class GameObject {
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             if (!this.isWaterType && typeof Game.isInWater === 'function' && Game.isInWater(x, y, this.size.x, this.size.y)
                 && !Game.isInWater(curX, curY, this.size.x, this.size.y)) {
-                return false;
+                const canSlideXWater = dx !== 0 && !Game.isInWater(x, curY, this.size.x, this.size.y);
+                const canSlideYWater = dy !== 0 && !Game.isInWater(curX, y, this.size.x, this.size.y);
+                if (canSlideXWater) {
+                    y = curY;
+                } else if (canSlideYWater) {
+                    x = curX;
+                } else {
+                    return false;
+                }
             }
             const obstacles = Game.getObstacles(Boolean(this.isWaterType), Boolean(this.isFlyingType));
             if (obstacles.length > 0) {
@@ -434,8 +442,8 @@ class GameObject {
                 const curOverlap = Navigation.overlapAreaAt(curX, curY, w, h, obstacles);
                 const nextOverlap = Navigation.overlapAreaAt(x, y, w, h, obstacles);
 
-                // Block if moving into an obstacle (unless escaping a pre-existing overlap)
-                if (nextOverlap > 0 && nextOverlap >= curOverlap) {
+                // Block if moving into an obstacle from clear ground, or deepening an existing overlap
+                if ((curOverlap === 0 && nextOverlap > 0) || (curOverlap > 0 && nextOverlap > curOverlap + 4)) {
                     // Try sliding along X or Y independently
                     const canSlideX = dx !== 0 && !Navigation.collidesAt(x, curY, w, h, obstacles);
                     const canSlideY = dy !== 0 && !Navigation.collidesAt(curX, y, w, h, obstacles);
@@ -1195,8 +1203,10 @@ class SeasonSystem {
                 ctx.fillStyle = 'rgba(255, 182, 213, 0.75)';
                 ctx.fillRect(x, y, 2, 2);
             } else if (this.#season === 'summer') {
-                ctx.fillStyle = `rgba(255, 240, 130, ${0.4 + 0.4 * Math.abs(Math.sin(p.phase))})`;
-                ctx.fillRect(x, y, 2, 2);
+                if (typeof Game !== 'undefined' && Game.enableSparkles) {
+                    ctx.fillStyle = `rgba(255, 240, 130, ${0.4 + 0.4 * Math.abs(Math.sin(p.phase))})`;
+                    ctx.fillRect(x, y, 2, 2);
+                }
             } else if (this.#season === 'autumn') {
                 ctx.fillStyle = (x % 2 === 0) ? 'rgba(230, 110, 30, 0.85)' : 'rgba(190, 60, 30, 0.85)';
                 ctx.fillRect(x, y, 3, 2);
