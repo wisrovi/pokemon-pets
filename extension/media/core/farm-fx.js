@@ -342,11 +342,13 @@
                 if (c.x < 10 || c.x > sw - 10) { c.vx *= -1; }
                 if (c.y < 30 || c.y > sh - 16) { c.vy *= -1; }
                 if (isNight) {
-                    const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this._frame * 0.08 + c.phase));
-                    ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
-                    ctx.beginPath();
-                    ctx.arc(c.x, c.y, 1.8, 0, Math.PI * 2);
-                    ctx.fill();
+                    if (Game.enableSparkles) {
+                        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this._frame * 0.08 + c.phase));
+                        ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
+                        ctx.beginPath();
+                        ctx.arc(c.x, c.y, 1.8, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 } else if (c.kind === 'bird') {
                     const flap = Math.sin(this._frame * 0.22 + c.phase) * 2.2;
                     ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
@@ -553,7 +555,7 @@
                             life: 16, maxL: 16, size: 1.4, col: '#38bdf8', kind: 'circle',
                         });
                     }
-                    if (Number(pl.phase) >= 3) {
+                    if (Number(pl.phase) >= 3 && Game.enableSparkles) {
                         const pulse = 0.2 + 0.15 * Math.sin(this._frame * 0.12 + (pl.index || 0));
                         ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
                         ctx.lineWidth = 1.2;
