@@ -298,17 +298,37 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
     });
 
     /**
-     * Verifies that bushes, lamps, and other named solid decorations include a 5px clearance
-     * margin around their full sprite (for height <= 32) so Pokémon do not appear to step on them.
+     * Verifies that vegetation (bushes, trees, flowers, DECOR_PLANTS) is walkable while
+     * lamps and non-vegetation solid decorations keep their 3px clearance margin.
      */
-    it('keeps Pokémon from stepping on bushes, lamps, and solid decorations', () => {
+    it('allows Pokémon through vegetation while blocking lamps and solid decorations', () => {
         const bush = { active: true, isWater: false, name: 'Bush', category: 'DECOR_PLANTS', sortingLayer: 0, pos: { x: 64, y: 64 }, size: { x: 16, y: 16 } };
+        const tree = { active: true, isWater: false, name: 'Pine Tree', category: 'DECOR_PLANTS', sortingLayer: 0, pos: { x: 32, y: 32 }, size: { x: 32, y: 48 } };
         const lamp = { active: true, isWater: false, isLamp: true, name: 'Street Lamp', category: 'LAMPS', sortingLayer: 0, pos: { x: 112, y: 48 }, size: { x: 16, y: 32 } };
-        const obstacles = Navigation.getObstacleRects([bush, lamp], { allowWater: false });
+        const obstacles = Navigation.getObstacleRects([bush, tree, lamp], { allowWater: false });
 
-        expect(obstacles).toHaveLength(2);
-        expect(obstacles[0]).toEqual({ x: 61, y: 61, width: 22, height: 22, isWater: false });
-        expect(obstacles[1]).toEqual({ x: 109, y: 45, width: 22, height: 38, isWater: false });
-        expect(Navigation.collidesAt(50, 50, 32, 32, obstacles)).toBe(true);
+        expect(obstacles).toHaveLength(1);
+        expect(obstacles[0]).toEqual({ x: 109, y: 45, width: 22, height: 38, isWater: false });
+        expect(Navigation.collidesAt(50, 50, 32, 32, obstacles)).toBe(false);
+        expect(Navigation.collidesAt(96, 50, 32, 32, obstacles)).toBe(true);
+    });
+
+    /**
+     * Verifies that findPath with allowPartial: true returns the closest reachable waypoint
+     * when a closed fence separates a Pokémon from a thrown Pokéball or house.
+     */
+    it('routes as close as possible to unreachable targets when allowPartial is true', () => {
+        const closedWall = [
+            { active: true, isWater: false, isFence: true, name: 'Fence', category: 'FENCES', sortingLayer: 0, pos: { x: 80, y: 0 }, size: { x: 16, y: 160 } },
+        ];
+        const obs = Navigation.getObstacleRects(closedWall, { allowWater: false });
+
+        expect(Navigation.findPath(16, 48, 128, 48, 32, 32, 160, 120, obs)).toEqual([]);
+        const partial = Navigation.findPath(16, 48, 128, 48, 32, 32, 160, 120, obs, { allowPartial: true });
+        expect(partial.length).toBeGreaterThan(0);
+        const last = partial[partial.length - 1];
+        expect(last.x).toBeGreaterThan(16);
+        expect(last.x).toBeLessThan(80);
+        expect(Navigation.collidesAt(last.x, last.y, 32, 32, obs)).toBe(false);
     });
 });
