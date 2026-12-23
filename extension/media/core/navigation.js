@@ -92,6 +92,14 @@ class Navigation {
             if (isGround && !isWater) { continue; }
             if (isWater && allowWater) { continue; }
 
+            const isVegetation = Boolean(
+                !isWater && !decor.isLamp && !decor.isFence && !decor.isGate && !decor.isHouse && !decor.isGym && (
+                    String(decor.category || '').toUpperCase() === 'DECOR_PLANTS' ||
+                    /\b(tree|bush|shrub|hedge|flower|plant|palm|cactus|bonsai|ivy|fern|bamboo|mushroom|moss|clover|tulip|rose|sunflower)s?\b/i.test(decor.name || '')
+                )
+            );
+            if (isVegetation) { continue; }
+
             const w = decor.size?.x ?? 16;
             const h = decor.size?.y ?? 16;
             const x = decor.pos?.x ?? 0;
@@ -278,7 +286,7 @@ class Navigation {
      * using 8-directional A* pathfinding that routes around walls and water.
      * Returns an array of { x, y } waypoints (excluding start), or [] if unreachable.
      */
-    static findPath(startX, startY, targetX, targetY, spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles) {
+    static findPath(startX, startY, targetX, targetY, spriteWidth, spriteHeight, maxPosX, maxPosY, obstacles, options = {}) {
         const safeMaxX = Number.isFinite(maxPosX) ? Math.max(0, maxPosX) : 0;
         const safeMaxY = Number.isFinite(maxPosY) ? Math.max(0, maxPosY) : 0;
         if (!obstacles || obstacles.length === 0) {
@@ -327,8 +335,42 @@ class Navigation {
             return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
         };
 
-        // Min-heap entries: { idx, f }
-        const open = [{ idx: startIdx, f: heuristic(startCell.c, startCell.r, goalCell.c, goalCell.r) }];
+        // Binary Min-Heap entries: { idx, f } for O(log N) A* on large farms
+        const heap = [{ idx: startIdx, f: heuristic(startCell.c, startCell.r, goalCell.c, goalCell.r) }];
+        const heapPush = (node) => {
+            heap.push(node);
+            let i = heap.length - 1;
+            while (i > 0) {
+                const p = (i - 1) >> 1;
+                if (heap[p].f <= heap[i].f) { break; }
+                const tmp = heap[p];
+                heap[p] = heap[i];
+                heap[i] = tmp;
+                i = p;
+            }
+        };
+        const heapPop = () => {
+            const top = heap[0];
+            const last = heap.pop();
+            if (heap.length > 0) {
+                heap[0] = last;
+                let i = 0;
+                const len = heap.length;
+                while (true) {
+                    const l = i * 2 + 1;
+                    const r = l + 1;
+                    let smallest = i;
+                    if (l < len && heap[l].f < heap[smallest].f) { smallest = l; }
+                    if (r < len && heap[r].f < heap[smallest].f) { smallest = r; }
+                    if (smallest === i) { break; }
+                    const tmp = heap[i];
+                    heap[i] = heap[smallest];
+                    heap[smallest] = tmp;
+                    i = smallest;
+                }
+            }
+            return top;
+        };
         gScore[startIdx] = 0;
         inOpen[startIdx] = 1;
 
@@ -338,20 +380,16 @@ class Navigation {
         ];
 
         let found = false;
+        let bestClosedIdx = -1;
+        let bestClosedH = Infinity;
         let iterations = 0;
-        const maxIterations = total * 4 + 200;
+        const maxIterations = Math.min(total * 2 + 200, 18000);
 
-        while (open.length > 0 && iterations++ < maxIterations) {
-            // Pop lowest f
-            let bestPos = 0;
-            for (let i = 1; i < open.length; i++) {
-                if (open[i].f < open[bestPos].f) { bestPos = i; }
-            }
-            const current = open[bestPos];
-            open[bestPos] = open[open.length - 1];
-            open.pop();
+        while (heap.length > 0 && iterations++ < maxIterations) {
+            const current = heapPop();
 
             const curIdx = current.idx;
+            if (closed[curIdx]) { continue; }
             inOpen[curIdx] = 0;
             if (curIdx === goalIdx) {
                 found = true;
@@ -361,6 +399,11 @@ class Navigation {
 
             const cc = curIdx % cols;
             const cr = Math.floor(curIdx / cols);
+            const curH = heuristic(cc, cr, goalCell.c, goalCell.r);
+            if (curH < bestClosedH) {
+                bestClosedH = curH;
+                bestClosedIdx = curIdx;
+            }
 
             for (let d = 0; d < dirs.length; d++) {
                 const dc = dirs[d][0];
@@ -385,23 +428,19 @@ class Navigation {
                     cameFrom[nIdx] = curIdx;
                     gScore[nIdx] = tentativeG;
                     const f = tentativeG + heuristic(nc, nr, goalCell.c, goalCell.r);
-                    if (!inOpen[nIdx]) {
-                        inOpen[nIdx] = 1;
-                        open.push({ idx: nIdx, f });
-                    } else {
-                        for (let i = 0; i < open.length; i++) {
-                            if (open[i].idx === nIdx) { open[i].f = f; break; }
-                        }
-                    }
+                    inOpen[nIdx] = 1;
+                    heapPush({ idx: nIdx, f });
                 }
             }
         }
 
-        if (!found) { return []; }
+        if (!found && !(options && options.allowPartial && bestClosedIdx !== -1 && bestClosedIdx !== startIdx)) {
+            return [];
+        }
 
         // Reconstruct & simplify collinear waypoints
         const rawCells = [];
-        let trace = goalIdx;
+        let trace = found ? goalIdx : bestClosedIdx;
         while (trace !== -1 && trace !== startIdx) {
             rawCells.push({ c: trace % cols, r: Math.floor(trace / cols) });
             trace = cameFrom[trace];
@@ -432,11 +471,11 @@ class Navigation {
         }
 
         const last = rawCells[rawCells.length - 1];
-        const finalX = (goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
+        const finalX = (found && goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
             !Navigation.collidesAt(Math.round(targetX), Math.round(targetY), spriteWidth, spriteHeight, obstacles))
             ? Math.max(0, Math.min(maxPosX, Math.round(targetX)))
             : Math.min(maxPosX, last.c * cell);
-        const finalY = (goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
+        const finalY = (found && goalCell.c === goalCellRaw.c && goalCell.r === goalCellRaw.r &&
             !Navigation.collidesAt(Math.round(targetX), Math.round(targetY), spriteWidth, spriteHeight, obstacles))
             ? Math.max(0, Math.min(maxPosY, Math.round(targetY)))
             : Math.min(maxPosY, last.r * cell);
