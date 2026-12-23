@@ -100,22 +100,23 @@ class AI {
             }
         }
 
-        //Try to move (prefer diagonal when both axes differ)
+        //Try to move (prefer diagonal when both axes differ, fallback to cardinal axis if corner-blocked)
         let moved = false;
-        if (dx < 0 && dy < 0) { moved = this.moveUpLeft(); }
-        else if (dx > 0 && dy < 0) { moved = this.moveUpRight(); }
-        else if (dx < 0 && dy > 0) { moved = this.moveDownLeft(); }
-        else if (dx > 0 && dy > 0) { moved = this.moveDownRight(); }
+        if (dx < 0 && dy < 0) { moved = this.moveUpLeft() || this.moveLeft() || this.moveUp(); }
+        else if (dx > 0 && dy < 0) { moved = this.moveUpRight() || this.moveRight() || this.moveUp(); }
+        else if (dx < 0 && dy > 0) { moved = this.moveDownLeft() || this.moveLeft() || this.moveDown(); }
+        else if (dx > 0 && dy > 0) { moved = this.moveDownRight() || this.moveRight() || this.moveDown(); }
         else if (dx < 0) { moved = this.moveLeft(); }
         else if (dx > 0) { moved = this.moveRight(); }
         else if (dy < 0) { moved = this.moveUp(); }
         else if (dy > 0) { moved = this.moveDown(); }
 
         if (!moved && (dx !== 0 || dy !== 0)) {
-            // Obstacle blocked direct step; try repathing around it once
-            if (this.#repathCount < 2 && typeof Navigation !== 'undefined') {
+            // Obstacle blocked direct step; try repathing around it (more retries when chasing the ball)
+            const maxRepaths = this.state === 'moveball' ? 6 : 2;
+            if (this.#repathCount < maxRepaths && typeof Navigation !== 'undefined') {
                 this.#repathCount++;
-                this.#computePathTo(this.#finalTarget);
+                this.#computePathTo(this.#finalTarget, this.state === 'moveball');
                 if (this.#movePos.x !== this.character.pos.x || this.#movePos.y !== this.character.pos.y) {
                     return true;
                 }
@@ -127,7 +128,7 @@ class AI {
         return moved;
     }
 
-    #computePathTo(point) {
+    #computePathTo(point, allowPartial = false) {
         this.#finalTarget = new Vec2(point.x, point.y);
         if (typeof Navigation !== 'undefined' && this.character) {
             const allowWater = Boolean(this.character.isWaterType);
@@ -143,7 +144,8 @@ class AI {
                     this.character.size.y,
                     this.character.maxPosX,
                     this.character.maxPosY,
-                    obstacles
+                    obstacles,
+                    { allowPartial }
                 );
                 if (path.length > 0) {
                     const first = path.shift();
@@ -161,17 +163,21 @@ class AI {
         this.#movePos = new Vec2(point.x, point.y);
     }
 
-    moveTowards(point) {
+    _navigateTo(point, allowPartial = false) {
         this.#repathCount = 0;
-        this.#computePathTo(point);
+        this.#computePathTo(point, allowPartial);
 
         //Set state to moving
         this.setState(AI.MOVE);
     }
 
+    moveTowards(point, allowPartial = false) {
+        this._navigateTo(point, allowPartial);
+    }
+
     moveTowardsRandom() {
-        //Move towards random point
-        this.moveTowards(this.character.randomPoint);
+        //Move towards random point (allowPartial ensures pets still walk smoothly in fenced/large gardens)
+        this._navigateTo(this.character.randomPoint, true);
     }
 
     //Single-step movement (moveBy mutates in place - no Vec2 per AI tick)
@@ -653,6 +659,7 @@ class PetAI extends AI {
     #moodSprite = new Image();
     #moodOffset = new Vec2();
     #moodElevation = 0; //Fine tune offset applied after automatic positioning
+    #ballStuckTicks = 0;
     #moodShow = false;
     #moodHideTimeout = new Timeout(() => this.#moodShow = false);
     #moodHeartTimeout = new Timeout(() => this.#setRandomMood());
@@ -805,7 +812,8 @@ class PetAI extends AI {
 
     //Movement
     moveTowards(point, towardsBall) {
-        super.moveTowards(point);
+        if (towardsBall) { this.#ballStuckTicks = 0; }
+        super.moveTowards(point, Boolean(towardsBall));
 
         //Move towards ball
         if (towardsBall) { this.setState(PetAI.MOVE_BALL); }
@@ -813,18 +821,33 @@ class PetAI extends AI {
 
     //State: MOVING or MOVING_BALL
     onUpdate_moveball() {
-        //Try to move
-        if (this._moveTowardsMovePos()) { return; }
-
-        // Only claim the ball if this pet actually reached near Game.ball
-        const distToBall = Game.ball
-            ? Math.hypot((this.character.pos.x + this.character.size.x * 0.5) - (Game.ball.pos.x + Game.ball.size.x * 0.5),
-                         (this.character.pos.y + this.character.size.y * 0.5) - (Game.ball.pos.y + Game.ball.size.y * 0.5))
-            : 999;
-        if (distToBall > 32) {
+        if (!Game.ball || !Game.ball.active) {
             this.setState(AI.IDLE);
             return;
         }
+        //Try to move
+        if (this._moveTowardsMovePos()) {
+            this.#ballStuckTicks = 0;
+            return;
+        }
+
+        // Only claim the ball if this pet actually reached near Game.ball
+        const distToBall = Math.hypot(
+            (this.character.pos.x + this.character.size.x * 0.5) - (Game.ball.pos.x + Game.ball.size.x * 0.5),
+            (this.character.pos.y + this.character.size.y * 0.5) - (Game.ball.pos.y + Game.ball.size.y * 0.5)
+        );
+        if (distToBall > 36) {
+            this.#ballStuckTicks++;
+            if (this.#ballStuckTicks % 10 === 1 && this.#ballStuckTicks < 140) {
+                super.moveTowards(Game.ball.pos, true);
+                this.setState(PetAI.MOVE_BALL);
+                return;
+            }
+            if (this.#ballStuckTicks < 140 && !(distToBall <= 64 && this.#ballStuckTicks >= 50)) {
+                return;
+            }
+        }
+        this.#ballStuckTicks = 0;
 
         //Point reached, notify game that the ball was reached
         Game.ball.onReached();
@@ -892,6 +915,17 @@ class PokemonCharacter extends Character {
 
     update() {
         if (this.awayRaiding || this.insideHouse) { return; }
+        if (this.#dragging) {
+            const target = Cursor.posScaled.sub(this.#dragOffset);
+            const nx = Util.clamp(Math.round(target.x), 0, this.maxPosX);
+            const ny = Util.clamp(Math.round(target.y), this.minPosY, this.maxPosY);
+            if (Math.hypot(nx - this.#dragStartPos.x, ny - this.#dragStartPos.y) > 3) {
+                this.#movedDuringDrag = true;
+            }
+            this.pos.setXY(nx, ny);
+            Game.markSortDirty();
+            return;
+        }
         if (this.raidExpiresAtMs > 0 && Date.now() >= this.raidExpiresAtMs) {
             this.combatHpPct = null;
             this.active = false;
@@ -963,21 +997,6 @@ class PokemonCharacter extends Character {
         this.#dragStartPos = new Vec2(this.pos.x, this.pos.y);
         this.#movedDuringDrag = false;
         return true;
-    }
-
-    update() {
-        if (this.#dragging) {
-            const target = Cursor.posScaled.sub(this.#dragOffset);
-            const nx = Util.clamp(Math.round(target.x), 0, this.maxPosX);
-            const ny = Util.clamp(Math.round(target.y), this.minPosY, this.maxPosY);
-            if (Math.hypot(nx - this.#dragStartPos.x, ny - this.#dragStartPos.y) > 3) {
-                this.#movedDuringDrag = true;
-            }
-            this.pos.setXY(nx, ny);
-            Game.markSortDirty();
-            return;
-        }
-        super.update();
     }
 
     mouseUp(pos) {
