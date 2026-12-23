@@ -241,6 +241,25 @@ export type ElementalCombatResult = {
     underdogBonus: number;
 };
 
+/**
+ * Creates a deterministic pseudo-random generator (FNV-1a + Mulberry32) from a string seed
+ * so both LAN peers can resolve the exact same combat sequence from a shared raidId.
+ */
+export function createSeededRng(seed: string): () => number {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < seed.length; i++) {
+        h ^= seed.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+    }
+    let state = h || 1;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
 export function resolveElementalCombat(
     attacker: { specie: string; power: number; codingBuff?: boolean; critBonus?: number },
     defender: { specie: string; power: number; restedBuff?: boolean; codingBuff?: boolean; critBonus?: number },
