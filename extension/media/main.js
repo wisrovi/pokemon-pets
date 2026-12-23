@@ -303,9 +303,10 @@ function sendPetIntoHouse(pet, houseObj) {
     if (!pet || !houseObj) { return; }
     const doorPos = new Vec2(
         Util.clamp(houseObj.pos.x, 0, pet.maxPosX),
-        Util.clamp(houseObj.pos.y + 18, 0, pet.maxPosY),
+        Util.clamp(houseObj.pos.y + houseObj.size.y + 4, 0, pet.maxPosY),
     );
-    pet.ai.moveTowards(doorPos);
+    if (typeof pet.ai._navigateTo === 'function') { pet.ai._navigateTo(doorPos, true); }
+    else { pet.ai.moveTowards(doorPos); }
     const enterCheck = setInterval(() => {
         if (!pet.active || !houseObj.active) { clearInterval(enterCheck); return; }
         const dist = Math.hypot(pet.pos.x - doorPos.x, pet.pos.y - doorPos.y);
@@ -342,8 +343,9 @@ function buildOrVisitHouseForPet(pet) {
         if (existing.progress >= 100) {
             sendPetIntoHouse(pet, existing);
         } else {
-            const doorPos = new Vec2(Util.clamp(existing.pos.x, 0, pet.maxPosX), Util.clamp(existing.pos.y + 18, 0, pet.maxPosY));
-            pet.ai.moveTowards(doorPos);
+            const doorPos = new Vec2(Util.clamp(existing.pos.x, 0, pet.maxPosX), Util.clamp(existing.pos.y + existing.size.y + 4, 0, pet.maxPosY));
+            if (typeof pet.ai._navigateTo === 'function') { pet.ai._navigateTo(doorPos, true); }
+            else { pet.ai.moveTowards(doorPos); }
             Game.showMessage(`${pet.name} is going to build their house!`);
         }
         return;
@@ -844,8 +846,9 @@ function openHouseMenu(houseObj) {
         inviteBtn.onclick = () => {
             Menus.close();
             const visitor = neighbors[Util.randomExclusive(neighbors.length)];
-            const doorPos = new Vec2(houseObj.pos.x, Math.min(visitor.maxPosY, houseObj.pos.y + 18));
-            visitor.ai.moveTowards(doorPos);
+            const doorPos = new Vec2(houseObj.pos.x, Math.min(visitor.maxPosY, houseObj.pos.y + houseObj.size.y + 4));
+            if (typeof visitor.ai._navigateTo === 'function') { visitor.ai._navigateTo(doorPos, true); }
+            else { visitor.ai.moveTowards(doorPos); }
             visitor.ai.showMood();
             const visitorIndex = Game.pets.indexOf(visitor);
             if (visitorIndex >= 0) {
@@ -2812,7 +2815,10 @@ function handleSpawnMessage(message) {
         }
         case 'spawn_wild_pokemon': {
             const specie = message.specie.toLowerCase();
-            new WildPokemon(specie); // NOSONAR - constructor registers in Game.wildPokemons
+            new WildPokemon(specie, {
+                isEpicLegendary: Boolean(message.isEpicLegendary),
+                isShiny: Boolean(message.isShiny),
+            }); // NOSONAR - constructor registers in Game.wildPokemons
             break;
         }
         case 'spawn_plant': {
@@ -4079,10 +4085,12 @@ function startFarmFallbackDuel(msg) {
         window.FarmFX.startDuel(leftPet, rightPet, totalMs);
     }
 
+    const weatherIcons = { sun: '☀', rain: '🌧', storm: '⚡', snow: '❄', clear: '🌤' };
+    const weatherBadge = msg.weather && weatherIcons[msg.weather] ? ` · ${weatherIcons[msg.weather]} ${msg.weather}` : '';
     const effBanner = msg.attackerEffectiveness && msg.attackerEffectiveness > 1.1
         ? ` · x${msg.attackerEffectiveness} Adv!`
-        : '';
-    Game.showMessage(`⚔ ${msg.attackerPetName ?? 'Leader'} vs ${msg.defenderPetName ?? 'Rival'}${effBanner}`);
+        : (msg.defenderEffectiveness && msg.defenderEffectiveness > 1.1 ? ` · Def x${msg.defenderEffectiveness}!` : '');
+    Game.showMessage(`⚔ ${msg.attackerPetName ?? 'Leader'} VS ${msg.defenderPetName ?? 'Rival'}${effBanner}${weatherBadge}`);
 
     const rounds = Array.isArray(msg.rounds) && msg.rounds.length > 0 ? msg.rounds : [];
     const stepMs = Math.max(600, Math.floor(totalMs / Math.max(1, rounds.length)));
@@ -4095,6 +4103,14 @@ function startFarmFallbackDuel(msg) {
             const actor = isAtk ? leftPet : rightPet;
             const target = isAtk ? rightPet : leftPet;
             const el = round.element ?? 'normal';
+            const dashDir = actor.pos.x <= target.pos.x ? 1 : -1;
+            const actorHomeX = actor.pos.x;
+            const targetHomeX = target.pos.x;
+            actor.pos.x = Util.clamp(actorHomeX + dashDir * 10, 0, actor.maxPosX);
+            setTimeout(() => {
+                if (actor.active) { actor.pos.x = actorHomeX; }
+            }, 180);
+
             if (typeof window.FarmFX !== 'undefined') {
                 window.FarmFX.launchAttack(actor, target, round);
             } else if (typeof ProjectileSystem !== 'undefined') {
@@ -4108,6 +4124,18 @@ function startFarmFallbackDuel(msg) {
                 target.say?.('💨 Too slow!', 40);
                 if (typeof window.FarmFX !== 'undefined') { window.FarmFX.triggerProtect(target); }
             } else {
+                target.pos.x = Util.clamp(targetHomeX + dashDir * 4, 0, target.maxPosX);
+                target.dodgeOffsetY = -3;
+                setTimeout(() => {
+                    if (target.active) {
+                        target.pos.x = targetHomeX;
+                        target.dodgeOffsetY = 0;
+                    }
+                }, 180);
+                if ((round.isCrit || round.isUltimate) && typeof Game.panBy === 'function') {
+                    Game.panBy(2, -2);
+                    setTimeout(() => { Game.panBy(-2, 2); }, 110);
+                }
                 const eff = round.effectiveness >= 1.4 ? ' SUPER!' : '';
                 const tag = round.isUltimate ? ` 💥${round.ultimateName ?? 'ULT'}!` : (round.isCrit ? ' CRIT!' : '');
                 actor.say?.(`${elemIcons[el] ?? '⚔'} -${round.damage} HP${tag}${eff}`, 45);
@@ -4124,6 +4152,7 @@ function startFarmFallbackDuel(msg) {
         const winner = msg.defenderWon ? rightPet : leftPet;
         const loser = msg.defenderWon ? leftPet : rightPet;
         winner.say?.(`🏆 +${wager}$!`, 70);
+        loser.say?.('💫 KO (-500$)', 60);
         if (typeof window.FarmFX !== 'undefined') {
             window.FarmFX.endDuel(winner, loser);
         }
