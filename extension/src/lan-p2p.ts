@@ -71,6 +71,8 @@ export type LanIncomingRaid = {
     raiderPower: number;
     raiderSprite?: string;
     raiderSpriteSize?: number;
+    raiderCodingBuff?: boolean;
+    raiderCritBonus?: number;
 };
 
 export type LanRaidOutcome = {
@@ -79,6 +81,10 @@ export type LanRaidOutcome = {
     defenderName: string;
     defenderSpecie: string;
     summary: string;
+    defenderSprite?: string;
+    defenderSpriteSize?: number;
+    wagerCoins?: number;
+    combat?: any;
 };
 
 export type LanIdentityProvider = () => {
@@ -498,7 +504,8 @@ export class LanP2PService {
     public async sendRaidToPeer(
         raider: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number },
         targetInstanceId?: string,
-    ): Promise<{ ok: boolean; targetName?: string; targetInstanceId?: string; targetRaider?: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number } | null; raidId?: string; error?: string }> {
+        options?: { codingBuff?: boolean; critBonus?: number },
+    ): Promise<{ ok: boolean; targetName?: string; targetInstanceId?: string; targetRaider?: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number } | null; raidId?: string; outcome?: LanRaidOutcome; error?: string }> {
         const allPeers = this.getActivePeers();
         const peersWithRaider = allPeers.filter(p => Boolean(p.raider));
         const peers = peersWithRaider.length > 0 ? peersWithRaider : allPeers;
@@ -521,6 +528,8 @@ export class LanP2PService {
             raiderPower: raider.power,
             raiderSprite: raider.sprite,
             raiderSpriteSize: raider.spriteSize,
+            raiderCodingBuff: Boolean(options?.codingBuff),
+            raiderCritBonus: Number(options?.critBonus ?? 0),
         });
 
         try {
@@ -536,7 +545,7 @@ export class LanP2PService {
             if (outcome) {
                 this.onRaidOutcome(outcome);
             }
-            return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId };
+            return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId, outcome: outcome ?? undefined };
         } catch (err) {
             return { ok: false, error: `LAN peer unreachable: ${String(err)}` };
         }
