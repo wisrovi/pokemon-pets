@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, PRISMATIC_BALL_SPRITE_COIN_COST, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature, resolveEpicShinyCapture } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
-import { resolveElementalCombat } from './elemental';
+import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
 import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
@@ -1403,11 +1403,15 @@ function handleMoneyDelta(message: any): void {
     evaluateAchievements();
 }
 
-function handleSpawnWildPokemon(): void {
+async function handleSpawnWildPokemon(): Promise<void> {
     const { nightStartHour, nightEndHour } = getNightHours();
     const specie = DayNightCycle.pickWildPokemon(new Date(), nightStartHour, nightEndHour);
     if (specie) {
-        webview.postMessage({ type: 'spawn_wild_pokemon', specie });
+        const isEpicLegendary = EPIC_LEGENDARY_SPECIES.some(s => s.toLowerCase() === specie.toLowerCase());
+        if (isEpicLegendary) {
+            await ensureOpponentSpriteCached(specie);
+        }
+        webview.postMessage({ type: 'spawn_wild_pokemon', specie, isEpicLegendary, isShiny: isEpicLegendary });
     } else {
         // No eligible species right now - tell webview to retry later
         webview.postMessage({ type: 'retry_wild_spawn' });
@@ -1473,9 +1477,20 @@ function handleCaptureWildPokemon(message: any): void {
         }
     }
     const friendshipBonus = ballType === 'prismatic' ? 80 : ballType === 'master' ? 60 : ballType === 'ultra' ? 30 : ballType === 'great' ? 15 : 0;
-    const { isEpicShiny } = resolveEpicShinyCapture(ballType);
+    const isSpawnedEpic = EPIC_LEGENDARY_SPECIES.some(s => s.toLowerCase() === rawSpecie.toLowerCase());
+    const { isEpicShiny, probability } = resolveEpicShinyCapture(ballType);
+
+    if (isSpawnedEpic && !isEpicShiny) {
+        const titleEpic = rawSpecie.charAt(0).toUpperCase() + rawSpecie.slice(1).toLowerCase();
+        webview.postMessage({
+            type: 'show_message',
+            text: `💨 Shiny ${titleEpic} broke free and fled! (1/${Math.round(1 / probability)} odds)`,
+        });
+        return;
+    }
+
     const chosenSpecie = isEpicShiny
-        ? EPIC_LEGENDARY_SPECIES[Math.floor(Math.random() * EPIC_LEGENDARY_SPECIES.length)]
+        ? (isSpawnedEpic ? rawSpecie : EPIC_LEGENDARY_SPECIES[Math.floor(Math.random() * EPIC_LEGENDARY_SPECIES.length)])
         : rawSpecie;
     const titleName = chosenSpecie.charAt(0).toUpperCase() + chosenSpecie.slice(1).toLowerCase();
     const spriteName = chosenSpecie.toLowerCase().replaceAll(' ', '_');
@@ -2805,7 +2820,9 @@ async function handleForceRaid(message?: any): Promise<void> {
         if (!raider || !lanP2P) { return; }
         await lanP2P.scanLocalhostPorts();
         const targetId = typeof message?.targetId === 'string' ? message.targetId.trim() : undefined;
-        const res = await lanP2P.sendRaidToPeer(raider, targetId);
+        const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0 || evaluateLocalAiFocus(undefined).buffActive;
+        const critBonus = getAiCritBonusFraction();
+        const res = await lanP2P.sendRaidToPeer(raider, targetId, { codingBuff: hasCodingBuff, critBonus });
         if (!res.ok) {
             const errTxt = `❌ ${res.error ?? 'No LAN peers found yet'}`;
             webview.postMessage({ type: 'show_message', text: errTxt });
@@ -2826,13 +2843,14 @@ async function handleForceRaid(message?: any): Promise<void> {
             return;
         }
         const previewDefSpecie = realDef.specie.toLowerCase();
-        const previewDefName = realDef.name || realDef.specie;
+        const previewDefName = res.outcome?.defenderName || realDef.name || realDef.specie;
         const previewDefForm = findPokemonForm(previewDefSpecie);
-        const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0 || evaluateLocalAiFocus(undefined).buffActive;
-        const previewCombat = resolveElementalCombat(
-            { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff, critBonus: getAiCritBonusFraction() },
+        const authCombat = res.outcome?.combat ?? resolveElementalCombat(
+            { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff, critBonus },
             { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
+            createSeededRng(res.raidId ?? `lan_${Date.now()}`),
         );
+        if (res.raidId) { trackBoundedId(notifiedResolvedRaidIds, `duel:${res.raidId}`); }
         showActiveDuelControls(battleDurationMs);
         void routeDuel({
             nativeArenaUrl: getNativeArenaUrl(),
@@ -2849,19 +2867,19 @@ async function handleForceRaid(message?: any): Promise<void> {
                 defenderOwner: res.targetName ?? 'LAN Peer',
                 defenderPetName: previewDefName,
                 defenderSpecie: previewDefSpecie,
-                defenderSprite: realDef.sprite ?? previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
-                defenderSpriteSize: realDef.spriteSize ?? previewDefForm?.spriteSize ?? 32,
-                defenderWon: previewCombat.defenderWon,
-                attackerElement: previewCombat.attackerElement,
-                defenderElement: previewCombat.defenderElement,
-                attackerEffectiveness: previewCombat.attackerEffectiveness,
-                defenderEffectiveness: previewCombat.defenderEffectiveness,
-                rounds: previewCombat.rounds,
-                weather: previewCombat.weather,
-                wagerCoins: 500 + previewCombat.underdogBonus,
+                defenderSprite: res.outcome?.defenderSprite ?? realDef.sprite ?? previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
+                defenderSpriteSize: res.outcome?.defenderSpriteSize ?? realDef.spriteSize ?? previewDefForm?.spriteSize ?? 32,
+                defenderWon: authCombat.defenderWon,
+                attackerElement: authCombat.attackerElement,
+                defenderElement: authCombat.defenderElement,
+                attackerEffectiveness: authCombat.attackerEffectiveness,
+                defenderEffectiveness: authCombat.defenderEffectiveness,
+                rounds: authCombat.rounds,
+                weather: authCombat.weather,
+                wagerCoins: res.outcome?.wagerCoins ?? (500 + (authCombat.underdogBonus ?? 0)),
                 attackerCodingBuff: hasCodingBuff,
                 attackerStreak: arenaWinStreak,
-                summary: txt,
+                summary: res.outcome?.summary ?? txt,
             },
             postToFarm: (msg) => webview.postToArena(msg),
         });
@@ -4232,8 +4250,9 @@ export function activate(context: vscode.ExtensionContext): void {
             const defenderSpecie = defender ? defender.specie : 'eevee';
             const defenderCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0;
             const combat = resolveElementalCombat(
-                { specie: raid.raiderSpecie, power: raid.raiderPower },
+                { specie: raid.raiderSpecie, power: raid.raiderPower, codingBuff: raid.raiderCodingBuff, critBonus: raid.raiderCritBonus },
                 { specie: defenderSpecie, power: Math.max(25, bestPower), restedBuff: Boolean(defender?.restedUntilMs && defender.restedUntilMs > Date.now()), codingBuff: defenderCodingBuff, critBonus: getAiCritBonusFraction() },
+                createSeededRng(raid.raidId),
             );
             let defenderLevelUp = false;
             let defenderNewLevel = defender ? getPetLevel(defender) : 1;
@@ -4327,7 +4346,17 @@ export function activate(context: vscode.ExtensionContext): void {
                     });
                 }
             });
-            return { raidId: raid.raidId, defenderWon: combat.defenderWon, defenderName, defenderSpecie, summary };
+            return {
+                raidId: raid.raidId,
+                defenderWon: combat.defenderWon,
+                defenderName,
+                defenderSpecie,
+                defenderSprite: defNorm.sprite ?? defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
+                defenderSpriteSize: defNorm.spriteSize ?? defFormMatch?.spriteSize ?? 32,
+                wagerCoins: winnerReward,
+                combat,
+                summary,
+            };
         },
         (outcome: LanRaidOutcome) => {
             const won = !outcome.defenderWon;
@@ -4340,16 +4369,53 @@ export function activate(context: vscode.ExtensionContext): void {
                 newLevel = xpRes.newLevel;
             }
             const RAID_WAGER_COINS = 500;
+            const authoritativeWager = Math.max(RAID_WAGER_COINS, outcome.wagerCoins ?? (RAID_WAGER_COINS + (outcome.combat?.underdogBonus ?? 0)));
             if (won) {
                 arenaWinStreak++;
                 saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
                 awardVictorySpriteCoins();
-                saveManager.updateMoney(saveManager.save.money + RAID_WAGER_COINS);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: RAID_WAGER_COINS });
+                saveManager.updateMoney(saveManager.save.money + authoritativeWager);
+                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: authoritativeWager });
             } else {
                 arenaWinStreak = 0;
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
+            }
+            if (outcome.combat && !notifiedResolvedRaidIds.has(`duel:${outcome.raidId}`) && raiderPet) {
+                trackBoundedId(notifiedResolvedRaidIds, `duel:${outcome.raidId}`);
+                const atkNorm = normalizePet(raiderPet);
+                const battleDurationMs = getArenaBattleDurationMs();
+                showActiveDuelControls(battleDurationMs);
+                void routeDuel({
+                    nativeArenaUrl: getNativeArenaUrl(),
+                    payload: {
+                        ...getNativeArenaDisplayOptions(),
+                        type: 'arena_battle_start',
+                        raidId: outcome.raidId,
+                        durationMs: battleDurationMs,
+                        attackerOwner: 'You',
+                        attackerPetName: raiderPet.name,
+                        attackerSpecie: raiderPet.specie,
+                        attackerSprite: atkNorm.sprite,
+                        attackerSpriteSize: atkNorm.spriteSize,
+                        defenderOwner: 'LAN Peer',
+                        defenderPetName: outcome.defenderName,
+                        defenderSpecie: outcome.defenderSpecie,
+                        defenderSprite: outcome.defenderSprite ?? outcome.defenderSpecie.toLowerCase().replaceAll(' ', '_'),
+                        defenderSpriteSize: outcome.defenderSpriteSize ?? 32,
+                        defenderWon: outcome.defenderWon,
+                        attackerElement: outcome.combat.attackerElement,
+                        defenderElement: outcome.combat.defenderElement,
+                        attackerEffectiveness: outcome.combat.attackerEffectiveness,
+                        defenderEffectiveness: outcome.combat.defenderEffectiveness,
+                        rounds: outcome.combat.rounds,
+                        weather: outcome.combat.weather,
+                        wagerCoins: authoritativeWager,
+                        attackerStreak: arenaWinStreak,
+                        summary: outcome.summary,
+                    },
+                    postToFarm: (msg) => webview.postToArena(msg),
+                });
             }
             saveManager.scheduleSave();
             webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
