@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vm from 'node:vm';
 import { describe, it } from 'vitest';
-import { getPokemonElementTypes, getTypeEffectiveness, isFlyingSpecies, resolveElementalCombat } from '../elemental';
+import { createSeededRng, getPokemonElementTypes, getTypeEffectiveness, isFlyingSpecies, resolveElementalCombat } from '../elemental';
 import { KeystrokeFlowTracker } from '../flow-tracker';
 
 function loadNavigationClass(): any {
@@ -100,5 +100,20 @@ describe('Elemental combat, Flow tracker, and Flying navigation', () => {
         if (!result.defenderWon) {
             assert.strictEqual(result.underdogBonus, 250);
         }
+    });
+
+    /**
+     * Validates that createSeededRng(raidId) guarantees identical combat outcomes, rounds,
+     * and weather across independent calls so attacker and defender never disagree on the winner.
+     */
+    it('produces identical deterministic combat outcomes for the same raidId seed', () => {
+        const seed = 'lan_1766510000000_abc12';
+        const atk = { specie: 'charizard', power: 42, codingBuff: true, critBonus: 0.05 };
+        const def = { specie: 'venusaur', power: 42, restedBuff: true };
+
+        const runA = resolveElementalCombat(atk, def, createSeededRng(seed));
+        const runB = resolveElementalCombat(atk, def, createSeededRng(seed));
+
+        assert.deepStrictEqual(runA, runB);
     });
 });
