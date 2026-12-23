@@ -251,6 +251,11 @@ class AI {
     }
 
     onUpdate_idle() {
+        if (this.character && !this.character.isWaterType && typeof Game.isInWater === 'function' &&
+            Game.isInWater(this.character.pos.x, this.character.pos.y, this.character.size.x, this.character.size.y)) {
+            this.character.moveTo(this.character.randomPoint);
+            return;
+        }
         if (this.#isSleeping && (Game.frames % 25) === 0 && typeof ParticleSystem !== 'undefined' && this.character) {
             ParticleSystem.emit('zzz', this.character.pos.x + this.character.size.x / 2, this.character.pos.y + 4, 1);
         }
@@ -402,12 +407,20 @@ class AI {
                 }
                 if (!this.character.isWaterType && this.#waterCooldown <= 0 && Util.randomExclusive(100) < 18) {
                     const tile = pondSources[Util.randomExclusive(pondSources.length)];
-                    const offsets = [[Math.floor(tile.size.x / 2), tile.size.y + 4], [Math.floor(tile.size.x / 2), -14], [tile.size.x + 4, Math.floor(tile.size.y / 2)], [-14, Math.floor(tile.size.y / 2)]];
+                    const cw = this.character.size.x;
+                    const ch = this.character.size.y;
+                    const offsets = [
+                        [Math.floor((tile.size.x - cw) / 2), tile.size.y + 4],
+                        [Math.floor((tile.size.x - cw) / 2), -ch - 4],
+                        [tile.size.x + 4, Math.floor((tile.size.y - ch) / 2)],
+                        [-cw - 4, Math.floor((tile.size.y - ch) / 2)],
+                    ];
                     const landObs = typeof Game.getObstacles === 'function' ? Game.getObstacles(false, false) : [];
                     const validOffsets = offsets.filter(off => {
                         const sx = Util.clamp(tile.pos.x + off[0], 0, this.character.maxPosX);
                         const sy = Util.clamp(tile.pos.y + off[1], 0, this.character.maxPosY);
-                        return typeof Navigation === 'undefined' || !Navigation.collidesAt(sx, sy, this.character.size.x, this.character.size.y, landObs);
+                        if (typeof Game.isInWater === 'function' && Game.isInWater(sx, sy, cw, ch)) { return false; }
+                        return typeof Navigation === 'undefined' || !Navigation.collidesAt(sx, sy, cw, ch, landObs);
                     });
                     if (validOffsets.length === 0) { return; }
                     const off = validOffsets[Util.randomExclusive(validOffsets.length)];
@@ -848,6 +861,10 @@ class PokemonCharacter extends Character {
     // Pet info
     #specie = '';
     #color = 'Color';
+    #dragging = false;
+    #dragOffset = new Vec2();
+    #dragStartPos = new Vec2();
+    #movedDuringDrag = false;
     _isWaterType = false;
     _isFlyingType = false;
     carryingWood = false;
@@ -917,8 +934,9 @@ class PokemonCharacter extends Character {
         // Save pet info
         this.#specie = specie;
         this.#color = color;
-        this._isWaterType = typeof Navigation !== 'undefined' &&
-            (Navigation.isWaterSpecies(specie) || Navigation.isWaterSpecies(config.form));
+        this._isWaterType = (typeof Navigation !== 'undefined' &&
+            (Navigation.isWaterSpecies(specie) || Navigation.isWaterSpecies(config.form))) ||
+            (Array.isArray(config.types) && config.types.some(t => String(t).toLowerCase() === 'water'));
         this._isFlyingType = typeof Navigation !== 'undefined' &&
             (Navigation.isFlyingSpecies(specie) || Navigation.isFlyingSpecies(config.form));
 
@@ -936,9 +954,45 @@ class PokemonCharacter extends Character {
         Game.pets.removeItem(this);
     }
 
-    // Left-click: hearts + dynamic emotion based on real mood/state (no menu)
+    // Left-click: hearts + dynamic emotion (or drag & drop to move the Pokémon)
+    mouseDown(pos) {
+        if (Game.isArenaMode || this.insideHouse) { return false; }
+        if (!Game.isAction(Action.NONE)) { return false; }
+        this.#dragging = true;
+        this.#dragOffset = pos.sub(this.pos);
+        this.#dragStartPos = new Vec2(this.pos.x, this.pos.y);
+        this.#movedDuringDrag = false;
+        return true;
+    }
+
+    update() {
+        if (this.#dragging) {
+            const target = Cursor.posScaled.sub(this.#dragOffset);
+            const nx = Util.clamp(Math.round(target.x), 0, this.maxPosX);
+            const ny = Util.clamp(Math.round(target.y), this.minPosY, this.maxPosY);
+            if (Math.hypot(nx - this.#dragStartPos.x, ny - this.#dragStartPos.y) > 3) {
+                this.#movedDuringDrag = true;
+            }
+            this.pos.setXY(nx, ny);
+            Game.markSortDirty();
+            return;
+        }
+        super.update();
+    }
+
     mouseUp(pos) {
+        const wasDragging = this.#dragging;
+        this.#dragging = false;
         if (Game.isArenaMode || this.insideHouse) { return true; }
+        if (wasDragging && this.#movedDuringDrag) {
+            if (!this.isWaterType && typeof Game.isInWater === 'function' && Game.isInWater(this.pos.x, this.pos.y, this.size.x, this.size.y)) {
+                this.pos.setXY(this.#dragStartPos.x, this.#dragStartPos.y);
+                Game.showMessage('Non-Water Pokémon cannot be placed in water!');
+            } else {
+                this.ai?.setState?.(AI.IDLE);
+            }
+            return true;
+        }
         this.ai.click();
         if (typeof ParticleSystem !== 'undefined') {
             ParticleSystem.emit('heart', this.pos.x + this.size.x / 2, this.pos.y + 4, 4);
