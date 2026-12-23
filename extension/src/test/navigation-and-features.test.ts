@@ -258,4 +258,57 @@ describe('SaveManager (Captured Balls, Stored Balls & Pokemon Houses)', () => {
         expect(evo.getEvolutionHint({ name: 'B', specie: 'Bulbasaur', color: 'gen1', heldItem: 'everstone' })).toBe('Blocked by Everstone');
         expect(evo.getEvolutionHint({ name: 'V', specie: 'Bulbasaur', form: 'Venusaur', color: 'gen1', candyFed: 50 })).toBe('Max evolution');
     });
+
+    /**
+     * Verifies that fences include a 6px clearance padding and that large Pokémon sprites
+     * (such as Torterra at 48x48) use a wider proportional footbox so they cannot touch or overlap fences.
+     */
+    it('keeps large Pokémon like Torterra away from fences with clearance padding', () => {
+        const fence = {
+            active: true,
+            isWater: false,
+            isFence: true,
+            name: 'Fence',
+            category: 'FENCES',
+            sortingLayer: 0,
+            pos: { x: 80, y: 64 },
+            size: { x: 32, y: 16 },
+        };
+        const obstacles = Navigation.getObstacleRects([fence], { allowWater: false });
+        expect(obstacles).toHaveLength(1);
+        expect(obstacles[0]).toEqual({ x: 77, y: 61, width: 38, height: 22, isWater: false });
+
+        // Torterra (48x48) standing right next to the fence must be blocked before touching it
+        const foot = Navigation.getFootBox(60, 40, 48, 48);
+        expect(foot.width).toBeGreaterThan(Navigation.FOOT_WIDTH);
+        expect(Navigation.collidesAt(60, 40, 48, 48, obstacles)).toBe(true);
+    });
+
+    /**
+     * Verifies that water tiles act as solid walls for non-Water Pokémon (including Flying species)
+     * while Water-type Pokémon can swim across them.
+     */
+    it('blocks non-water Pokémon from walking on water while allowing water types', () => {
+        const pond = { active: true, isWater: true, sortingLayer: -1, pos: { x: 64, y: 48 }, size: { x: 32, y: 32 } };
+        const landObs = Navigation.getObstacleRects([pond], { allowWater: false, allowFlying: true });
+        const waterObs = Navigation.getObstacleRects([pond], { allowWater: true, allowFlying: false });
+
+        expect(Navigation.collidesAt(60, 40, 48, 48, landObs)).toBe(true);
+        expect(Navigation.collidesAt(60, 40, 48, 48, waterObs)).toBe(false);
+    });
+
+    /**
+     * Verifies that bushes, lamps, and other named solid decorations include a 5px clearance
+     * margin around their full sprite (for height <= 32) so Pokémon do not appear to step on them.
+     */
+    it('keeps Pokémon from stepping on bushes, lamps, and solid decorations', () => {
+        const bush = { active: true, isWater: false, name: 'Bush', category: 'DECOR_PLANTS', sortingLayer: 0, pos: { x: 64, y: 64 }, size: { x: 16, y: 16 } };
+        const lamp = { active: true, isWater: false, isLamp: true, name: 'Street Lamp', category: 'LAMPS', sortingLayer: 0, pos: { x: 112, y: 48 }, size: { x: 16, y: 32 } };
+        const obstacles = Navigation.getObstacleRects([bush, lamp], { allowWater: false });
+
+        expect(obstacles).toHaveLength(2);
+        expect(obstacles[0]).toEqual({ x: 61, y: 61, width: 22, height: 22, isWater: false });
+        expect(obstacles[1]).toEqual({ x: 109, y: 45, width: 22, height: 38, isWater: false });
+        expect(Navigation.collidesAt(50, 50, 32, 32, obstacles)).toBe(true);
+    });
 });
