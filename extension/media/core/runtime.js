@@ -370,14 +370,20 @@ class GameObject {
     }
 
     //Movement
-    get maxPosX() { return Math.floor(Game.windowSizeScaled.x - this.size.x); }
+    get maxPosX() {
+        const w = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.x : Game.windowSizeScaled.x;
+        return Math.max(0, Math.floor(w - this.size.x));
+    }
     get minPosY() {
         if ((this.isCharacter || this.isHouse || this.isGym) && typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && !Game.isArenaMode) {
             return Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.55));
         }
         return 0;
     }
-    get maxPosY() { return Math.floor(Game.windowSizeScaled.y - this.size.y); }
+    get maxPosY() {
+        const h = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.y : Game.windowSizeScaled.y;
+        return Math.max(0, Math.floor(h - this.size.y));
+    }
     get randomPoint() {
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             const allowWater = Boolean(this.isWaterType);
@@ -577,8 +583,9 @@ class CapturedPokeball extends GameObject {
         super.update();
         if (!this.#dragging) { return; }
         const target = Cursor.posScaled.sub(this.#dragOffset);
-        const nx = Util.clamp(Math.round(target.x), 0, Math.max(0, Game.windowSizeScaled.x - this.size.x));
-        const ny = Util.clamp(Math.round(target.y), 0, Math.max(0, Game.windowSizeScaled.y - this.size.y));
+        const bounds = (!Game.isArenaMode && Game.worldSize) ? Game.worldSize : Game.windowSizeScaled;
+        const nx = Util.clamp(Math.round(target.x), 0, Math.max(0, bounds.x - this.size.x));
+        const ny = Util.clamp(Math.round(target.y), 0, Math.max(0, bounds.y - this.size.y));
         if (Math.hypot(nx - this.#dragStartPos.x, ny - this.#dragStartPos.y) > 3) {
             this.#movedDuringDrag = true;
         }
@@ -686,8 +693,9 @@ class PokemonHouseObject extends GameObject {
     update() {
         if (!this.#moving || !this.#moveOffset) { return; }
         const raw = Cursor.posScaled.sub(this.#moveOffset);
-        const maxX = Math.max(16, (Game.windowSizeScaled?.x || 480) - this.size.x);
-        const maxY = Math.max(24, (Game.windowSizeScaled?.y || 260) - this.size.y);
+        const bounds = (!Game.isArenaMode && Game.worldSize) ? Game.worldSize : Game.windowSizeScaled;
+        const maxX = Math.max(16, (bounds?.x || 480) - this.size.x);
+        const maxY = Math.max(24, (bounds?.y || 260) - this.size.y);
         const groundMin = typeof Game.getGroundMinY === 'function'
             ? Math.max(16, Game.getGroundMinY() - Math.floor(this.size.y * 0.35))
             : 16;
@@ -715,8 +723,9 @@ class PokemonHouseObject extends GameObject {
         }
         const owner = Game.pets.find(p => p.name === this.#ownerName);
         if (owner) {
-            const doorPos = new Vec2(this.pos.x, Math.min(owner.maxPosY, this.pos.y + 18));
-            owner.ai.moveTowards(doorPos);
+            const doorPos = new Vec2(this.pos.x, Math.min(owner.maxPosY, this.pos.y + this.size.y + 4));
+            if (typeof owner.ai._navigateTo === 'function') { owner.ai._navigateTo(doorPos, true); }
+            else { owner.ai.moveTowards(doorPos); }
             owner.ai.showMood();
             vscode.postMessage({ type: 'pet_rest_in_house', ownerName: this.#ownerName });
         } else {
@@ -1624,6 +1633,28 @@ class Game {
     static get zoom() { return this.#zoom; }
     static get windowSize() { return this.#windowSize; }
     static get windowSizeScaled() { return this.#windowSizeScaled; }
+    static get worldSize() {
+        const z = Math.max(0.4, this.#zoom || 1);
+        let w = Math.max(
+            Math.ceil(this.#windowSizeScaled.x / z) + Math.max(0, this.camera?.x || 0),
+            Math.ceil(this.#windowSizeScaled.x + (this.maxCamera?.x || 0))
+        );
+        let h = Math.max(
+            Math.ceil(this.#windowSizeScaled.y / z) + Math.max(0, this.camera?.y || 0),
+            Math.ceil(this.#windowSizeScaled.y + (this.maxCamera?.y || 0))
+        );
+        for (const list of [this.#decoration, this.#houses, this.#gyms, this.#plants]) {
+            if (!Array.isArray(list)) { continue; }
+            for (const item of list) {
+                if (!item || !item.pos || item.moving) { continue; }
+                const ix = (item.pos.x || 0) + (item.size?.x || 32) + 32;
+                const iy = (item.pos.y || 0) + (item.size?.y || 32) + 32;
+                if (ix > w) { w = ix; }
+                if (iy > h) { h = iy; }
+            }
+        }
+        return new Vec2(w, h);
+    }
 
     static setScale = (scale) => {
         //Invalid value
@@ -1683,8 +1714,12 @@ class Game {
     static chainBuildPreview = null;
 
     static panBy(dx, dy) {
-        this.camera.x = Util.clamp(this.camera.x + dx, 0, this.maxCamera.x);
-        this.camera.y = Util.clamp(this.camera.y + dy, 0, this.maxCamera.y);
+        const ws = this.worldSize;
+        const z = Math.max(0.4, this.#zoom || 1);
+        const maxCamX = Math.max(this.maxCamera.x, ws.x - Math.floor(this.#windowSizeScaled.x / z));
+        const maxCamY = Math.max(this.maxCamera.y, ws.y - Math.floor(this.#windowSizeScaled.y / z));
+        this.camera.x = Util.clamp(this.camera.x + dx, 0, maxCamX);
+        this.camera.y = Util.clamp(this.camera.y + dy, 0, maxCamY);
         if (this.#background) {
             this.#background.style.backgroundPosition = `${-Math.round(this.camera.x * this.scale)}px ${-Math.round(this.camera.y * this.scale)}px`;
         }
