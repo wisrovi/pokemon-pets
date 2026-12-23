@@ -25,6 +25,7 @@ class Decoration extends GameObject {
     get isWater() { return this.#isWater; }
     get isBridge() { return this.#isBridge; }
     get isGate() { return this.#isGate; }
+    get isFence() { return this.#isGate || /fence/i.test(this.name || '') || (this.spriteOffset && this.spriteOffset.y === 128 && this.sortingLayer >= 0); }
     get isOpen() { return this.#gateOpen; }
     get toyType() { return this.#toyType; }
     get shrineType() { return this.#shrineType; }
@@ -85,7 +86,6 @@ class Decoration extends GameObject {
         Game.decoration.push(this);
         if (this.#isLamp) { Game.lampMaskDirty = true; }
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
-        if (this.#autoTileGroup && !this.#pendingPurchase) { Decoration.updateAutoTiling(this.#autoTileGroup); }
     }
 
     // Returns the decoration-only index (excluding plants) for backend sync
@@ -125,7 +125,6 @@ class Decoration extends GameObject {
         this.#pendingPurchase = null;
         this.#moving = false;
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
-        if (this.#autoTileGroup) { Decoration.updateAutoTiling(this.#autoTileGroup); }
     }
 
     // Cancels an unplaced purchase: nothing was charged yet, so simply vanish
@@ -328,7 +327,6 @@ class Decoration extends GameObject {
         }
         this.#moving = false;
         if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
-        if (this.#autoTileGroup) { Decoration.updateAutoTiling(this.#autoTileGroup); }
     }
 
     static updateAutoTiling(group) {
@@ -355,7 +353,9 @@ class Decoration extends GameObject {
     }
 
     isPosInSprite(pos, canvas, ctx) {
-        if (this.#isBridge || this.#isGate || this.#toyType || this.#shrineType || this.#isGreenhousePot || this.#isSignpost) { return this.isPosInBounds(pos); }
+        if ((typeof Game !== 'undefined' && Game.isAction(Action.DECOR)) || this.#isBridge || this.#isGate || this.isFence || this.#toyType || this.#shrineType || this.#isGreenhousePot || this.#isSignpost) {
+            return this.isPosInBounds(pos);
+        }
         return super.isPosInSprite(pos, canvas, ctx);
     }
 
@@ -479,7 +479,8 @@ class Decoration extends GameObject {
         if (!this.#isBridge) {
             const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
             const isBanner = this.name.includes('Banner');
-            const isTallPlant = !this.#isLamp && !this.#isGate && !this.isWater && !isBanner && this.size.y >= 32;
+            const isTallPlant = !this.#isLamp && !this.#isGate && !this.isFence && !this.isWater && !isBanner && this.size.y >= 32 &&
+                (/(tree|bush|plant|shrub|flower|palm|cactus)/i.test(this.name || '') || String(this.category || '').toUpperCase() === 'DECOR_PLANTS');
             const sway = (isBanner || isTallPlant) && !this.#moving && typeof Game !== 'undefined'
                 ? Math.round(Math.sin((Game.frames || 0) * 0.045 + pos.x * 0.08) * 0.65)
                 : 0;
