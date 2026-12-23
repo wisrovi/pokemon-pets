@@ -141,8 +141,9 @@ class Plant extends GameObject {
         const mousePos = Cursor.posScaled.sub(this.#movingOffset);
         const snappedPos = this.snapPos(mousePos);
 
-        snappedPos.x = Util.clamp(snappedPos.x, 0, Math.floor((Game.windowSizeScaled.x - this.size.x + this.#snap) / this.#snap) * this.#snap);
-        snappedPos.y = Util.clamp(snappedPos.y, 0, Math.floor((Game.windowSizeScaled.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
+        const bounds = (!Game.isArenaMode && Game.worldSize) ? Game.worldSize : Game.windowSizeScaled;
+        snappedPos.x = Util.clamp(snappedPos.x, 0, Math.floor((bounds.x - this.size.x + this.#snap) / this.#snap) * this.#snap);
+        snappedPos.y = Util.clamp(snappedPos.y, 0, Math.floor((bounds.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
 
         if (snappedPos.equals(this.pos)) {
             return;
