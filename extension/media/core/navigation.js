@@ -43,8 +43,12 @@ class Navigation {
      * behind the upper portion of tall trees, fences, and houses.
      */
     static getFootBox(x, y, spriteWidth, spriteHeight) {
-        const width = Math.min(Navigation.FOOT_WIDTH, Math.max(6, spriteWidth - 4));
-        const height = Math.min(Navigation.FOOT_HEIGHT, Math.max(6, spriteHeight));
+        const width = spriteWidth > 32
+            ? Math.max(Navigation.FOOT_WIDTH, Math.round(spriteWidth * 0.72))
+            : Math.min(Navigation.FOOT_WIDTH, Math.max(6, spriteWidth - 4));
+        const height = spriteHeight > 32
+            ? Math.max(Navigation.FOOT_HEIGHT, Math.round(spriteHeight * 0.36))
+            : Math.min(Navigation.FOOT_HEIGHT, Math.max(6, spriteHeight));
         return {
             x: x + Math.floor((spriteWidth - width) / 2),
             y: y + spriteHeight - height,
@@ -102,7 +106,51 @@ class Navigation {
                 if (coveredByBridge) { continue; }
             }
 
-            if (isWater || h <= 16) {
+            const isNamedDecor = Boolean(
+                decor.isFence ||
+                decor.isGate ||
+                decor.isLamp ||
+                decor.isHouse ||
+                decor.isGym ||
+                decor.name ||
+                decor.category
+            );
+            const isFence = Boolean(
+                decor.isFence ||
+                decor.isGate ||
+                /fence/i.test(decor.name || '') ||
+                String(decor.category || '').toUpperCase() === 'FENCES'
+            );
+
+            if (isFence) {
+                const pad = 3;
+                rects.push({
+                    x: x - pad,
+                    y: y - pad,
+                    width: w + pad * 2,
+                    height: h + pad * 2,
+                    isWater: false,
+                });
+            } else if (!isWater && isNamedDecor) {
+                const pad = 3;
+                if (h <= 32) {
+                    rects.push({
+                        x: x - pad,
+                        y: y - pad,
+                        width: w + pad * 2,
+                        height: h + pad * 2,
+                        isWater: false,
+                    });
+                } else {
+                    rects.push({
+                        x: x - pad,
+                        y: y + h - 20 - pad,
+                        width: w + pad * 2,
+                        height: 20 + pad * 2,
+                        isWater: false,
+                    });
+                }
+            } else if (isWater || h <= 16) {
                 rects.push({ x, y, width: w, height: h, isWater });
             } else {
                 rects.push({ x, y: y + h - 16, width: w, height: 16, isWater: false });
@@ -252,7 +300,7 @@ class Navigation {
             r: Math.max(0, Math.min(rows - 1, Math.round(targetY / cell))),
         };
 
-        const startCell = Navigation.findNearestWalkableCell(grid, startCellRaw.c, startCellRaw.r, 6);
+        const startCell = Navigation.findNearestWalkableCell(grid, startCellRaw.c, startCellRaw.r, 12);
         const goalCell = Navigation.findNearestWalkableCell(grid, goalCellRaw.c, goalCellRaw.r, 12);
         if (!startCell || !goalCell) { return []; }
 
