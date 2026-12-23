@@ -61,15 +61,27 @@ class WildPokemonCharacter extends Character {
 
     //Wild pokemon info
     #specie = '';
+    #isEpicLegendary = false;
+    #isShiny = false;
 
     get specie() { return this.#specie; }
+    get isEpicLegendary() { return this.#isEpicLegendary; }
+    get isShiny() { return this.#isShiny; }
 
 
     //Constructor
     constructor(specie, config = {}, config_ai = {}) {
         //Add name & image to config
-        config.name = Util.titleCase(specie);
-        config.image = `wild-pokemons/${specie.toLowerCase()}.png`;
+        const isEpic = Boolean(config.isEpicLegendary);
+        config.name = isEpic ? `✨ ${Util.titleCase(specie)}` : Util.titleCase(specie);
+        if (!config.image) {
+            const key = String(specie).toLowerCase().replaceAll(' ', '_');
+            if (isEpic && typeof getPetSpriteUrl === 'function') {
+                config.image = getPetSpriteUrl({ sprite: key, specie });
+            } else {
+                config.image = `wild-pokemons/${key}.png`;
+            }
+        }
         if (typeof config.size !== 'object') { config.size = new Vec2(32); }
         if (typeof config.animations !== 'object') { config.animations = WildPokemonAnimations.DEFAULT; }
         
@@ -78,6 +90,8 @@ class WildPokemonCharacter extends Character {
 
         //Save info
         this.#specie = specie;
+        this.#isEpicLegendary = isEpic;
+        this.#isShiny = Boolean(config.isShiny);
 
         //Move towards random point
         this.ai.moveTowardsRandom();
@@ -93,6 +107,17 @@ class WildPokemonCharacter extends Character {
         Game.wildPokemons.removeItem(this);
     }
 
+    draw(ctx, options = {}) {
+        if (this.#isShiny) {
+            ctx.save();
+            ctx.filter = 'hue-rotate(155deg) saturate(1.25) brightness(1.06)';
+            super.draw(ctx, options);
+            ctx.restore();
+            return;
+        }
+        super.draw(ctx, options);
+    }
+
     //Clicks
     mouseUp(pos) {
         //Notify AI emeny was clicked
@@ -106,8 +131,8 @@ class WildPokemonCharacter extends Character {
 
 class WildPokemon extends WildPokemonCharacter {
 
-    constructor(specie) {
-        super(specie, {}, {
+    constructor(specie, options = {}) {
+        super(specie, options, {
             specialDuration: 0.4 * Game.fps
         });
     }
