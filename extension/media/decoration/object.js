@@ -144,8 +144,9 @@ class Decoration extends GameObject {
         const minY = (typeof Game.getGroundMinY === 'function')
             ? Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.35))
             : 0;
-        snappedPos.x = Util.clamp(snappedPos.x, 0, Math.floor((Game.windowSizeScaled.x - this.size.x + this.#snap) / this.#snap) * this.#snap);
-        snappedPos.y = Util.clamp(snappedPos.y, minY, Math.floor((Game.windowSizeScaled.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
+        const bounds = (!Game.isArenaMode && Game.worldSize) ? Game.worldSize : Game.windowSizeScaled;
+        snappedPos.x = Util.clamp(snappedPos.x, 0, Math.floor((bounds.x - this.size.x + this.#snap) / this.#snap) * this.#snap);
+        snappedPos.y = Util.clamp(snappedPos.y, minY, Math.floor((bounds.y - this.size.y + this.#snap) / this.#snap) * this.#snap);
 
         if (snappedPos.equals(this.pos)) return;
 
