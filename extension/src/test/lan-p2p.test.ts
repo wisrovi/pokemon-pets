@@ -175,4 +175,63 @@ describe('LAN P2P zero-server team raid transport', () => {
             fs.rmSync(tmpDir, { recursive: true, force: true });
         }
     });
+
+    /**
+     * Validates that direct LAN P2P raids return the defender's authoritative combat outcome
+     * to the attacker, guaranteeing both sides agree on defenderWon and wagerCoins.
+     */
+    it('returns authoritative combat outcome to attacker in direct LAN raids', async () => {
+        const team = `SYNC_DUEL_${Date.now()}`;
+        let defenderSideWon: boolean | undefined;
+        let attackerOutcome: LanRaidOutcome | undefined;
+
+        const defender = new LanP2PService(
+            () => ({ teamCode: team, trainerId: 'def@pc', displayName: 'DefPlayer', raider: { specie: 'pikachu', name: 'Sparky', power: 35 } }),
+            async (raid) => {
+                defenderSideWon = true;
+                return {
+                    raidId: raid.raidId,
+                    defenderWon: true,
+                    defenderName: 'Sparky',
+                    defenderSpecie: 'pikachu',
+                    wagerCoins: 750,
+                    combat: { defenderWon: true, weather: 'storm', rounds: [] },
+                    summary: 'Sparky won!',
+                };
+            },
+            () => {},
+        );
+        const attacker = new LanP2PService(
+            () => ({ teamCode: team, trainerId: 'atk@pc', displayName: 'AtkPlayer', raider: { specie: 'eevee', name: 'Vee', power: 30 } }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: false, defenderName: 'Vee', defenderSpecie: 'eevee', summary: 'ok' }),
+            (o) => { attackerOutcome = o; },
+        );
+
+        try {
+            const defPort = await defender.start(false);
+            await attacker.start(false);
+            (attacker as any).activeHubUrl = null;
+            (defender as any).activeHubUrl = null;
+            (attacker as any).peers.set(defender.instanceId, {
+                instanceId: defender.instanceId,
+                trainerId: 'def@pc',
+                displayName: 'DefPlayer',
+                teamCode: team,
+                host: '127.0.0.1',
+                port: defPort,
+                raider: { specie: 'pikachu', name: 'Sparky', power: 35 },
+                lastSeenAt: Date.now(),
+            });
+
+            const res = await attacker.sendRaidToPeer({ specie: 'eevee', name: 'Vee', power: 30 }, defender.instanceId, { codingBuff: true, critBonus: 0.05 });
+            assert.strictEqual(res.ok, true);
+            assert.strictEqual(defenderSideWon, true);
+            assert.strictEqual(res.outcome?.defenderWon, defenderSideWon);
+            assert.strictEqual(res.outcome?.wagerCoins, 750);
+            assert.strictEqual(attackerOutcome?.defenderWon, defenderSideWon);
+        } finally {
+            attacker.stop();
+            defender.stop();
+        }
+    });
 });
