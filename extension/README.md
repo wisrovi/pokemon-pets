@@ -215,6 +215,13 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.13.0`
+
+- **Deterministic Synced Arena Duels & Visual Polish:** Combat outcomes use a shared `raidId` seed (`createSeededRng`) so attacker and defender always witness the exact same rounds, weather, winner, and coin payout (`+wager` / `-500$`). Duels feature a `VS` elemental/weather banner, attack dash, hit knockback, micro screen-shake on `CRIT`/`ULTIMATE`, and `KO` finisher.
+- **Full-World Farm Navigation (`Game.worldSize` & Binary Min-Heap A*):** Pokémon and moved houses/decorations roam across the entire farm (`windowSizeScaled + maxCamera` + zoom bounds) with `O(log N)` A* pathfinding, solid water borders for non-Water types, clearance around fences/lamps, free movement through vegetation (`DECOR_PLANTS`, trees, shrubs), and persistent `Throw Poké Ball` fetching.
+- **Roaming Shiny Legendary Wild Encounters (`15%`):** Wild spawns include a `15%` chance for an Epic Shiny Legendary (`Mewtwo`, `Rayquaza`, `Lugia`, etc.) to stroll through the garden; failed catches or clicks drop gold while `Prismatic` (`1/128`), `Master` (`1/256`), and `Poké` (`1/512`) balls offer real capture odds.
+- **UI & Garden Polish:** Sprite Coins counter inside the top wallet bar, responsive wrapping HUD, static fences, preserved lateral Pond tiles, manual Pokémon drag & drop, and gated ambient sparkles (`enableSparkles: false`).
+
 ## What's New in `v1.11.0`
 
 - **`2x` Scale2x HD Atlases (`decoration_hd.png` & `plants_hd.png`):** Crisp `2x` pixel-art sprites for decorations and plants while preserving exact `save.json` coordinates, collisions, and zero-loss legacy migration (`save.pre-import.json` backup + import summary).
