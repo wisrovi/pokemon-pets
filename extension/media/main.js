@@ -2751,8 +2751,11 @@ function handleSpawnMessage(message) {
             break;
         case 'sprite_coins': {
             const sc = Math.max(0, Math.floor(Number(message.value ?? 0)));
+            const formatted = sc >= 1000 ? `${(sc / 1000).toFixed(1)}K` : String(sc);
             const el = document.getElementById('hudSpriteCoinsText');
-            if (el) { el.textContent = sc >= 1000 ? `${(sc / 1000).toFixed(1)}K` : String(sc); }
+            if (el) { el.textContent = formatted; }
+            const topEl = document.getElementById('topBarSpriteCoinsText');
+            if (topEl) { topEl.textContent = formatted; }
             break;
         }
         case 'prismatic_balls': {
@@ -3276,6 +3279,13 @@ document.body.onmousedown = event => {
     //Perform action
     if (Game.action === Action.DECOR) {
         handleDecorMouseDown(pos);
+    } else if (Game.action === Action.NONE) {
+        Game.sortObjects();
+        for (let i = Game.objects.length - 1; i >= 0; i--) {
+            const obj = Game.objects[i];
+            if (!obj.isCharacter && !obj.isCapturedBall) { continue; }
+            if (obj.checkMouseDown(pos)) { break; }
+        }
     }
 };
 
@@ -3304,7 +3314,6 @@ function handleDecorMouseUp(pos) {
                         price: unitPrice,
                     });
                 }
-                if (preset?.autoTileGroup) { Decoration.updateAutoTiling(preset.autoTileGroup); }
                 Game.showMessage(`Placed ${toPlace.length}x ${preset?.name ?? info.name}!`);
                 return;
             }
