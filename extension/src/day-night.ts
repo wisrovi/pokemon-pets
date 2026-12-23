@@ -1,6 +1,9 @@
 import { WildPokemonSpecies } from './game-data';
+import { EPIC_LEGENDARY_SPECIES } from './models';
 
 export type TimeOfDay = 'day' | 'night';
+
+export const EPIC_WILD_SPAWN_CHANCE = 0.15;
 
 /**
  * Determines time-of-day based on the system clock.
@@ -37,13 +40,18 @@ export class DayNightCycle {
 
     /**
      * Picks a random wild Pokémon eligible for the current time of day.
+     * With EPIC_WILD_SPAWN_CHANCE (15%), spawns a roaming Epic Legendary Shiny showcase.
      * Night-only species only appear at night; non night-only appear anytime.
      */
     public static pickWildPokemon(
         date: Date = new Date(),
         nightStartHour: number = 20,
         nightEndHour: number = 6,
+        epicRoll: number = Math.random(),
     ): string | undefined {
+        if (epicRoll < EPIC_WILD_SPAWN_CHANCE && EPIC_LEGENDARY_SPECIES.length > 0) {
+            return EPIC_LEGENDARY_SPECIES[Math.floor(Math.random() * EPIC_LEGENDARY_SPECIES.length)];
+        }
         const timeOfDay = this.getTimeOfDay(date, nightStartHour, nightEndHour);
         const eligible = WildPokemonSpecies.filter(
             entry => !entry.nightOnly || timeOfDay === 'night',
