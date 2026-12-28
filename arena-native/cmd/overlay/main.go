@@ -189,6 +189,53 @@ func resolveOrDownloadSprite(specie, spriteHint, spritePathHint, pmdID string) s
 	return ""
 }
 
+// detectWalkSheetCols inspects alpha-empty vertical columns across an 8-row
+// PMDCollab Walk-Anim.png spritesheet to determine its true frame column count.
+func detectWalkSheetCols(img image.Image, w, h, frameH int) int {
+	b := img.Bounds()
+	emptyX := make([]bool, w)
+	for x := 0; x < w; x++ {
+		empty := true
+		for y := 0; y < h; y++ {
+			_, _, _, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
+			if a > 0 {
+				empty = false
+				break
+			}
+		}
+		emptyX[x] = empty
+	}
+	maxCols := w / 16
+	if maxCols > 16 {
+		maxCols = 16
+	}
+	for cols := maxCols; cols >= 2; cols-- {
+		if w%cols != 0 {
+			continue
+		}
+		fw := w / cols
+		allClear := true
+		for k := 1; k < cols; k++ {
+			bx := k * fw
+			if !emptyX[bx] && !emptyX[bx-1] {
+				allClear = false
+				break
+			}
+		}
+		if allClear {
+			return cols
+		}
+	}
+	if frameH < 1 {
+		frameH = 1
+	}
+	cols := w / frameH
+	if cols < 1 {
+		cols = 1
+	}
+	return cols
+}
+
 func loadAllDirFrames(path string) [4][]*ebiten.Image {
 	var out [4][]*ebiten.Image
 	if path == "" {
@@ -217,10 +264,7 @@ func loadAllDirFrames(path string) [4][]*ebiten.Image {
 		if frameH < 1 {
 			frameH = 1
 		}
-		cols := w / frameH
-		if cols < 1 {
-			cols = 1
-		}
+		cols := detectWalkSheetCols(img, w, h, frameH)
 		frameW = w / cols
 	}
 	if frameW < 1 {
@@ -1745,13 +1789,17 @@ func (g *overlayGame) drawFighter(dst *ebiten.Image, f *fighterState, gx, gy flo
 		idx := (g.frame / stepDiv) % len(frames)
 		fr := frames[idx]
 		bw, bh := fr.Bounds().Dx(), fr.Bounds().Dy()
-		baseScale := (68.0 * g.spriteScale * f.zoomFactor) / float64(bw)
+		maxDim := bw
+		if bh > maxDim {
+			maxDim = bh
+		}
+		baseScale := (68.0 * g.spriteScale * f.zoomFactor) / float64(maxDim)
 		sx := baseScale * f.stretchX
 		sy := baseScale * f.stretchY
 
 		// Subtle rain reflection underneath fighter (#64)
 		if strings.EqualFold(g.duel.Weather, "rain") && !f.ko {
-			rop := &ebiten.DrawImageOptions{}
+			rop := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
 			if f.flipX {
 				rop.GeoM.Scale(-sx, -sy*0.45)
 				rop.GeoM.Translate(drawX+(float64(bw)*sx)/2, f.y+gy+38*g.spriteScale)
@@ -1763,7 +1811,7 @@ func (g *overlayGame) drawFighter(dst *ebiten.Image, f *fighterState, gx, gy flo
 			dst.DrawImage(fr, rop)
 		}
 
-		op := &ebiten.DrawImageOptions{}
+		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
 		if f.flipX {
 			op.GeoM.Scale(-sx, sy)
 		} else {
