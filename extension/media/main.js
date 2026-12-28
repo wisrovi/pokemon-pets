@@ -2023,6 +2023,7 @@ function renderExtendedShop() {
     const genFilter = (document.getElementById('extShopGen')?.value ?? '').trim();
     const unlockedOnly = Boolean(document.getElementById('extShopUnlockedOnly')?.checked);
 
+    const rarityRank = { common: 1, uncommon: 2, rare: 3, legendary: 4 };
     const filtered = extShopState.species.filter(sp => {
         const isUnlocked = extShopState.unlocked.has(String(sp.name).toLowerCase());
         if (unlockedOnly && !isUnlocked) { return false; }
@@ -2031,6 +2032,11 @@ function renderExtendedShop() {
         if (genFilter && String(sp.generation) !== genFilter) { return false; }
         if (typeFilter && !(sp.types || []).some(t => String(t).toLowerCase() === typeFilter)) { return false; }
         return true;
+    }).sort((a, b) => {
+        const ra = rarityRank[String(a.rarityTier).toLowerCase()] ?? 99;
+        const rb = rarityRank[String(b.rarityTier).toLowerCase()] ?? 99;
+        if (ra !== rb) { return ra - rb; }
+        return Number(a.id ?? 0) - Number(b.id ?? 0);
     });
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / extShopState.pageSize));
