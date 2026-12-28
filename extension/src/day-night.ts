@@ -3,7 +3,7 @@ import { EPIC_LEGENDARY_SPECIES } from './models';
 
 export type TimeOfDay = 'day' | 'night';
 
-export const EPIC_WILD_SPAWN_CHANCE = 0.15;
+export const EPIC_WILD_SPAWN_CHANCE = 0.85;
 
 /**
  * Determines time-of-day based on the system clock.
