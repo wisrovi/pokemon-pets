@@ -52,21 +52,23 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
     });
 
     /**
-     * Validates rarity-scaled Arena Charge thresholds (100/130/160) and the
-     * 15-minute global cooldown between passive duels.
+     * Validates rarity-scaled and Shiny-scaled Arena Charge thresholds (100/95/90)
+     * and the 15-minute global cooldown between passive duels.
      */
     it('enforces rarity thresholds and 15-minute global duel cooldown', () => {
         expect(getArenaChargeThreshold('base')).toBe(100);
-        expect(getArenaChargeThreshold('rare')).toBe(130);
-        expect(getArenaChargeThreshold('legendary')).toBe(160);
+        expect(getArenaChargeThreshold('rare')).toBe(100);
+        expect(getArenaChargeThreshold('rare', true)).toBe(95);
+        expect(getArenaChargeThreshold('legendary')).toBe(95);
+        expect(getArenaChargeThreshold('legendary', true)).toBe(90);
 
         const tracker = new ArenaChargeTracker(140);
         const t0 = 5_000_000;
 
-        // Enough for rare (130), not enough for legendary (160)
-        expect(tracker.canLaunchDuel('legendary', t0)).toBe(false);
+        // 140 charge is enough for both rare (100) and legendary (95); consume rare leaves 40
+        expect(tracker.canLaunchDuel('legendary', t0)).toBe(true);
         expect(tracker.consumeForDuel('rare', t0)).toBe(true);
-        expect(tracker.getCharge()).toBe(10);
+        expect(tracker.getCharge()).toBe(40);
 
         // Refill charge immediately, but global cooldown blocks back-to-back duel
         tracker.recordEvent('task', t0 + 1_000);
@@ -74,7 +76,7 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
         tracker.recordEvent('commit', t0 + 1_000);
         tracker.recordEvent('errors', t0 + 1_000);
         tracker.recordEvent('push', t0 + 1_000);
-        expect(tracker.getCharge()).toBe(110);
+        expect(tracker.getCharge()).toBe(140);
         expect(tracker.canLaunchDuel('base', t0 + 2_000)).toBe(false);
 
         // After 15 minutes, duel is allowed
@@ -82,16 +84,52 @@ describe('ArenaChargeTracker & Sprite Coins Economy', () => {
     });
 
     /**
-     * Validates passive Sprite Coin & combat multiplier rewards by Raider rarity tier.
+     * Validates passive Sprite Coin, defeat consolation, crit bonus, and combat multiplier
+     * rewards across all Raider rarity tiers, Shiny variants, and Epic Shiny Legendaries.
      */
-    it('scales Sprite Coin rewards and combat multipliers by rarity tier', () => {
-        expect(getRarityVictoryBonus('base').spriteCoins).toBe(1);
-        expect(getRarityVictoryBonus('uncommon', () => 0.1).spriteCoins).toBe(2);
-        expect(getRarityVictoryBonus('uncommon', () => 0.9).spriteCoins).toBe(1);
-        expect(getRarityVictoryBonus('rare').spriteCoins).toBe(2);
+    it('scales Sprite Coin rewards, defeat consolation, crit, and multipliers by rarity and Shiny', () => {
+        const base = getRarityVictoryBonus('base');
+        expect(base).toEqual({
+            spriteCoins: 1,
+            defeatSpriteCoins: 0,
+            arenaPowerMultiplier: 1.0,
+            bossDamageMultiplier: 1.0,
+            critBonusPct: 0,
+        });
+
+        expect(getRarityVictoryBonus('common', () => 0.1).spriteCoins).toBe(2);
+        expect(getRarityVictoryBonus('common', () => 0.9).spriteCoins).toBe(1);
+
+        expect(getRarityVictoryBonus('uncommon', () => 0.1).spriteCoins).toBe(3);
+        expect(getRarityVictoryBonus('uncommon', () => 0.9).spriteCoins).toBe(2);
+        expect(getRarityVictoryBonus('uncommon').arenaPowerMultiplier).toBe(1.15);
+
+        const rare = getRarityVictoryBonus('rare', () => 0.1);
+        expect(rare.spriteCoins).toBe(4);
+        expect(rare.defeatSpriteCoins).toBe(1);
+        expect(rare.arenaPowerMultiplier).toBe(1.25);
+        expect(rare.critBonusPct).toBe(5);
+
         const leg = getRarityVictoryBonus('legendary');
-        expect(leg.spriteCoins).toBe(3);
-        expect(leg.bossDamageMultiplier).toBe(1.5);
+        expect(leg.spriteCoins).toBe(6);
+        expect(leg.defeatSpriteCoins).toBe(1);
+        expect(leg.arenaPowerMultiplier).toBe(1.4);
+        expect(leg.bossDamageMultiplier).toBe(1.8);
+        expect(leg.critBonusPct).toBe(10);
+
+        const shinyUncommon = getRarityVictoryBonus('uncommon', { isShiny: true, rng: () => 0.9 });
+        expect(shinyUncommon.spriteCoins).toBe(4);
+        expect(shinyUncommon.arenaPowerMultiplier).toBe(1.27);
+        expect(shinyUncommon.critBonusPct).toBe(7);
+
+        const epicShinyLeg = getRarityVictoryBonus('legendary', { isShiny: true });
+        expect(epicShinyLeg).toEqual({
+            spriteCoins: 8,
+            defeatSpriteCoins: 2,
+            arenaPowerMultiplier: 1.6,
+            bossDamageMultiplier: 2.25,
+            critBonusPct: 15,
+        });
     });
 
     /**
