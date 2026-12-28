@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.13.4",
+    "version": "1.13.5",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -346,10 +346,10 @@
                 },
                 "wpokemon.autoDuelCommitThreshold": {
                     "type": "number",
-                    "default": 200,
+                    "default": 15,
                     "minimum": 0,
                     "maximum": 5000,
-                    "description": "Automatically launch an Arena duel every N Git commits (default 200; 0 = disabled)."
+                    "description": "Optional extra Arena duel trigger every N Git commits (default 15; 0 = disabled). Passive Arena Charge also triggers duels every ~15-25 min."
                 },
                 "wpokemon.autoDuelAiTokensThreshold": {
                     "type": "number",
