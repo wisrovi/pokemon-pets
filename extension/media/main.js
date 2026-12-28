@@ -2140,6 +2140,19 @@ function renderExtendedShop() {
     }
     if (prevBtn) { prevBtn.disabled = extShopState.page <= 0; }
     if (nextBtn) { nextBtn.disabled = extShopState.page >= totalPages - 1; }
+
+    // Prefetch next page thumbnails silently for instant pagination
+    if (extShopState.page + 1 < totalPages) {
+        const nextStart = (extShopState.page + 1) * extShopState.pageSize;
+        const nextItems = filtered.slice(nextStart, nextStart + extShopState.pageSize);
+        for (const sp of nextItems) {
+            const url = getExtendedPreviewUrl(sp);
+            if (url && /^https:/i.test(url)) {
+                const pre = new Image();
+                pre.src = url;
+            }
+        }
+    }
 }
 
 function openStoreMenu() {
@@ -3997,6 +4010,27 @@ function toggleFocusTimer() {
         Game.virtualFencePreview = null;
         Game.showMessage('📐 Drag on the garden to draw the Virtual Fence (Esc to cancel)');
     });
+    on('actionsFitFenceBtn', () => {
+        Menus.close();
+        const z = Math.max(0.4, Number(Game.zoom) || 1);
+        const fence = {
+            x: Math.max(0, Math.round(Game.camera?.x || 0)),
+            y: Math.max(0, Math.round(Game.camera?.y || 0)),
+            w: Math.max(64, Math.round((Game.windowSizeScaled?.x || 240) / z)),
+            h: Math.max(64, Math.round((Game.windowSizeScaled?.y || 140) / z)),
+        };
+        virtualFenceDrawing = false;
+        virtualFenceStart = null;
+        Game.virtualFencePreview = null;
+        Game.virtualFence = fence;
+        vscode.postMessage({ type: 'set_virtual_fence', fence });
+        for (const p of [...(Game.pets || []), ...(Game.wildPokemons || [])]) {
+            if (p && p.ai && typeof p.ai.moveTowardsRandom === 'function') {
+                p.ai.moveTowardsRandom();
+            }
+        }
+        Game.showMessage(`📐 Virtual Fence fitted to view (${fence.w}×${fence.h})!`);
+    });
     on('actionsClearFenceBtn', () => {
         Menus.close();
         virtualFenceDrawing = false;
@@ -4361,6 +4395,7 @@ function startFarmFallbackDuel(msg) {
     const rivalSize = (isIncoming ? msg.attackerSpriteSize : msg.defenderSpriteSize) === 48 ? 48 : 32;
     const rivalLabel = isIncoming ? `⚔ ${msg.attackerOwner ?? 'Rival'}` : `🛡 ${msg.defenderOwner ?? 'Rival'}`;
 
+    const rivalIsShiny = Boolean(isIncoming ? msg.attackerShiny : msg.defenderShiny);
     const rival = new Pokemon(
         (isIncoming ? msg.attackerPetName : msg.defenderPetName) ?? 'Rival',
         rivalSpecie.toLowerCase(),
@@ -4369,7 +4404,7 @@ function startFarmFallbackDuel(msg) {
         rivalSprite.toString().toLowerCase().replaceAll(' ', '_'),
         rivalSize,
         'Energetic',
-        false,
+        rivalIsShiny,
     );
     const rIdx = Game.pets.indexOf(rival);
     if (rIdx >= 0) { Game.pets.splice(rIdx, 1); }
