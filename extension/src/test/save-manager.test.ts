@@ -756,5 +756,30 @@ describe('SaveManager', () => {
             expect(manager.save.pets[0].stamina).toBe(60);
         });
     });
+
+    /**
+     * Validates that SaveManager preserves valid virtualFence rects (>= 32x32)
+     * and resets malformed or undersized virtualFence payloads to null.
+     */
+    describe('virtualFence sanitization', () => {
+        it('preserves valid virtualFence rects and clears invalid ones', () => {
+            const validSave = completeSave({
+                virtualFence: { x: 10.6, y: -5, w: 120.4, h: 90 },
+            });
+            vi.mocked(fs.existsSync).mockReturnValue(true);
+            vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify(validSave));
+            vi.mocked(fs.writeFileSync).mockImplementation(() => {});
+
+            manager.loadGame();
+            expect(manager.save.virtualFence).toEqual({ x: 11, y: 0, w: 120, h: 90 });
+
+            const badSave = completeSave({
+                virtualFence: { x: 0, y: 0, w: 10, h: 10 },
+            });
+            vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify(badSave));
+            manager.loadGame();
+            expect(manager.save.virtualFence).toBeNull();
+        });
+    });
     });
 });
