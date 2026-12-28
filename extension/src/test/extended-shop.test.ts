@@ -48,9 +48,21 @@ describe('extended-shop', () => {
         expect(res.newSpriteCoins).toBe(481);
         expect(res.pet?.specie).toBe('Psyduck');
         expect(res.pet?.sprite).toBe('psyduck');
+        expect(res.pet?.spriteSize).toBe(32);
         expect(res.pet?.color).toBe('generation 1');
         expect(res.pet?.hp).toBeGreaterThan(0);
         expect(res.pet?.stamina).toBeGreaterThan(0);
+
+        const legRes = resolveExtendedUnlockOrSummon({
+            catalog: SAMPLE_CATALOG,
+            specieName: 'Rayquaza',
+            currentSpriteCoins: 200,
+            unlockedSpecies: [],
+            currentPetCount: 6,
+            maxPokemon: 20,
+        });
+        expect(legRes.ok).toBe(true);
+        expect(legRes.pet?.spriteSize).toBe(48);
     });
 
     /**
