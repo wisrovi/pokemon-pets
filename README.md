@@ -263,6 +263,10 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 - **On-Demand Extended Pokédex (`480+` families):** Generated automatically via `python3 scripts/sync_pokedex.py` (PokeAPI + PMD Sprite Collab) into `extension/media/extended-pokedex.json`, with lazy per-unlock sprite caching in `globalStorageUri/sprites/`.
 - **100% Passive `Arena Charge` & `Sprite Coins`:** Manual duel triggers are replaced by anti-spam `ArenaChargeTracker` (`0 -> 100/130/160` via Flow, passing tests, conventional commits, cleared diagnostics, and AI milestones). Rare/Legendary Raiders earn `+2` to `+3` `Sprite Coins` per victory.
 
+## What's New in `v1.13.1`
+
+- **Zero-Loss LAN P2P Sprite Coins & Receipts:** `sendRaidToPeer()` now prioritizes direct `/raid` HTTP delivery even when the LAN Hub (`47835`) is active, settling gold and Sprite Coins immediately on both peers. When falling back to the Hub, outcomes are indexed by persistent `trainerId` so rewards survive VS Code reloads/restarts, guarded by `raidId` idempotency and paired with dual-sided receipts (`+wager$ · +N 💎 Sprite Coins`).
+
 ## What's New in `v1.13.0`
 
 - **Deterministic Synced Arena Duels & Visual Polish:** Combat outcomes use a shared `raidId` seed (`createSeededRng`) so attacker and defender always witness the exact same rounds, weather, winner, and coin payout (`+wager` / `-500$`). Duels feature a `VS` elemental/weather banner, attack dash, hit knockback, micro screen-shake on `CRIT`/`ULTIMATE`, and `KO` finisher.
