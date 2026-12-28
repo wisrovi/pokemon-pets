@@ -2,42 +2,112 @@ export type RarityTier = 'base' | 'common' | 'uncommon' | 'rare' | 'legendary';
 
 export interface RarityBonus {
     spriteCoins: number;
+    defeatSpriteCoins: number;
     arenaPowerMultiplier: number;
     bossDamageMultiplier: number;
+    critBonusPct: number;
+}
+
+export interface RarityBonusOptions {
+    isShiny?: boolean;
+    rng?: () => number;
 }
 
 export const ARENA_GLOBAL_COOLDOWN_MS = 15 * 60_000;
 
 /**
- * Returns the Arena Charge required to passively launch a duel for a given Raider rarity.
+ * Returns the Arena Charge required to passively launch a duel for a given Raider rarity and Shiny status.
  */
-export function getArenaChargeThreshold(rarity: RarityTier = 'base'): number {
-    if (rarity === 'legendary') { return 160; }
-    if (rarity === 'rare') { return 130; }
-    return 100;
+export function getArenaChargeThreshold(rarity: RarityTier = 'base', isShiny = false): number {
+    if (rarity === 'legendary') { return isShiny ? 90 : 95; }
+    return isShiny ? 95 : 100;
 }
 
 /**
- * Computes passive Sprite Coin and combat bonuses based on the Raider's rarity tier.
+ * Computes passive Sprite Coin, defeat consolation, crit, and combat bonuses based on
+ * the Raider's rarity tier and whether it is Shiny.
  */
 export function getRarityVictoryBonus(
     rarity: RarityTier = 'base',
-    rng: () => number = Math.random,
+    rngOrOptions: (() => number) | RarityBonusOptions = Math.random,
+    rngFallback: () => number = Math.random,
 ): RarityBonus {
+    const isShiny = typeof rngOrOptions === 'object' && rngOrOptions !== null ? Boolean(rngOrOptions.isShiny) : false;
+    const rng = typeof rngOrOptions === 'function'
+        ? rngOrOptions
+        : (rngOrOptions?.rng ?? rngFallback);
+
+    if (rarity === 'legendary' && isShiny) {
+        return {
+            spriteCoins: 8,
+            defeatSpriteCoins: 2,
+            arenaPowerMultiplier: 1.60,
+            bossDamageMultiplier: 2.25,
+            critBonusPct: 15,
+        };
+    }
+
+    let base: RarityBonus;
     switch (rarity) {
         case 'legendary':
-            return { spriteCoins: 3, arenaPowerMultiplier: 1.20, bossDamageMultiplier: 1.50 };
+            base = {
+                spriteCoins: 6,
+                defeatSpriteCoins: 1,
+                arenaPowerMultiplier: 1.40,
+                bossDamageMultiplier: 1.80,
+                critBonusPct: 10,
+            };
+            break;
         case 'rare':
-            return { spriteCoins: 2, arenaPowerMultiplier: 1.12, bossDamageMultiplier: 1.20 };
-        case 'uncommon': {
-            const extra = rng() < 0.25 ? 1 : 0;
-            return { spriteCoins: 1 + extra, arenaPowerMultiplier: 1.05, bossDamageMultiplier: 1.0 };
-        }
+            base = {
+                spriteCoins: 4,
+                defeatSpriteCoins: rng() < 0.25 ? 1 : 0,
+                arenaPowerMultiplier: 1.25,
+                bossDamageMultiplier: 1.40,
+                critBonusPct: 5,
+            };
+            break;
+        case 'uncommon':
+            base = {
+                spriteCoins: 2 + (rng() < 0.25 ? 1 : 0),
+                defeatSpriteCoins: 0,
+                arenaPowerMultiplier: 1.15,
+                bossDamageMultiplier: 1.20,
+                critBonusPct: 2,
+            };
+            break;
         case 'common':
+            base = {
+                spriteCoins: 1 + (rng() < 0.30 ? 1 : 0),
+                defeatSpriteCoins: 0,
+                arenaPowerMultiplier: 1.05,
+                bossDamageMultiplier: 1.05,
+                critBonusPct: 0,
+            };
+            break;
         case 'base':
         default:
-            return { spriteCoins: 1, arenaPowerMultiplier: 1.0, bossDamageMultiplier: 1.0 };
+            base = {
+                spriteCoins: 1,
+                defeatSpriteCoins: 0,
+                arenaPowerMultiplier: 1.00,
+                bossDamageMultiplier: 1.00,
+                critBonusPct: 0,
+            };
+            break;
     }
+
+    if (!isShiny) {
+        return base;
+    }
+
+    return {
+        spriteCoins: base.spriteCoins + 2,
+        defeatSpriteCoins: Math.max(base.defeatSpriteCoins, rng() < 0.50 ? 1 : 0),
+        arenaPowerMultiplier: Number((base.arenaPowerMultiplier + 0.12).toFixed(2)),
+        bossDamageMultiplier: Number((base.bossDamageMultiplier + 0.20).toFixed(2)),
+        critBonusPct: base.critBonusPct + 5,
+    };
 }
 
 export type ChargeEventType =
@@ -102,8 +172,8 @@ export class ArenaChargeTracker {
         return this.charge - before;
     }
 
-    public canLaunchDuel(rarity: RarityTier = 'base', nowMs: number = Date.now()): boolean {
-        const threshold = getArenaChargeThreshold(rarity);
+    public canLaunchDuel(rarity: RarityTier = 'base', nowMs: number = Date.now(), isShiny = false): boolean {
+        const threshold = getArenaChargeThreshold(rarity, isShiny);
         if (this.charge < threshold) { return false; }
         if (this.lastDuelAtMs > 0 && (nowMs - this.lastDuelAtMs) < ARENA_GLOBAL_COOLDOWN_MS) {
             return false;
@@ -111,9 +181,9 @@ export class ArenaChargeTracker {
         return true;
     }
 
-    public consumeForDuel(rarity: RarityTier = 'base', nowMs: number = Date.now()): boolean {
-        if (!this.canLaunchDuel(rarity, nowMs)) { return false; }
-        const threshold = getArenaChargeThreshold(rarity);
+    public consumeForDuel(rarity: RarityTier = 'base', nowMs: number = Date.now(), isShiny = false): boolean {
+        if (!this.canLaunchDuel(rarity, nowMs, isShiny)) { return false; }
+        const threshold = getArenaChargeThreshold(rarity, isShiny);
         this.charge = Math.max(0, this.charge - threshold);
         this.lastDuelAtMs = nowMs;
         return true;
