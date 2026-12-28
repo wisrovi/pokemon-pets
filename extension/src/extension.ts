@@ -679,6 +679,7 @@ function initGame(): void {
     });
     webview.postMessage({ type: 'money', value: saveManager.save.money });
     webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
+    webview.postMessage({ type: 'virtual_fence', fence: saveManager.save.virtualFence ?? null });
 
     // Send day/night tint
     if (config.get<boolean>('dayNightCycle', true)) {
@@ -2054,6 +2055,7 @@ function handleBuyConsumable(message: any): void {
     saveManager.updateInventory(itemId, prev + qty);
     webview.postMessage({ type: 'money', value: saveManager.save.money });
     webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
+    webview.postMessage({ type: 'virtual_fence', fence: saveManager.save.virtualFence ?? null });
     telemetry.trackGoldSpent(totalCost);
     addProgress('goldSpentTotal', totalCost);
     bumpProgress('itemsBought', qty);
@@ -2075,6 +2077,7 @@ function handleSellConsumable(message: any): void {
     saveManager.updateMoney(saveManager.save.money + sellPrice);
     webview.postMessage({ type: 'money', value: saveManager.save.money });
     webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
+    webview.postMessage({ type: 'virtual_fence', fence: saveManager.save.virtualFence ?? null });
     telemetry.trackGoldEarned(sellPrice);
     bumpProgress('goldEarnedTotal', sellPrice);
 }
@@ -2673,28 +2676,10 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
     const atkPmdId = formMatch?.pmdId;
     const defForm = findPokemonForm(defenderSpecie);
 
-    const raidPayload = {
-        type: 'incoming_raider',
-        raidId: raid.id,
-        attackerName: raid.attacker_name,
-        raiderSpecie: raid.raider_specie,
-        raiderName: raid.raider_name,
-        raiderForm: formMatch?.name ?? raid.raider_specie,
-        raiderSprite: atkSpriteKey,
-        raiderSpriteSize: formMatch?.spriteSize ?? 32,
-        defenderName,
-        defenderSpecie,
-        defenderWon,
-        defenderLevelUp,
-        defenderNewLevel,
-        attackerElement: combat.attackerElement,
-        defenderElement: combat.defenderElement,
-        attackerEffectiveness: combat.attackerEffectiveness,
-        defenderEffectiveness: combat.defenderEffectiveness,
-        rounds: combat.rounds,
-        summary: res?.summary ?? `${raid.attacker_name}'s ${raid.raider_name} raided your garden!`,
-    };
-    webview.postMessage(raidPayload);
+    webview.postMessage({
+        type: 'pokedex_silent',
+        pets: saveManager.save.pets,
+    });
     const cloudInDurMs = getArenaBattleDurationMs();
     showActiveDuelControls(cloudInDurMs);
     void routeDuel({
@@ -2707,10 +2692,10 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
             attackerOwner: raid.attacker_name,
             attackerPetName: raid.raider_name,
             attackerSpecie: raid.raider_specie,
-            attackerSprite: raidPayload.raiderSprite,
+            attackerSprite: atkSpriteKey,
             attackerSpritePath: spriteCache?.hasCachedSprite(atkSpriteKey) ? spriteCache.getCachedPath(atkSpriteKey) : undefined,
             attackerPmdId: atkPmdId,
-            attackerSpriteSize: raidPayload.raiderSpriteSize,
+            attackerSpriteSize: formMatch?.spriteSize ?? 32,
             defenderOwner: 'You',
             defenderPetName: defenderName,
             defenderSpecie,
@@ -2725,7 +2710,7 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
             attackerEffectiveness: combat.attackerEffectiveness,
             defenderEffectiveness: combat.defenderEffectiveness,
             rounds: combat.rounds,
-            summary: raidPayload.summary,
+            summary: res?.summary ?? `${raid.attacker_name}'s ${raid.raider_name} raided your garden!`,
         },
         postToFarm: (msg) => webview.postMessage(msg),
     });
@@ -3531,6 +3516,23 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     unequip_item: handleUnequipItem,
     request_extended_catalog: () => { sendExtendedCatalogSnapshot(); },
     unlock_or_summon_extended: (msg: any) => handleUnlockOrSummonExtended(msg),
+    set_virtual_fence: (msg: any) => {
+        if (!msg?.fence) {
+            saveManager.save.virtualFence = null;
+        } else {
+            const f = msg.fence;
+            if (Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.w) && Number.isFinite(f.h) && f.w >= 32 && f.h >= 32) {
+                saveManager.save.virtualFence = {
+                    x: Math.max(0, Math.round(f.x)),
+                    y: Math.max(0, Math.round(f.y)),
+                    w: Math.max(32, Math.round(f.w)),
+                    h: Math.max(32, Math.round(f.h)),
+                };
+            }
+        }
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'virtual_fence', fence: saveManager.save.virtualFence ?? null });
+    },
 };
 
 async function handleWebviewMessage(message: any): Promise<void> {
@@ -4461,26 +4463,6 @@ export function activate(context: vscode.ExtensionContext): void {
                 ? `🏆 ${defenderName} defeated ${raid.attackerName}'s ${raid.raiderName} (+${winnerReward}$ · +${defenderSpriteCoins} 💎)!`
                 : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName} (-${RAID_WAGER_COINS}$${defConsolation})!`;
 
-            webview.postMessage({
-                type: 'incoming_raider',
-                raidId: raid.raidId,
-                durationMs: battleDurationMs,
-                attackerName: raid.attackerName,
-                raiderSpecie: raid.raiderSpecie,
-                raiderName: raid.raiderName,
-                raiderForm: formMatch?.name ?? raid.raiderSpecie,
-                raiderSprite: formMatch?.sprite ?? raid.raiderSpecie.toLowerCase().replaceAll(' ', '_'),
-                raiderSpriteSize: formMatch?.spriteSize ?? 32,
-                defenderName,
-                defenderSpecie,
-                defenderWon: combat.defenderWon,
-                defenderLevelUp,
-                defenderNewLevel,
-                attackerElement: combat.attackerElement,
-                defenderElement: combat.defenderElement,
-                rounds: combat.rounds,
-                summary,
-            });
             showActiveDuelControls(battleDurationMs);
             void routeDuel({
                 nativeArenaUrl: getNativeArenaUrl(),
