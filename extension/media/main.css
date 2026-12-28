@@ -1712,3 +1712,141 @@ body.cinema-mode #hoverInfoPill {
     opacity: 0 !important;
     pointer-events: none !important;
 }
+
+/* Visual Extended Pokédex Shop */
+.extShopCoins {
+    margin-left: auto;
+    margin-right: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #7dd3fc;
+}
+
+.extShopFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 6px;
+    background: rgba(15, 23, 42, 0.72);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+    align-items: center;
+}
+
+.extShopFilters input[type="text"],
+.extShopFilters select {
+    background: rgba(30, 41, 59, 0.9);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 10px;
+    padding: 2px 5px;
+    min-width: 0;
+}
+
+.extShopFilters input[type="text"] {
+    flex: 1 1 110px;
+}
+
+.extShopCheck {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    color: #e2e8f0;
+    cursor: pointer;
+}
+
+.extShopGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+    padding: 6px;
+    overflow-y: auto;
+    max-height: calc(100% - 92px);
+}
+
+.extShopCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 5px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 6px;
+    text-align: center;
+}
+
+.extShopCard.unlocked {
+    border-color: rgba(52, 211, 153, 0.6);
+}
+
+.extShopCardImg {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    background: rgba(30, 41, 59, 0.55);
+    border-radius: 4px;
+}
+
+.extShopCardName {
+    font-size: 10px;
+    font-weight: bold;
+    color: #f8fafc;
+    line-height: 1.15;
+}
+
+.extShopCardMeta {
+    font-size: 8px;
+    color: #cbd5e1;
+    line-height: 1.2;
+}
+
+.extShopRarity {
+    font-size: 8px;
+    font-weight: bold;
+    padding: 1px 4px;
+    border-radius: 3px;
+    text-transform: uppercase;
+}
+
+.extShopRarity.common { background: rgba(100, 116, 139, 0.45); color: #e2e8f0; }
+.extShopRarity.uncommon { background: rgba(34, 197, 94, 0.32); color: #86efac; }
+.extShopRarity.rare { background: rgba(59, 130, 246, 0.38); color: #93c5fd; }
+.extShopRarity.legendary { background: rgba(234, 179, 8, 0.38); color: #fde047; }
+
+.extShopActionBtn {
+    width: 100%;
+    margin-top: auto;
+    padding: 3px 4px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 4px;
+    background: rgba(14, 116, 144, 0.72);
+    color: #f0f9ff;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.extShopActionBtn.unlocked {
+    border-color: rgba(52, 211, 153, 0.6);
+    background: rgba(6, 95, 70, 0.78);
+}
+
+.extShopActionBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.extShopPagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px;
+    font-size: 10px;
+    color: #cbd5e1;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
