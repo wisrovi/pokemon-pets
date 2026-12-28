@@ -215,6 +215,10 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.13.1`
+
+- **Zero-Loss LAN P2P Sprite Coins & Receipts:** `sendRaidToPeer()` now prioritizes direct `/raid` HTTP delivery even when the LAN Hub (`47835`) is active, settling gold and Sprite Coins immediately on both peers. When falling back to the Hub, outcomes are indexed by persistent `trainerId` so rewards survive VS Code reloads/restarts, guarded by `raidId` idempotency and paired with dual-sided receipts (`+wager$ · +N 💎 Sprite Coins`).
+
 ## What's New in `v1.13.0`
 
 - **Deterministic Synced Arena Duels & Visual Polish:** Combat outcomes use a shared `raidId` seed (`createSeededRng`) so attacker and defender always witness the exact same rounds, weather, winner, and coin payout (`+wager` / `-500$`). Duels feature a `VS` elemental/weather banner, attack dash, hit knockback, micro screen-shake on `CRIT`/`ULTIMATE`, and `KO` finisher.
