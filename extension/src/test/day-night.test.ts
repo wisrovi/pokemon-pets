@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { DayNightCycle } from '../day-night';
+import { DayNightCycle, EPIC_WILD_SPAWN_CHANCE } from '../day-night';
 
 describe('DayNightCycle', () => {
     afterEach(() => { vi.restoreAllMocks(); });
@@ -85,6 +85,17 @@ describe('DayNightCycle', () => {
             expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T17:00:00'), 17, 7)).toBe('night');
             expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T16:00:00'), 17, 7)).toBe('day');
             expect(DayNightCycle.getTimeOfDay(new Date('2025-06-01T06:00:00'), 17, 7)).toBe('night');
+        });
+
+        /**
+         * Validates that EPIC_WILD_SPAWN_CHANCE is 0.85 (85% epic legendary, 15% normal wild).
+         */
+        it('uses 85% epic legendary and 15% normal wild spawn split', () => {
+            expect(EPIC_WILD_SPAWN_CHANCE).toBe(0.85);
+            const epic = DayNightCycle.pickWildPokemon(new Date('2025-06-01T12:00:00'), 20, 6, 0.84);
+            expect(epic).not.toBe('meowth');
+            const normal = DayNightCycle.pickWildPokemon(new Date('2025-06-01T12:00:00'), 20, 6, 0.85);
+            expect(normal).toBe('meowth');
         });
     });
 });
