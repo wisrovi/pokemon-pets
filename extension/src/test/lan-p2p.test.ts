@@ -234,4 +234,90 @@ describe('LAN P2P zero-server team raid transport', () => {
             defender.stop();
         }
     });
+
+    /**
+     * Validates that even when a LAN Hub is active, sendRaidToPeer delivers directly via /raid
+     * when the peer is reachable, and that Hub outcomes survive attacker restarts via trainerId.
+     */
+    it('prefers direct /raid over Hub and delivers Hub outcomes across instanceId restarts via trainerId', async () => {
+        const hubPort = 47995;
+        const team = `HUB_RESILIENT_${Date.now()}`;
+        const outcomesAfterRestart: LanRaidOutcome[] = [];
+
+        const hubHost = new LanP2PService(
+            () => ({ teamCode: team, trainerId: 'hub_def@pc', displayName: 'HubDef', raider: { specie: 'pikachu', name: 'Pika', power: 40 } }),
+            async (raid) => ({
+                raidId: raid.raidId,
+                defenderWon: false,
+                defenderName: 'Pika',
+                defenderSpecie: 'pikachu',
+                wagerCoins: 500,
+                winnerSpriteCoins: 2,
+                summary: 'Attacker won!',
+            }),
+            () => {},
+        );
+        const atkFirstSession = new LanP2PService(
+            () => ({ teamCode: team, trainerId: 'persistent_trainer@pc', displayName: 'Atk1', raider: { specie: 'charizard', name: 'Zard', power: 55 } }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: true, defenderName: 'Zard', defenderSpecie: 'charizard', summary: 'ok' }),
+            () => {},
+        );
+        const atkRestartedSession = new LanP2PService(
+            () => ({ teamCode: team, trainerId: 'persistent_trainer@pc', displayName: 'Atk1', raider: { specie: 'charizard', name: 'Zard', power: 55 } }),
+            async (raid) => ({ raidId: raid.raidId, defenderWon: true, defenderName: 'Zard', defenderSpecie: 'charizard', summary: 'ok' }),
+            (o) => outcomesAfterRestart.push(o),
+        );
+
+        try {
+            const defPort = await hubHost.start(false);
+            await atkFirstSession.start(false);
+            await hubHost.tryStartOrAttachHub(hubPort);
+            await atkFirstSession.tryStartOrAttachHub(hubPort);
+
+            // 1) Direct /raid succeeds even when activeHubUrl is set
+            (atkFirstSession as any).peers.set(hubHost.instanceId, {
+                instanceId: hubHost.instanceId,
+                trainerId: 'hub_def@pc',
+                displayName: 'HubDef',
+                teamCode: team,
+                host: '127.0.0.1',
+                port: defPort,
+                raider: { specie: 'pikachu', name: 'Pika', power: 40 },
+                lastSeenAt: Date.now(),
+            });
+            const directRes = await atkFirstSession.sendRaidToPeer({ specie: 'charizard', name: 'Zard', power: 55 }, hubHost.instanceId);
+            assert.strictEqual(directRes.ok, true);
+            assert.strictEqual(directRes.outcome?.defenderWon, false);
+            assert.strictEqual(directRes.outcome?.winnerSpriteCoins, 2);
+
+            // 2) Hub fallback + attacker restarts with a new instanceId before collecting outcome
+            (atkFirstSession as any).peers.set(hubHost.instanceId, {
+                instanceId: hubHost.instanceId,
+                trainerId: 'hub_def@pc',
+                displayName: 'HubDef',
+                teamCode: team,
+                host: '127.0.0.1',
+                port: 1, // unreachable port -> forces Hub fallback
+                raider: { specie: 'pikachu', name: 'Pika', power: 40 },
+                lastSeenAt: Date.now(),
+            });
+            const hubRes = await atkFirstSession.sendRaidToPeer({ specie: 'charizard', name: 'Zard', power: 55 }, hubHost.instanceId);
+            assert.strictEqual(hubRes.ok, true);
+            assert.strictEqual(hubRes.outcome, undefined);
+
+            await hubHost.syncWithHub(); // processes raid & posts outcome keyed by trainerId
+            atkFirstSession.stop(); // old session dies before receiving outcome
+
+            await atkRestartedSession.start(false);
+            await atkRestartedSession.tryStartOrAttachHub(hubPort);
+            await atkRestartedSession.syncWithHub();
+            assert.strictEqual(outcomesAfterRestart.length, 1);
+            assert.strictEqual(outcomesAfterRestart[0].raidId, hubRes.raidId);
+            assert.strictEqual(outcomesAfterRestart[0].winnerSpriteCoins, 2);
+        } finally {
+            atkRestartedSession.stop();
+            atkFirstSession.stop();
+            hubHost.stop();
+        }
+    });
 });
