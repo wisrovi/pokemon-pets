@@ -260,6 +260,12 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.15.0`
+
+- **Virtual Fence (`📐 Virtual Fence`):** Draw a custom boundary on your garden to keep both your pets and roaming wild encounters (`Meowth`, `Golbat`, `Epic Shiny Legendaries`) inside, and confine `WeatherSystem` rain/snow/blossoms strictly inside that zone.
+- **Extended Shop Pagination Fix:** Added `extendedShop` to modal click-isolation so switching pages (`Next ▶` / `◀ Prev`) or filters never closes the shop.
+- **Single-Opponent Arena Fix:** Removed duplicate `incoming_raider` + `arena_battle_start` dispatch on the defender side and unified `raidId` deduplication so only one opponent Pokémon ever appears in Arena battles.
+
 ## What's New in `v1.13.5`
 
 - **Clear Passive Arena Charge Documentation:** Replaced the outdated `200 Commits` reference with a full breakdown of `Arena Charge` points (`+8` Flow to `+40` coverage) and updated `wpokemon.autoDuelCommitThreshold` default from `200` to `15`.
