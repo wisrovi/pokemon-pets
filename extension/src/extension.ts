@@ -996,6 +996,15 @@ function buildPetStats(): { hp: number; stamina: number; maxHp: number; maxStami
 /** Builds a pokédex payload entry with level, XP, and combat stats. */
 function buildPokedexEntry(p: Pet) {
     const stats = getCombatStats(p);
+    const cat = getExtendedCatalog();
+    const rarity: RarityTier = cat.find(s => s.name.toLowerCase() === p.specie.toLowerCase())?.rarityTier ?? 'base';
+    const isShiny = Boolean(p.isShiny);
+    const bonus = getRarityVictoryBonus(rarity, { isShiny, rng: () => 0.99 });
+    const powerPct = Math.round((bonus.arenaPowerMultiplier - 1) * 100);
+    const tierTag = rarity === 'legendary' && isShiny
+        ? '👑 EPIC SHINY'
+        : `${isShiny ? '✨ SHINY ' : ''}${rarity.toUpperCase()}`;
+    const arenaBonusSummary = `${tierTag} · +${powerPct}% Arena · +${bonus.spriteCoins} 💎`;
     return {
         name: p.name, specie: p.specie, sprite: p.sprite, spriteSize: p.spriteSize,
         candyFed: p.candyFed ?? 0, friendship: p.friendship ?? 0,
@@ -1006,6 +1015,7 @@ function buildPokedexEntry(p: Pet) {
         heldItem: p.heldItem,
         nature: p.nature,
         isShiny: p.isShiny,
+        arenaBonusSummary,
         evolutionHint: evolution.getEvolutionHint(p),
     };
 }
