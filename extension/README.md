@@ -119,37 +119,66 @@ For bug reports, feature requests, or contributions, please use the official rep
 
 <div align="center"> Maybe I went a little too far with the features 👀 </div>
 
+## Extended Pokédex, Visual Shop & `⭐ Extras`
+
+- **Visual Extended Shop (`Actions -> Extended Shop (💎)` or `wPokemon: Open Visual Extended Pokédex Shop`):** Browse **480+** extended Pokémon families with live search by name, filters by **Type**, **Rarity**, **Generation**, and **Unlocked (`✅`)**, plus lazy-loaded PMDCollab sprite previews (`0 KB` added to the `.vsix`).
+- **Unlock Once with Sprite Coins, Summon Anytime via `⭐ Extras`:** Purchasing an extended species deducts its **Sprite Coin** cost once and permanently unlocks it in your save. Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker so you can re-summon any unlocked species with a custom nickname for free.
+- **On-Demand Sprite Caching:** Full walking spritesheets are downloaded lazily into `globalStorageUri/sprites/` on first unlock or battle encounter and work offline afterwards.
+
+## Arena Rarity, Shiny & Epic Legendary Bonus Table
+
+When your **`★` Leader** enters a passive Arena duel (or Weekly Boss raid), its rarity tier and `✨ Shiny` status grant combat and Sprite Coin bonuses:
+
+| Leader Tier | Arena Power | Weekly Boss Damage | Extra Crit | Victory Sprite Coins | Defeat Consolation | Arena Charge Required |
+|---|---|---|---|---|---|---|
+| **`base`** *(Gen 1–8)* | `1.00x` | `1.00x` | `+0%` | **`+1` 💎** | `0` | `100` |
+| **`common`** *(extended)* | `1.05x` | `1.05x` | `+0%` | **`+1` 💎** *(30% `+2`)* | `0` | `100` |
+| **`uncommon`** | `1.15x` | `1.20x` | `+2%` | **`+2` 💎** *(25% `+3`)* | `0` | `100` |
+| **`rare`** | `1.25x` | `1.40x` | `+5%` | **`+4` 💎** | **`+1` 💎** *(25%)* | `100` |
+| **`legendary`** *(normal)* | `1.40x` | `1.80x` | `+10%` | **`+6` 💎** | **`+1` 💎** | `95` |
+| **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
+| **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
+
+## Wild Encounters & Capture Odds
+
+- **Spawn Split:** **85%** chance for a roaming **Epic Shiny Legendary** (`Mewtwo`, `Rayquaza`, `Mew`, `Lugia`, `Ho-Oh`, `Dialga`, `Palkia`, `Giratina`, etc.) and **15%** for normal wild Pokémon (`Meowth` by day; `Meowth`, `Golbat`, `Gastly`, `Haunter` by night).
+- **Direct Click:** Grants `60–100` Gold (`$`).
+- **Capture Ball (`Action.CAPTURE_BALL`):**
+  - **Normal Wild Pokémon:** **100%** guaranteed capture as its own species.
+  - **Epic Shiny Legendary:** **`1.5%`** with **Prismatic Ball** (`25` Sprite Coins), **`0.65%`** with **Master Ball**, and **`0.2%`** with **Poké / Great / Ultra Ball**.
+
 ## Settings
 
-- `pokemon-pets.background`: farm background theme
-- `pokemon-pets.scale`: pet scale (`Small`, `Medium`, `Big`)
-- `pokemon-pets.menuScale`: in-game menu scale (`Small`, `Default`, `Large`; default `Default`)
-- `pokemon-pets.wild`: toggles wild Pokémon spawning
-- `pokemon-pets.maxPokemon`: maximum number of Pokémon you can have at once (`6`, max `12`)
-- `pokemon-pets.dayNightCycle`: toggles the day/night visual tinting
-- `pokemon-pets.syncSaveBackup`: back up the save via VS Code Settings Sync (`true`)
-- `pokemon-pets.syncBackend`: multiplayer sync transport (`"lan"` default for zero-quota Office LAN P2P, `"cloudflare"`, or `"off"`)
-- `pokemon-pets.arenaBattleDurationSeconds`: duration in seconds of each Terminal Battle Arena duel (`0` default = random `30s`–`120s`, or `5`–`180`)
-- `pokemon-pets.telemetry`: toggles local stats tracking
-- `pokemon-pets.rewards.enabled`: toggles coding activity rewards (`true`)
-- `pokemon-pets.rewards.saveGold`: gold earned per file save (`2`)
-- `pokemon-pets.rewards.savesPerFriendship`: file saves needed for +1 friendship to a random pet (`10`)
-- `pokemon-pets.rewards.saveCooldownSeconds`: per-file cooldown to prevent spam (`120`)
-- `pokemon-pets.rewards.commitGold`: gold earned per Git commit (`100`, `0` disables)
-- `pokemon-pets.rewards.pushGold`: gold earned per Git push (`200`)
-- `pokemon-pets.rewards.pushCandy`: candy given to a random pet per Git push (`1`)
-- `pokemon-pets.rewards.pushFriendship`: friendship added to all pets per Git push (`5`)
+- `wpokemon.background`: farm background theme
+- `wpokemon.scale`: pet scale (`Small`, `Medium`, `Big`)
+- `wpokemon.menuScale`: in-game menu scale (`Small`, `Default`, `Large`; default `Default`)
+- `wpokemon.wild`: toggles wild Pokémon spawning (`true`)
+- `wpokemon.maxPokemon`: maximum number of Pokémon you can have at once (`6` default, up to `100`)
+- `wpokemon.dayNightCycle`: toggles the day/night visual tinting (`true`)
+- `wpokemon.syncSaveBackup`: back up the save via VS Code Settings Sync (`true`)
+- `wpokemon.syncBackend`: multiplayer sync transport (`"lan"` default for zero-quota Office LAN P2P, `"cloudflare"`, or `"off"`)
+- `wpokemon.arenaBattleMinSeconds` / `wpokemon.arenaBattleMaxSeconds`: configurable duel duration (`10s–20s` default)
+- `wpokemon.enableEggs` / `wpokemon.enableSparkles` / `wpokemon.deepWorkLock`: opt-in Zen & productivity controls
+- `wpokemon.telemetry`: toggles local stats tracking
+- `wpokemon.rewards.enabled`: toggles coding activity rewards (`true`)
+- `wpokemon.rewards.saveGold`: gold earned per file save (`2`)
+- `wpokemon.rewards.savesPerFriendship`: file saves needed for +1 friendship to a random pet (`10`)
+- `wpokemon.rewards.saveCooldownSeconds`: per-file cooldown to prevent spam (`120`)
+- `wpokemon.rewards.commitGold`: gold earned per Git commit (`100`, `0` disables)
+- `wpokemon.rewards.pushGold`: gold earned per Git push (`200`)
+- `wpokemon.rewards.pushCandy`: candy given to a random pet per Git push (`1`)
+- `wpokemon.rewards.pushFriendship`: friendship added to all pets per Git push (`5`)
 
 ## Where to find it
 
-Open the **Explorer** panel and look for **Pokemon Pets**.
+Open the **Explorer** panel and look for **wPokemon**.
 
 If it is not visible:
 
 - `Ctrl+Shift+P` (Windows/Linux)
 - `Cmd+Shift+P` (macOS)
 
-Then run: **Focus on Pokemon Pets View**.
+Then run: **View: Focus on wPokemon View**.
 
 ## Key Technologies and Libraries
 
@@ -209,11 +238,16 @@ This extension is designed to be **lightweight** and won't slow down your editor
 
 | Resource | Details |
 |---|---|
-| **Package size** | ~1.35 MB (compressed VSIX) |
+| **Package size** | ~3.58 MB (compressed VSIX) |
 | **CPU** | 20 FPS game loop via `requestAnimationFrame`, only active when the panel is visible. VS Code automatically suspends hidden webviews. |
 | **Memory** | Minimal - sprite sheets are shared, no persistent connections or file watchers. |
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
+
+## What's New in `v1.13.3`
+
+- **HUD Quick-Open & Inspect Arena Bonus:** Clicking the **Sprite Coins** badge in the top HUD opens `Extended Shop (💎)` directly, shop cards display `In Garden ×N` badges, and clicking any pet in the garden displays its live Arena tier & Sprite Coin bonus in the Inspect HUD.
+- **Documentation Sync:** Updated Marketplace README with the complete Arena Rarity/Shiny bonus table, `Extended Shop` / `⭐ Extras` guide, `wpokemon.*` settings, and `85%` / `1.5%` capture odds.
 
 ## What's New in `v1.13.2`
 
