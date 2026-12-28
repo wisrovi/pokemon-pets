@@ -482,13 +482,16 @@ function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): vo
     }
 }
 
-function awardVictorySpriteCoins(bonusFlat = 0): number {
+function awardVictorySpriteCoins(bonusFlat = 0, showToast = true): number {
     if (!saveManager) { return 0; }
     const bonus = getRarityVictoryBonus(getActiveRaiderRarity());
     const gained = bonus.spriteCoins + Math.max(0, bonusFlat);
     saveManager.save.spriteCoins = (saveManager.save.spriteCoins ?? 0) + gained;
     saveManager.scheduleSave();
     webview?.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+    if (showToast && gained > 0) {
+        webview?.postMessage({ type: 'show_message', text: `💎 +${gained} Sprite Coin${gained > 1 ? 's' : ''}!` });
+    }
     return gained;
 }
 
@@ -2830,6 +2833,12 @@ async function handleForceRaid(message?: any): Promise<void> {
             return;
         }
         const battleDurationMs = getArenaBattleDurationMs();
+        if (!res.outcome?.combat) {
+            const pendingTxt = `⚔ ${raider.name} departed via LAN Hub to raid ${res.targetName ?? 'Teammate'} (awaiting result)...`;
+            webview.postMessage({ type: 'raider_departed', petName: raider.name, targetName: res.targetName ?? 'Teammate', durationMs: battleDurationMs });
+            webview.postMessage({ type: 'show_message', text: pendingTxt });
+            return;
+        }
         const txt = `⚔ ${raider.name} left via LAN to raid ${res.targetName ?? 'Teammate'}!`;
         webview.postMessage({ type: 'raider_departed', petName: raider.name, targetName: res.targetName ?? 'Teammate', durationMs: battleDurationMs });
         webview.postMessage({ type: 'show_message', text: txt });
@@ -2838,18 +2847,10 @@ async function handleForceRaid(message?: any): Promise<void> {
             p => (res.targetInstanceId && p.instanceId === res.targetInstanceId) || p.instanceId === targetId || p.displayName === res.targetName,
         );
         const realDef = res.targetRaider ?? targetPeer?.raider;
-        if (!realDef?.specie) {
-            webview.postMessage({ type: 'show_message', text: `❌ ${res.targetName ?? 'Teammate'} has no active Pokémon in their garden.` });
-            return;
-        }
-        const previewDefSpecie = realDef.specie.toLowerCase();
-        const previewDefName = res.outcome?.defenderName || realDef.name || realDef.specie;
+        const previewDefSpecie = (res.outcome.defenderSpecie || realDef?.specie || 'pikachu').toLowerCase();
+        const previewDefName = res.outcome.defenderName || realDef?.name || previewDefSpecie;
         const previewDefForm = findPokemonForm(previewDefSpecie);
-        const authCombat = res.outcome?.combat ?? resolveElementalCombat(
-            { specie: raider.specie, power: raider.power, codingBuff: hasCodingBuff, critBonus },
-            { specie: previewDefSpecie, power: Math.max(25, targetPeer?.raider?.power ?? raider.power) },
-            createSeededRng(res.raidId ?? `lan_${Date.now()}`),
-        );
+        const authCombat = res.outcome.combat;
         if (res.raidId) { trackBoundedId(notifiedResolvedRaidIds, `duel:${res.raidId}`); }
         showActiveDuelControls(battleDurationMs);
         void routeDuel({
@@ -2867,8 +2868,8 @@ async function handleForceRaid(message?: any): Promise<void> {
                 defenderOwner: res.targetName ?? 'LAN Peer',
                 defenderPetName: previewDefName,
                 defenderSpecie: previewDefSpecie,
-                defenderSprite: res.outcome?.defenderSprite ?? realDef.sprite ?? previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
-                defenderSpriteSize: res.outcome?.defenderSpriteSize ?? realDef.spriteSize ?? previewDefForm?.spriteSize ?? 32,
+                defenderSprite: res.outcome.defenderSprite ?? realDef?.sprite ?? previewDefForm?.sprite ?? previewDefSpecie.replaceAll(' ', '_'),
+                defenderSpriteSize: res.outcome.defenderSpriteSize ?? realDef?.spriteSize ?? previewDefForm?.spriteSize ?? 32,
                 defenderWon: authCombat.defenderWon,
                 attackerElement: authCombat.attackerElement,
                 defenderElement: authCombat.defenderElement,
@@ -2876,10 +2877,10 @@ async function handleForceRaid(message?: any): Promise<void> {
                 defenderEffectiveness: authCombat.defenderEffectiveness,
                 rounds: authCombat.rounds,
                 weather: authCombat.weather,
-                wagerCoins: res.outcome?.wagerCoins ?? (500 + (authCombat.underdogBonus ?? 0)),
+                wagerCoins: res.outcome.wagerCoins ?? (500 + (authCombat.underdogBonus ?? 0)),
                 attackerCodingBuff: hasCodingBuff,
                 attackerStreak: arenaWinStreak,
-                summary: res.outcome?.summary ?? txt,
+                summary: res.outcome.summary ?? txt,
             },
             postToFarm: (msg) => webview.postToArena(msg),
         });
@@ -4264,10 +4265,11 @@ export function activate(context: vscode.ExtensionContext): void {
             const RAID_WAGER_COINS = 500;
             const winnerReward = RAID_WAGER_COINS + combat.underdogBonus;
             const battleDurationMs = getArenaBattleDurationMs();
+            let defenderSpriteCoins = 0;
             if (combat.defenderWon) {
                 arenaWinStreak++;
                 saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
-                awardVictorySpriteCoins();
+                defenderSpriteCoins = awardVictorySpriteCoins(0, false);
                 saveManager.updateMoney(saveManager.save.money + winnerReward);
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: winnerReward });
             } else {
@@ -4282,8 +4284,8 @@ export function activate(context: vscode.ExtensionContext): void {
             void ensureOpponentSpriteCached(raid.raiderSpecie);
             const defFormMatch = findPokemonForm(defenderSpecie);
             const summary = combat.defenderWon
-                ? `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${defenderName} won (+${winnerReward}$)!`
-                : `${raid.attackerName}'s ${raid.raiderName} vs ${defenderName}: ${raid.raiderName} won (-${RAID_WAGER_COINS}$)!`;
+                ? `🏆 ${defenderName} defeated ${raid.attackerName}'s ${raid.raiderName} (+${winnerReward}$ · +${defenderSpriteCoins} 💎)!`
+                : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName} (-${RAID_WAGER_COINS}$)!`;
 
             webview.postMessage({
                 type: 'incoming_raider',
@@ -4354,11 +4356,14 @@ export function activate(context: vscode.ExtensionContext): void {
                 defenderSprite: defNorm.sprite ?? defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
                 defenderSpriteSize: defNorm.spriteSize ?? defFormMatch?.spriteSize ?? 32,
                 wagerCoins: winnerReward,
+                winnerSpriteCoins: defenderSpriteCoins,
                 combat,
                 summary,
             };
         },
         (outcome: LanRaidOutcome) => {
+            if (notifiedResolvedRaidIds.has(`outcome:${outcome.raidId}`)) { return; }
+            trackBoundedId(notifiedResolvedRaidIds, `outcome:${outcome.raidId}`);
             const won = !outcome.defenderWon;
             const raiderPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
             let leveledUp = false;
@@ -4370,10 +4375,11 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             const RAID_WAGER_COINS = 500;
             const authoritativeWager = Math.max(RAID_WAGER_COINS, outcome.wagerCoins ?? (RAID_WAGER_COINS + (outcome.combat?.underdogBonus ?? 0)));
+            let attackerSpriteCoins = 0;
             if (won) {
                 arenaWinStreak++;
                 saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
-                awardVictorySpriteCoins();
+                attackerSpriteCoins = awardVictorySpriteCoins(0, false);
                 saveManager.updateMoney(saveManager.save.money + authoritativeWager);
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: authoritativeWager });
             } else {
@@ -4381,6 +4387,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
+            const receiptSummary = won
+                ? `🏆 Won vs ${outcome.defenderName}! +${authoritativeWager}$ · +${attackerSpriteCoins} 💎 Sprite Coins`
+                : `⚔ Lost vs ${outcome.defenderName} (-${RAID_WAGER_COINS}$${outcome.winnerSpriteCoins ? ` · Winner +${outcome.winnerSpriteCoins} 💎` : ''})`;
             if (outcome.combat && !notifiedResolvedRaidIds.has(`duel:${outcome.raidId}`) && raiderPet) {
                 trackBoundedId(notifiedResolvedRaidIds, `duel:${outcome.raidId}`);
                 const atkNorm = normalizePet(raiderPet);
@@ -4412,20 +4421,21 @@ export function activate(context: vscode.ExtensionContext): void {
                         weather: outcome.combat.weather,
                         wagerCoins: authoritativeWager,
                         attackerStreak: arenaWinStreak,
-                        summary: outcome.summary,
+                        summary: receiptSummary,
                     },
                     postToFarm: (msg) => webview.postToArena(msg),
                 });
             }
             saveManager.scheduleSave();
             webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
+            webview.postMessage({ type: 'show_message', text: receiptSummary });
             webview.postMessage({
                 type: 'raider_returned',
                 raidId: outcome.raidId,
                 won,
                 leveledUp,
                 newLevel,
-                summary: outcome.summary,
+                summary: receiptSummary,
             });
         },
     );
