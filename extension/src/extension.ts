@@ -118,7 +118,7 @@ import { AntiBurnoutRestTracker, ArenaChargeTracker, getArenaChargeThreshold, ge
 import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
-import { buildUnlockedExtrasList, resolveExtendedUnlockOrSummon, type ExtendedSpeciesEntry } from './extended-shop';
+import { buildUnlockedExtrasList, resolveExtendedUnlockOrSummon, sortExtendedCatalogByRarity, type ExtendedSpeciesEntry } from './extended-shop';
 
 let config = vscode.workspace.getConfiguration('wpokemon');
 let webview: WebViewProvider;
@@ -405,7 +405,7 @@ function getExtendedCatalog(extensionUri: vscode.Uri | undefined = cachedExtensi
         const jsonPath = path.join(extensionUri.fsPath, 'media', 'extended-pokedex.json');
         if (!fsMod.existsSync(jsonPath)) { return []; }
         const parsed = JSON.parse(fsMod.readFileSync(jsonPath, 'utf8'));
-        const list = (Array.isArray(parsed?.species) ? parsed.species : []) as ExtendedSpeciesEntry[];
+        const list = sortExtendedCatalogByRarity((Array.isArray(parsed?.species) ? parsed.species : []) as ExtendedSpeciesEntry[]);
         extendedCatalogCache = list;
         EvolutionService.registerExtendedSpecies(list.map(sp => ({
             name: String(sp.name),
