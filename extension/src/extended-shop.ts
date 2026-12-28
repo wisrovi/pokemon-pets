@@ -31,6 +31,27 @@ export interface UnlockExtendedResult {
     pet?: Pet;
 }
 
+const RARITY_ORDER: Record<RarityTier, number> = {
+    base: 0,
+    common: 1,
+    uncommon: 2,
+    rare: 3,
+    legendary: 4,
+};
+
+/**
+ * Sorts extended Pokédex entries by rarity tier (common -> uncommon -> rare -> legendary),
+ * then by Pokédex ID ascending.
+ */
+export function sortExtendedCatalogByRarity(catalog: ExtendedSpeciesEntry[]): ExtendedSpeciesEntry[] {
+    return [...catalog].sort((a, b) => {
+        const ra = RARITY_ORDER[a.rarityTier] ?? 99;
+        const rb = RARITY_ORDER[b.rarityTier] ?? 99;
+        if (ra !== rb) { return ra - rb; }
+        return (a.id ?? 0) - (b.id ?? 0);
+    });
+}
+
 /**
  * Returns the catalog entries whose species are already unlocked in the player's save.
  */
