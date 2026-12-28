@@ -291,6 +291,16 @@ You **do not** need 200 commits to battle. Every coding and quality action passi
 | **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
 | **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
 
+## What's New in `v1.15.2`
+
+- **Native Desktop Arena Crisp Slicing & Shiny:** Ported alpha-boundary column detection (`detectWalkSheetCols`), aspect-preserving `FilterNearest` scaling, and `attackerShiny`/`defenderShiny` forwarding to `arena-native` and Farm fallback duels.
+- **Proportional `48px` Legendaries & Soft Shadows:** Extended `legendary` Pokémon now summon at `48px` with soft ground shadows while keeping `1:1` native pixel resolution.
+- **Virtual Fence & Shop Polish:** Added `📐 Fit Fence to View`, live `W×H` dimension labels while dragging, and silent next-page portrait prefetching in `Extended Shop (💎)`.
+
+## What's New in `v1.15.1`
+
+- **Crisp 1:1 Native Extended Sprites:** PMDCollab extended spritesheets are now normalized at full native `1:1` pixel resolution (`_normalizedCellSize`) instead of fractional downscaling to `32px`, preserving sharp pixel-art outlines.
+
 ## What's New in `v1.15.0`
 
 - **Virtual Fence (`📐 Virtual Fence`):** Draw a custom boundary on your garden to keep both your pets and roaming wild encounters (`Meowth`, `Golbat`, `Epic Shiny Legendaries`) inside, and confine `WeatherSystem` rain/snow/blossoms strictly inside that zone.
