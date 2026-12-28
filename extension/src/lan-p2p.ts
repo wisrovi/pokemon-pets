@@ -84,6 +84,7 @@ export type LanRaidOutcome = {
     defenderSprite?: string;
     defenderSpriteSize?: number;
     wagerCoins?: number;
+    winnerSpriteCoins?: number;
     combat?: any;
 };
 
@@ -123,6 +124,7 @@ export class LanP2PService {
     private readonly hubPeers = new Map<string, LanPeer>();
     private readonly hubRaidQueue = new Map<string, LanIncomingRaid[]>();
     private readonly hubOutcomeQueue = new Map<string, LanRaidOutcome[]>();
+    private readonly hubOutcomeByTrainer = new Map<string, LanRaidOutcome[]>();
     private readonly peers = new Map<string, LanPeer>();
 
     constructor(
@@ -274,8 +276,18 @@ export class LanP2PService {
             );
             const raids = peer?.instanceId ? (this.hubRaidQueue.get(peer.instanceId) ?? []) : [];
             if (peer?.instanceId) { this.hubRaidQueue.delete(peer.instanceId); }
-            const outcomes = peer?.instanceId ? (this.hubOutcomeQueue.get(peer.instanceId) ?? []) : [];
+            const instanceOutcomes = peer?.instanceId ? (this.hubOutcomeQueue.get(peer.instanceId) ?? []) : [];
             if (peer?.instanceId) { this.hubOutcomeQueue.delete(peer.instanceId); }
+            const trainerOutcomes = peer?.trainerId ? (this.hubOutcomeByTrainer.get(peer.trainerId) ?? []) : [];
+            if (peer?.trainerId) { this.hubOutcomeByTrainer.delete(peer.trainerId); }
+            const seenOutcomeIds = new Set<string>();
+            const outcomes: LanRaidOutcome[] = [];
+            for (const o of [...instanceOutcomes, ...trainerOutcomes]) {
+                if (o?.raidId && !seenOutcomeIds.has(o.raidId)) {
+                    seenOutcomeIds.add(o.raidId);
+                    outcomes.push(o);
+                }
+            }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ peers, raids, outcomes }));
             return;
@@ -296,11 +308,18 @@ export class LanP2PService {
 
         if (req.method === 'POST' && req.url === '/hub/outcome') {
             const targetId = String(body.targetInstanceId ?? '');
+            const targetTrainerId = String(body.targetTrainerId ?? '');
             const outcome = body.outcome as LanRaidOutcome | undefined;
-            if (targetId && outcome) {
-                const list = this.hubOutcomeQueue.get(targetId) ?? [];
-                list.push(outcome);
-                this.hubOutcomeQueue.set(targetId, list);
+            if (outcome) {
+                if (targetTrainerId) {
+                    const tList = this.hubOutcomeByTrainer.get(targetTrainerId) ?? [];
+                    tList.push(outcome);
+                    this.hubOutcomeByTrainer.set(targetTrainerId, tList);
+                } else if (targetId) {
+                    const list = this.hubOutcomeQueue.get(targetId) ?? [];
+                    list.push(outcome);
+                    this.hubOutcomeQueue.set(targetId, list);
+                }
             }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: true }));
@@ -344,6 +363,7 @@ export class LanP2PService {
                 const outcome = await this.onIncomingRaid(raid);
                 await this.postJson(parsed.hostname, Number(parsed.port), '/hub/outcome', JSON.stringify({
                     targetInstanceId: raid.attackerInstanceId,
+                    targetTrainerId: raid.attackerId,
                     outcome,
                 })).catch(() => {});
             }
@@ -533,19 +553,31 @@ export class LanP2PService {
         });
 
         try {
+            // Try direct HTTP delivery first (even when Hub is active) so both sides settle immediately
+            if (target.host && target.port > 0) {
+                try {
+                    const directOutcome = await this.postJson<LanRaidOutcome>(target.host, target.port, '/raid', body, 1500);
+                    if (directOutcome) {
+                        this.onRaidOutcome(directOutcome);
+                        return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId, outcome: directOutcome };
+                    }
+                } catch {
+                    if (!this.activeHubUrl) {
+                        throw new Error(`Direct peer ${target.host}:${target.port} unreachable`);
+                    }
+                }
+            }
             if (this.activeHubUrl) {
                 const parsed = new URL(this.activeHubUrl);
                 await this.postJson(parsed.hostname, Number(parsed.port), '/hub/raid', JSON.stringify({
                     targetInstanceId: target.instanceId,
                     raid: JSON.parse(body),
                 }));
+                setTimeout(() => { void this.syncWithHub(); }, 1500).unref?.();
+                setTimeout(() => { void this.syncWithHub(); }, 4000).unref?.();
                 return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId };
             }
-            const outcome = await this.postJson<LanRaidOutcome>(target.host, target.port, '/raid', body);
-            if (outcome) {
-                this.onRaidOutcome(outcome);
-            }
-            return { ok: true, targetName: target.displayName, targetInstanceId: target.instanceId, targetRaider: target.raider, raidId, outcome: outcome ?? undefined };
+            return { ok: false, error: 'No direct LAN route or active Hub available.' };
         } catch (err) {
             return { ok: false, error: `LAN peer unreachable: ${String(err)}` };
         }
@@ -584,10 +616,10 @@ export class LanP2PService {
         res.end();
     }
 
-    private postJson<T>(host: string, port: number, urlPath: string, body: string): Promise<T | null> {
+    private postJson<T>(host: string, port: number, urlPath: string, body: string, timeoutMs = 4000): Promise<T | null> {
         return new Promise((resolve, reject) => {
             const req = http.request(
-                { host, port, path: urlPath, method: 'POST', timeout: 4000, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
+                { host, port, path: urlPath, method: 'POST', timeout: timeoutMs, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
                 res => {
                     const chunks: Buffer[] = [];
                     res.on('data', d => chunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)));
