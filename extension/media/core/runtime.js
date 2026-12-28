@@ -415,29 +415,66 @@ class GameObject {
     }
 
     //Movement
+    get minPosX() {
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+            return Math.max(0, Math.floor(Game.virtualFence.x));
+        }
+        return 0;
+    }
     get maxPosX() {
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+            return Math.max(this.minPosX, Math.floor(Game.virtualFence.x + Game.virtualFence.w - this.size.x));
+        }
         const w = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.x : Game.windowSizeScaled.x;
         return Math.max(0, Math.floor(w - this.size.x));
     }
     get minPosY() {
+        let base = 0;
         if ((this.isCharacter || this.isHouse || this.isGym) && typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && !Game.isArenaMode) {
-            return Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.55));
+            base = Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.55));
         }
-        return 0;
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+            return Math.max(base, Math.floor(Game.virtualFence.y));
+        }
+        return base;
     }
     get maxPosY() {
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+            return Math.max(this.minPosY, Math.floor(Game.virtualFence.y + Game.virtualFence.h - this.size.y));
+        }
         const h = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.y : Game.windowSizeScaled.y;
         return Math.max(0, Math.floor(h - this.size.y));
     }
     get randomPoint() {
+        const minX = this.minPosX;
+        const maxX = this.maxPosX;
+        const minY = this.minPosY;
+        const maxY = this.maxPosY;
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             const allowWater = Boolean(this.isWaterType);
+            const obstacles = Game.getObstacles(allowWater, Boolean(this.isFlyingType));
+            if (typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+                for (let attempt = 0; attempt < 24; attempt++) {
+                    const rx = minX + Util.randomInclusive(Math.max(0, maxX - minX));
+                    const ry = minY + Util.randomInclusive(Math.max(0, maxY - minY));
+                    if (!Navigation.collides(rx, ry, this.size.x, this.size.y, obstacles)) {
+                        return new Vec2(rx, ry);
+                    }
+                }
+                return new Vec2(
+                    minX + Util.randomInclusive(Math.max(0, maxX - minX)),
+                    minY + Util.randomInclusive(Math.max(0, maxY - minY)),
+                );
+            }
             const pt = Navigation.getRandomWalkablePoint(
-                this.size.x, this.size.y, this.maxPosX, this.maxPosY, Game.getObstacles(allowWater, Boolean(this.isFlyingType))
+                this.size.x, this.size.y, maxX, maxY, obstacles,
             );
-            return new Vec2(pt.x, Math.max(this.minPosY, pt.y));
+            return new Vec2(Util.clamp(pt.x, minX, maxX), Util.clamp(pt.y, minY, maxY));
         }
-        return new Vec2(Util.randomInclusive(this.maxPosX), Math.max(this.minPosY, Util.randomInclusive(this.maxPosY)));
+        return new Vec2(
+            minX + Util.randomInclusive(Math.max(0, maxX - minX)),
+            minY + Util.randomInclusive(Math.max(0, maxY - minY)),
+        );
     }
 
     moveTo(pos, options = {}) {
@@ -1574,6 +1611,23 @@ class WeatherSystem {
         this.#autoTimer = 0;
     }
 
+    static getBounds() {
+        if (typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence && Game.virtualFence.w >= 32 && Game.virtualFence.h >= 32) {
+            return {
+                x: Game.virtualFence.x,
+                y: Game.virtualFence.y,
+                w: Game.virtualFence.w,
+                h: Game.virtualFence.h,
+            };
+        }
+        return {
+            x: 0,
+            y: 0,
+            w: Math.max(120, Game.windowSizeScaled.x),
+            h: Math.max(120, Game.windowSizeScaled.y),
+        };
+    }
+
     static setMode(mode, lock = false) {
         if (!this.TYPES.includes(mode)) { return; }
         this.#mode = mode;
@@ -1581,13 +1635,12 @@ class WeatherSystem {
         this.#particles = [];
         this.#autoTimer = 0;
         if (mode !== 'clear') {
-            const w = Math.max(120, Game.windowSizeScaled.x);
-            const h = Math.max(120, Game.windowSizeScaled.y);
+            const b = this.getBounds();
             const count = mode === 'rain' ? 35 : 22;
             for (let i = 0; i < count; i++) {
                 this.#particles.push({
-                    x: Math.random() * w,
-                    y: Math.random() * h,
+                    x: b.x + Math.random() * b.w,
+                    y: b.y + Math.random() * b.h,
                     speed: mode === 'rain' ? 3.5 + Math.random() * 2 : 0.6 + Math.random() * 0.7,
                     phase: Math.random() * Math.PI * 2,
                 });
@@ -1615,8 +1668,7 @@ class WeatherSystem {
         }
         if (this.#mode === 'clear' || this.#particles.length === 0) { return; }
 
-        const w = Math.max(120, Game.windowSizeScaled.x);
-        const h = Math.max(120, Game.windowSizeScaled.y);
+        const b = this.getBounds();
         for (const p of this.#particles) {
             p.y += p.speed;
             if (this.#mode === 'rain') {
@@ -1625,20 +1677,25 @@ class WeatherSystem {
                 p.phase += 0.08;
                 p.x += Math.sin(p.phase) * (this.#mode === 'blossom' ? 0.6 : 0.3);
             }
-            if (p.y > h) {
-                p.y = -4;
-                p.x = Math.random() * (w + 16);
+            if (p.y > b.y + b.h || p.y < b.y - 8) {
+                p.y = b.y - 2;
+                p.x = b.x + Math.random() * b.w;
             }
-            if (p.x < -4) { p.x = w + 2; }
-            if (p.x > w + 4) { p.x = -2; }
+            if (p.x < b.x - 4) { p.x = b.x + b.w + 2; }
+            if (p.x > b.x + b.w + 4) { p.x = b.x - 2; }
         }
     }
 
     static draw(ctx) {
         if (this.#mode === 'clear' || this.#particles.length === 0) { return; }
+        const b = this.getBounds();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(b.x, b.y, b.w, b.h);
+        ctx.clip();
         if (this.#mode === 'rain') {
             ctx.fillStyle = 'rgba(40, 80, 140, 0.10)';
-            ctx.fillRect(0, 0, Game.canvasBuffer.width, Game.canvasBuffer.height);
+            ctx.fillRect(b.x, b.y, b.w, b.h);
             ctx.strokeStyle = 'rgba(160, 210, 255, 0.75)';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -1658,6 +1715,7 @@ class WeatherSystem {
                 ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 2);
             }
         }
+        ctx.restore();
     }
 }
 
@@ -1923,6 +1981,21 @@ class Game {
                 this.contextBuffer.fillRect(pt.x, pt.y, size.x, size.y);
                 this.contextBuffer.strokeRect(pt.x + 0.5, pt.y + 0.5, size.x - 1, size.y - 1);
             }
+        }
+
+        //Draw Virtual Fence overlay if configured or being drawn
+        const fenceRect = this.virtualFencePreview || this.virtualFence;
+        if (fenceRect && !this.isArenaMode && fenceRect.w >= 4 && fenceRect.h >= 4) {
+            this.contextBuffer.save();
+            this.contextBuffer.setLineDash([4, 3]);
+            this.contextBuffer.strokeStyle = this.virtualFencePreview ? 'rgba(56, 189, 248, 0.95)' : 'rgba(56, 189, 248, 0.55)';
+            this.contextBuffer.lineWidth = 1.5;
+            if (this.virtualFencePreview) {
+                this.contextBuffer.fillStyle = 'rgba(56, 189, 248, 0.14)';
+                this.contextBuffer.fillRect(fenceRect.x, fenceRect.y, fenceRect.w, fenceRect.h);
+            }
+            this.contextBuffer.strokeRect(fenceRect.x + 0.5, fenceRect.y + 0.5, fenceRect.w - 1, fenceRect.h - 1);
+            this.contextBuffer.restore();
         }
 
         //Draw weather, seasonal & particle effects over scene (outside decor mode)
