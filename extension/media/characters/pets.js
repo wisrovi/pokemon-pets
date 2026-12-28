@@ -79,7 +79,7 @@ class AI {
     //Movement
     _moveTowardsMovePos() {
         //Move position out of bounds -> Create a new one
-        if (this.#movePos.x > this.character.maxPosX || this.#movePos.y > this.character.maxPosY) {
+        if (this.#movePos.x < this.character.minPosX || this.#movePos.x > this.character.maxPosX || this.#movePos.y < this.character.minPosY || this.#movePos.y > this.character.maxPosY) {
             this.moveTowards(this.character.randomPoint);
             return true;
         }
