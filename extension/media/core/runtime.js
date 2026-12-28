@@ -132,18 +132,15 @@ function getSpriteImage(src) {
             if (/(decoration|plants|ui\/|backgrounds\/)/i.test(src)) { return; }
             const w = image.naturalWidth;
             const h = image.naturalHeight;
-            // Normalize 8-row PMDCollab Walk-Anim.png sheets into 4x12 (128x384)
+            // Normalize 8-row PMDCollab Walk-Anim.png sheets into 4x12 at native 1:1 pixel resolution
             if (w > 0 && h > 0 && h % 8 === 0 && w * 12 !== h * 4) {
                 image._normalized = true;
                 const fh = Math.max(1, Math.floor(h / 8));
                 const cols = detectWalkSheetCols(image, w, h, fh);
                 const fw = Math.max(1, Math.floor(w / cols));
-                const sz = 32;
-                const scale = Math.min(sz / fw, sz / fh);
-                const dw = Math.max(1, Math.round(fw * scale));
-                const dh = Math.max(1, Math.round(fh * scale));
-                const offX = Math.floor((sz - dw) / 2);
-                const offY = sz - dh;
+                const sz = Math.max(32, fw, fh);
+                const offX = Math.floor((sz - fw) / 2);
+                const offY = sz - fh;
                 const canvas = document.createElement('canvas');
                 canvas.width = sz * 4;
                 canvas.height = sz * 12;
@@ -152,15 +149,16 @@ function getSpriteImage(src) {
                     ctx.imageSmoothingEnabled = false;
                     for (let r = 0; r < 8; r++) {
                         for (let c = 0; c < 4; c++) {
-                            ctx.drawImage(image, (c % cols) * fw, r * fh, fw, fh, c * sz + offX, r * sz + offY, dw, dh);
+                            ctx.drawImage(image, (c % cols) * fw, r * fh, fw, fh, c * sz + offX, r * sz + offY, fw, fh);
                         }
                     }
                     for (const er of [8, 9, 10, 11]) {
                         for (let c = 0; c < 4; c++) {
                             const sc = er >= 10 ? 0 : (c % cols);
-                            ctx.drawImage(image, sc * fw, 0, fw, fh, c * sz + offX, er * sz + offY, dw, dh);
+                            ctx.drawImage(image, sc * fw, 0, fw, fh, c * sz + offX, er * sz + offY, fw, fh);
                         }
                     }
+                    image._normalizedCellSize = sz;
                     image.src = canvas.toDataURL('image/png');
                 }
             }
@@ -365,13 +363,26 @@ class GameObject {
         const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
         const drawX = Math.round(pos.x);
         const drawY = Math.round(pos.y);
-        const texScale = (typeof this.spriteAtlasScale === 'number' && this.spriteAtlasScale > 1 && /_hd\.png/i.test(this.image.src || ''))
-            ? this.spriteAtlasScale
-            : 1;
+        const cellSize = this.image?._normalizedCellSize;
+        const texScale = (typeof cellSize === 'number' && cellSize > 0 && this.size.x > 0)
+            ? (cellSize / this.size.x)
+            : ((typeof this.spriteAtlasScale === 'number' && this.spriteAtlasScale > 1 && /_hd\.png/i.test(this.image.src || ''))
+                ? this.spriteAtlasScale
+                : 1);
         const srcX = (this.spriteSheetOffset.x + this.spriteOffset.x) * texScale;
         const srcY = (this.spriteSheetOffset.y + this.spriteOffset.y) * texScale;
         const srcW = this.size.x * texScale;
         const srcH = this.size.y * texScale;
+
+        //Draw subtle shadow under large characters (48px / legendaries)
+        if (this.isCharacter && this.size.x >= 48 && options !== ALPHA_TEST_DRAW_OPTIONS) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(drawX + this.size.x * 0.5, drawY + this.size.y - 3, this.size.x * 0.34, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
 
         //Flip sprite
         if (this.animation?.flip) {
@@ -1993,6 +2004,15 @@ class Game {
             if (this.virtualFencePreview) {
                 this.contextBuffer.fillStyle = 'rgba(56, 189, 248, 0.14)';
                 this.contextBuffer.fillRect(fenceRect.x, fenceRect.y, fenceRect.w, fenceRect.h);
+                const dimLabel = `${Math.round(fenceRect.w)}×${Math.round(fenceRect.h)}`;
+                this.contextBuffer.font = 'bold 8px sans-serif';
+                const tw = Math.ceil(this.contextBuffer.measureText(dimLabel).width) + 6;
+                const lx = Math.max(0, fenceRect.x + 2);
+                const ly = Math.max(10, fenceRect.y - 3);
+                this.contextBuffer.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                this.contextBuffer.fillRect(lx, ly - 9, tw, 11);
+                this.contextBuffer.fillStyle = '#bae6fd';
+                this.contextBuffer.fillText(dimLabel, lx + 3, ly - 1);
             }
             this.contextBuffer.strokeRect(fenceRect.x + 0.5, fenceRect.y + 0.5, fenceRect.w - 1, fenceRect.h - 1);
             this.contextBuffer.restore();
