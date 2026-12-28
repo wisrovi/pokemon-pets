@@ -5,7 +5,7 @@
         <title>wPokemon</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {cspSource} data:; style-src {cspSource} 'unsafe-inline'; font-src {cspSource}; script-src {cspSource};">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {cspSource} data: https://raw.githubusercontent.com; style-src {cspSource} 'unsafe-inline'; font-src {cspSource}; script-src {cspSource};">
 
         <!-- Preload font & menus image -->
         <link rel="preload" href="{media}fonts/Pokemon.otf" as="font" type="font/otf">
@@ -120,6 +120,10 @@
                         <img src="{media}sprites/ui/house.png" alt="Item Shop">
                         <span>Item Shop</span>
                     </button>
+                    <button type="button" id="actionsExtendedShopBtn" class="menuButton" title="Visual Extended Pokédex Shop (Sprite Coins)">
+                        <img src="{media}sprites/ui/pokedex.png" alt="Extended Shop">
+                        <span>Extended Shop (💎)</span>
+                    </button>
                     <button type="button" id="actionsLayoutsBtn" class="menuButton">
                         <img src="{media}sprites/ui/tiles.png" alt="Garden Layouts">
                         <span>Garden Layouts</span>
@@ -148,7 +152,7 @@
                         <img src="{media}sprites/ui/candy.png" alt="Mystery Egg">
                         <span>Buy Mystery Egg (300$)</span>
                     </button>
-                    <button type="button" id="actionsPrismaticBallBtn" class="menuButton" title="25 Sprite Coins · Epic Shiny odds: 1/128 Prismatic · 1/256 Master · 1/512 Poké Ball">
+                    <button type="button" id="actionsPrismaticBallBtn" class="menuButton" title="25 Sprite Coins · Epic Shiny odds: 1.5% Prismatic · 0.65% Master · 0.2% Poké Ball">
                         <img src="{media}sprites/ui/ball.png" alt="Prismatic Ball" class="prismaticIcon">
                         <span id="prismaticBallBtnLabel">Buy Prismatic Ball (25 🪙)</span>
                     </button>
@@ -225,6 +229,44 @@
                 </div>
                 <div id="ballMenuContent" class="menuContent">
                     <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Visual Extended Pokédex Shop -->
+            <div id="extendedShop" class="menu" role="menu">
+                <div class="menuTopBar">
+                    <button id="extendedShopBackBtn" class="menuTopButton">Back</button>
+                    <span class="menuTitle">Extended Pokédex</span>
+                    <span id="extendedShopCoins" class="extShopCoins">💎 0</span>
+                    <button id="extendedShopCloseBtn" class="menuTopButton">X</button>
+                </div>
+                <div id="extendedShopFilters" class="extShopFilters">
+                    <input type="text" id="extShopSearch" placeholder="Search name (e.g. duck)..." aria-label="Search Pokémon" />
+                    <select id="extShopType" aria-label="Filter by type">
+                        <option value="">All Types</option>
+                    </select>
+                    <select id="extShopRarity" aria-label="Filter by rarity">
+                        <option value="">All Rarities</option>
+                        <option value="common">Common (+5%)</option>
+                        <option value="uncommon">Uncommon (+15%)</option>
+                        <option value="rare">Rare (+25%)</option>
+                        <option value="legendary">Legendary (+40%)</option>
+                    </select>
+                    <select id="extShopGen" aria-label="Filter by generation">
+                        <option value="">All Gens</option>
+                    </select>
+                    <label class="extShopCheck">
+                        <input type="checkbox" id="extShopUnlockedOnly" />
+                        <span>Unlocked ✅</span>
+                    </label>
+                </div>
+                <div id="extendedShopGrid" class="extShopGrid" scrollable>
+                    <!-- Populated by JS -->
+                </div>
+                <div id="extendedShopPagination" class="extShopPagination">
+                    <button type="button" id="extShopPrevBtn" class="menuTopButton">◀ Prev</button>
+                    <span id="extShopPageInfo">Page 1 / 1</span>
+                    <button type="button" id="extShopNextBtn" class="menuTopButton">Next ▶</button>
                 </div>
             </div>
 
