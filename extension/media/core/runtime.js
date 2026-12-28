@@ -79,6 +79,46 @@ class Animation {
 //Image per file instead of one per object.
 const SpriteImageCache = new Map();
 
+function detectWalkSheetCols(image, w, h, fh) {
+    try {
+        const probe = document.createElement('canvas');
+        probe.width = w;
+        probe.height = h;
+        const pctx = probe.getContext('2d', { willReadFrequently: true });
+        if (!pctx) { return Math.max(1, Math.round(w / fh)); }
+        pctx.drawImage(image, 0, 0);
+        const data = pctx.getImageData(0, 0, w, h).data;
+        const emptyX = new Uint8Array(w);
+        for (let x = 0; x < w; x++) {
+            let empty = 1;
+            for (let y = 0; y < h; y++) {
+                if (data[(y * w + x) * 4 + 3] > 0) {
+                    empty = 0;
+                    break;
+                }
+            }
+            emptyX[x] = empty;
+        }
+        const maxCols = Math.min(16, Math.floor(w / 16));
+        for (let cols = maxCols; cols >= 2; cols--) {
+            if (w % cols !== 0) { continue; }
+            const fw = w / cols;
+            let allClear = true;
+            for (let k = 1; k < cols; k++) {
+                const bx = k * fw;
+                if (!emptyX[bx] && !emptyX[bx - 1]) {
+                    allClear = false;
+                    break;
+                }
+            }
+            if (allClear) { return cols; }
+        }
+    } catch {
+        // Fallback if tainted canvas prevents pixel readback
+    }
+    return Math.max(1, Math.round(w / fh));
+}
+
 function getSpriteImage(src) {
     let image = SpriteImageCache.get(src);
     if (!image) {
@@ -96,9 +136,14 @@ function getSpriteImage(src) {
             if (w > 0 && h > 0 && h % 8 === 0 && w * 12 !== h * 4) {
                 image._normalized = true;
                 const fh = Math.max(1, Math.floor(h / 8));
-                const cols = Math.max(1, Math.round(w / fh));
+                const cols = detectWalkSheetCols(image, w, h, fh);
                 const fw = Math.max(1, Math.floor(w / cols));
                 const sz = 32;
+                const scale = Math.min(sz / fw, sz / fh);
+                const dw = Math.max(1, Math.round(fw * scale));
+                const dh = Math.max(1, Math.round(fh * scale));
+                const offX = Math.floor((sz - dw) / 2);
+                const offY = sz - dh;
                 const canvas = document.createElement('canvas');
                 canvas.width = sz * 4;
                 canvas.height = sz * 12;
@@ -107,13 +152,13 @@ function getSpriteImage(src) {
                     ctx.imageSmoothingEnabled = false;
                     for (let r = 0; r < 8; r++) {
                         for (let c = 0; c < 4; c++) {
-                            ctx.drawImage(image, (c % cols) * fw, r * fh, fw, fh, c * sz, r * sz, sz, sz);
+                            ctx.drawImage(image, (c % cols) * fw, r * fh, fw, fh, c * sz + offX, r * sz + offY, dw, dh);
                         }
                     }
                     for (const er of [8, 9, 10, 11]) {
                         for (let c = 0; c < 4; c++) {
                             const sc = er >= 10 ? 0 : (c % cols);
-                            ctx.drawImage(image, sc * fw, 0, fw, fh, c * sz, er * sz, sz, sz);
+                            ctx.drawImage(image, sc * fw, 0, fw, fh, c * sz + offX, er * sz + offY, dw, dh);
                         }
                     }
                     image.src = canvas.toDataURL('image/png');
