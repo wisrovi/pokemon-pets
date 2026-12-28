@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildUnlockedExtrasList,
     resolveExtendedUnlockOrSummon,
+    sortExtendedCatalogByRarity,
     type ExtendedSpeciesEntry,
 } from '../extended-shop';
 
@@ -111,5 +112,19 @@ describe('extended-shop', () => {
     it('builds the Extras list from unlockedExtendedSpecies case-insensitively', () => {
         const extras = buildUnlockedExtrasList(SAMPLE_CATALOG, ['psyduck']);
         expect(extras.map(e => e.name)).toEqual(['Psyduck']);
+    });
+
+    /**
+     * Validates that sortExtendedCatalogByRarity orders entries common -> uncommon -> rare -> legendary.
+     */
+    it('sorts extended catalog by rarity tier ascending then id', () => {
+        const mixed: ExtendedSpeciesEntry[] = [
+            { ...SAMPLE_CATALOG[1], id: 384, name: 'Rayquaza', rarityTier: 'legendary', spriteCoinCost: 80 },
+            { ...SAMPLE_CATALOG[0], id: 10, name: 'Caterpie', rarityTier: 'rare', spriteCoinCost: 40 },
+            { ...SAMPLE_CATALOG[0], id: 19, name: 'Rattata', rarityTier: 'common', spriteCoinCost: 10 },
+            { ...SAMPLE_CATALOG[0], id: 21, name: 'Spearow', rarityTier: 'uncommon', spriteCoinCost: 20 },
+        ];
+        const sorted = sortExtendedCatalogByRarity(mixed);
+        expect(sorted.map(s => s.rarityTier)).toEqual(['common', 'uncommon', 'rare', 'legendary']);
     });
 });
