@@ -257,11 +257,28 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
   python3 scripts/analyze_study.py study_export.json --min-days 5
   ```
 
-## Extended Pokédex & Passive Arena Charge (`v1.9.0`)
+## Extended Pokédex, Visual Shop & `⭐ Extras`
 
 - **Free Gen 6–8 Starters:** All 27 forms across `Chespin`, `Fennekin`, `Froakie`, `Rowlet`, `Litten`, `Popplio`, `Grookey`, `Scorbunny`, and `Sobble` are included offline.
-- **On-Demand Extended Pokédex (`480+` families):** Generated automatically via `python3 scripts/sync_pokedex.py` (PokeAPI + PMD Sprite Collab) into `extension/media/extended-pokedex.json`, with lazy per-unlock sprite caching in `globalStorageUri/sprites/`.
-- **100% Passive `Arena Charge` & `Sprite Coins`:** Manual duel triggers are replaced by anti-spam `ArenaChargeTracker` (`0 -> 100/130/160` via Flow, passing tests, conventional commits, cleared diagnostics, and AI milestones). Rare/Legendary Raiders earn `+2` to `+3` `Sprite Coins` per victory.
+- **Visual Extended Shop (`480+` families, `0 KB` VSIX Overhead):** Open **`Extended Shop (💎)`** from Actions (or click the **Sprite Coins** orb in the top HUD) to search by name, filter by Type, Rarity, Generation, or Unlocked (`✅`), preview lazy-loaded PMDCollab sprites, see **`In Garden ×N`** badges, and unlock/summon in 1 click.
+- **Free Re-Summoning via `⭐ Extras`:** Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker to re-summon any unlocked extended species with a custom nickname for free.
+
+## Arena Rarity, Shiny & Epic Legendary Bonus Table
+
+| Leader Tier | Arena Power | Weekly Boss Damage | Extra Crit | Victory Sprite Coins | Defeat Consolation | Arena Charge Required |
+|---|---|---|---|---|---|---|
+| **`base`** *(Gen 1–8)* | `1.00x` | `1.00x` | `+0%` | **`+1` 💎** | `0` | `100` |
+| **`common`** *(extended)* | `1.05x` | `1.05x` | `+0%` | **`+1` 💎** *(30% `+2`)* | `0` | `100` |
+| **`uncommon`** | `1.15x` | `1.20x` | `+2%` | **`+2` 💎** *(25% `+3`)* | `0` | `100` |
+| **`rare`** | `1.25x` | `1.40x` | `+5%` | **`+4` 💎** | **`+1` 💎** *(25%)* | `100` |
+| **`legendary`** *(normal)* | `1.40x` | `1.80x` | `+10%` | **`+6` 💎** | **`+1` 💎** | `95` |
+| **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
+| **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
+
+## What's New in `v1.13.3`
+
+- **HUD Quick-Open & Inspect Arena Bonus:** Clicking the **Sprite Coins** badge in the top HUD opens `Extended Shop (💎)` directly, shop cards display `In Garden ×N` badges, and clicking any pet in the garden displays its live Arena tier & Sprite Coin bonus in the Inspect HUD.
+- **Documentation Sync:** Updated Marketplace & root READMEs with the complete Arena Rarity/Shiny table, `Extended Shop` / `⭐ Extras` guide, `wpokemon.*` settings, and `85%` / `1.5%` capture odds.
 
 ## What's New in `v1.13.2`
 
