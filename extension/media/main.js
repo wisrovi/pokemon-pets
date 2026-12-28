@@ -1947,6 +1947,180 @@ function createStoreItem(name, price, stat) {
     return element;
 }
 
+const extShopState = {
+    species: [],
+    unlocked: new Set(),
+    spriteCoins: 0,
+    petCount: 0,
+    maxPokemon: 6,
+    page: 0,
+    pageSize: 24,
+    filtersReady: false,
+};
+
+function openExtendedShop() {
+    Menus.toggle('extendedShop', true);
+    vscode.postMessage({ type: 'request_extended_catalog' });
+}
+
+function populateExtendedShopFilters() {
+    if (extShopState.filtersReady || extShopState.species.length === 0) { return; }
+    extShopState.filtersReady = true;
+
+    const typeSel = document.getElementById('extShopType');
+    if (typeSel) {
+        const types = new Set();
+        for (const sp of extShopState.species) {
+            for (const t of (sp.types || [])) { types.add(String(t)); }
+        }
+        for (const t of [...types].sort()) {
+            const opt = document.createElement('option');
+            opt.value = t.toLowerCase();
+            opt.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+            typeSel.appendChild(opt);
+        }
+    }
+
+    const genSel = document.getElementById('extShopGen');
+    if (genSel) {
+        const gens = [...new Set(extShopState.species.map(sp => Number(sp.generation)).filter(Boolean))].sort((a, b) => a - b);
+        for (const g of gens) {
+            const opt = document.createElement('option');
+            opt.value = String(g);
+            opt.textContent = `Gen ${g}`;
+            genSel.appendChild(opt);
+        }
+    }
+}
+
+function getExtendedPreviewUrl(sp) {
+    const baseForm = Array.isArray(sp.forms) ? sp.forms[0] : null;
+    const spriteKey = baseForm?.sprite ?? sp.name.toLowerCase().replaceAll(' ', '_');
+    if (window.__spriteUriOverrides && window.__spriteUriOverrides[spriteKey]) {
+        return window.__spriteUriOverrides[spriteKey];
+    }
+    if (baseForm?.pmdId) {
+        return `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/${baseForm.pmdId}/Normal.png`;
+    }
+    return `${Game.mediaURI}sprites/ui/pokedex.png`;
+}
+
+function renderExtendedShop() {
+    const grid = document.getElementById('extendedShopGrid');
+    const coinsEl = document.getElementById('extendedShopCoins');
+    const pageInfo = document.getElementById('extShopPageInfo');
+    const prevBtn = document.getElementById('extShopPrevBtn');
+    const nextBtn = document.getElementById('extShopNextBtn');
+    if (!grid) { return; }
+
+    if (coinsEl) {
+        coinsEl.textContent = `💎 ${extShopState.spriteCoins} · ${extShopState.petCount}/${extShopState.maxPokemon}`;
+    }
+
+    const query = (document.getElementById('extShopSearch')?.value ?? '').trim().toLowerCase();
+    const typeFilter = (document.getElementById('extShopType')?.value ?? '').trim().toLowerCase();
+    const rarityFilter = (document.getElementById('extShopRarity')?.value ?? '').trim().toLowerCase();
+    const genFilter = (document.getElementById('extShopGen')?.value ?? '').trim();
+    const unlockedOnly = Boolean(document.getElementById('extShopUnlockedOnly')?.checked);
+
+    const filtered = extShopState.species.filter(sp => {
+        const isUnlocked = extShopState.unlocked.has(String(sp.name).toLowerCase());
+        if (unlockedOnly && !isUnlocked) { return false; }
+        if (query && !String(sp.name).toLowerCase().includes(query)) { return false; }
+        if (rarityFilter && String(sp.rarityTier).toLowerCase() !== rarityFilter) { return false; }
+        if (genFilter && String(sp.generation) !== genFilter) { return false; }
+        if (typeFilter && !(sp.types || []).some(t => String(t).toLowerCase() === typeFilter)) { return false; }
+        return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / extShopState.pageSize));
+    if (extShopState.page >= totalPages) { extShopState.page = totalPages - 1; }
+    if (extShopState.page < 0) { extShopState.page = 0; }
+
+    const start = extShopState.page * extShopState.pageSize;
+    const pageItems = filtered.slice(start, start + extShopState.pageSize);
+
+    grid.innerHTML = '';
+    if (pageItems.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'extShopCardMeta';
+        empty.style.gridColumn = '1 / -1';
+        empty.style.padding = '16px';
+        empty.textContent = 'No Pokémon match these filters.';
+        grid.appendChild(empty);
+    } else {
+        const rarityBonusText = {
+            common: ' · +5% Arena',
+            uncommon: ' · +15% Arena',
+            rare: ' · +25% Arena',
+            legendary: ' · +40% Arena',
+        };
+        const gardenFull = extShopState.petCount >= extShopState.maxPokemon;
+        const fragment = document.createDocumentFragment();
+        for (const sp of pageItems) {
+            const isUnlocked = extShopState.unlocked.has(String(sp.name).toLowerCase());
+            const card = document.createElement('div');
+            card.className = `extShopCard${isUnlocked ? ' unlocked' : ''}`;
+
+            const img = document.createElement('img');
+            img.className = 'extShopCardImg';
+            img.loading = 'lazy';
+            img.alt = sp.name;
+            img.src = getExtendedPreviewUrl(sp);
+            const pmdId = sp.forms?.[0]?.pmdId;
+            img.onerror = () => {
+                if (pmdId && !img.dataset.fallbackTried) {
+                    img.dataset.fallbackTried = '1';
+                    img.src = `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/${pmdId}/Walk-Anim.png`;
+                } else {
+                    img.src = `${Game.mediaURI}sprites/ui/pokedex.png`;
+                }
+            };
+
+            const nameEl = document.createElement('div');
+            nameEl.className = 'extShopCardName';
+            nameEl.textContent = sp.name;
+
+            const rarityEl = document.createElement('span');
+            const rTier = String(sp.rarityTier || 'common').toLowerCase();
+            rarityEl.className = `extShopRarity ${rTier}`;
+            rarityEl.textContent = `${rTier}${rarityBonusText[rTier] ?? ''}`;
+
+            const metaEl = document.createElement('div');
+            metaEl.className = 'extShopCardMeta';
+            metaEl.textContent = `Gen ${sp.generation} · ${(sp.types || []).join('/')}`;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `extShopActionBtn${isUnlocked ? ' unlocked' : ''}`;
+            const canAfford = isUnlocked || extShopState.spriteCoins >= Number(sp.spriteCoinCost ?? 0);
+            btn.disabled = gardenFull || !canAfford;
+            if (gardenFull) {
+                btn.textContent = isUnlocked ? '✅ Garden Full' : `🔒 ${sp.spriteCoinCost} 💎`;
+            } else if (isUnlocked) {
+                btn.textContent = '✅ Summon';
+            } else {
+                btn.textContent = `🔒 ${sp.spriteCoinCost} 💎`;
+            }
+            btn.onclick = () => {
+                btn.disabled = true;
+                btn.textContent = 'Loading...';
+                vscode.postMessage({ type: 'unlock_or_summon_extended', specieName: sp.name });
+            };
+
+            card.append(img, nameEl, rarityEl, metaEl, btn);
+            fragment.appendChild(card);
+        }
+        grid.appendChild(fragment);
+    }
+
+    if (pageInfo) {
+        pageInfo.textContent = `Page ${extShopState.page + 1} / ${totalPages} (${filtered.length})`;
+    }
+    if (prevBtn) { prevBtn.disabled = extShopState.page <= 0; }
+    if (nextBtn) { nextBtn.disabled = extShopState.page >= totalPages - 1; }
+}
+
 function openStoreMenu() {
     lastStoreView = { type: 'root' };
     //Empty list
@@ -2782,6 +2956,18 @@ function handleSpawnMessage(message) {
         }
         case 'layouts':
             openLayoutsMenu(message.value);
+            break;
+        case 'extended_catalog':
+            extShopState.species = Array.isArray(message.species) ? message.species : [];
+            extShopState.unlocked = new Set((Array.isArray(message.unlocked) ? message.unlocked : []).map(s => String(s).toLowerCase()));
+            extShopState.spriteCoins = Math.max(0, Math.floor(Number(message.spriteCoins ?? 0)));
+            extShopState.petCount = Math.max(0, Math.floor(Number(message.petCount ?? 0)));
+            extShopState.maxPokemon = Math.max(1, Math.floor(Number(message.maxPokemon ?? 6)));
+            populateExtendedShopFilters();
+            renderExtendedShop();
+            break;
+        case 'open_extended_shop':
+            openExtendedShop();
             break;
         case 'replace_decor': {
             for (const d of [...Game.decoration]) {
@@ -3662,6 +3848,28 @@ function toggleFocusTimer() {
     on('actionsPokedexBtn', () => openPokedex());
     on('actionsBackpackBtn', () => openBackpack());
     on('actionsStoreBtn', () => openStoreMenu());
+    on('actionsExtendedShopBtn', () => openExtendedShop());
+    on('extendedShopBackBtn', () => Menus.toggle('actions', true));
+    on('extendedShopCloseBtn', () => Menus.close());
+    on('extShopPrevBtn', () => {
+        if (extShopState.page > 0) {
+            extShopState.page -= 1;
+            renderExtendedShop();
+        }
+    });
+    on('extShopNextBtn', () => {
+        extShopState.page += 1;
+        renderExtendedShop();
+    });
+    ['extShopSearch', 'extShopType', 'extShopRarity', 'extShopGen', 'extShopUnlockedOnly'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) { return; }
+        const evt = id === 'extShopSearch' ? 'input' : 'change';
+        el.addEventListener(evt, () => {
+            extShopState.page = 0;
+            renderExtendedShop();
+        });
+    });
     on('actionsBadgesBtn', () => openBadges());
     on('actionsTrainerCardBtn', () => {
         vscode.postMessage({ type: 'request_trainer_card' });
