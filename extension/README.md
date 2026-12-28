@@ -260,6 +260,16 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.15.2`
+
+- **Native Desktop Arena Crisp Slicing & Shiny:** Ported alpha-boundary column detection (`detectWalkSheetCols`), aspect-preserving `FilterNearest` scaling, and `attackerShiny`/`defenderShiny` forwarding to `arena-native` and Farm fallback duels.
+- **Proportional `48px` Legendaries & Soft Shadows:** Extended `legendary` Pokémon now summon at `48px` with soft ground shadows while keeping `1:1` native pixel resolution.
+- **Virtual Fence & Shop Polish:** Added `📐 Fit Fence to View`, live `W×H` dimension labels while dragging, and silent next-page portrait prefetching in `Extended Shop (💎)`.
+
+## What's New in `v1.15.1`
+
+- **Crisp 1:1 Native Extended Sprites:** PMDCollab extended spritesheets are now normalized at full native `1:1` pixel resolution (`_normalizedCellSize`) instead of fractional downscaling to `32px`, preserving sharp pixel-art outlines.
+
 ## What's New in `v1.15.0`
 
 - **Virtual Fence (`📐 Virtual Fence`):** Draw a custom boundary on your garden to keep both your pets and roaming wild encounters (`Meowth`, `Golbat`, `Epic Shiny Legendaries`) inside, and confine `WeatherSystem` rain/snow/blossoms strictly inside that zone.
