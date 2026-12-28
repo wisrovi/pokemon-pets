@@ -285,7 +285,7 @@
         <div class="metric-card"><div class="metric-val">0%</div><div class="metric-lbl" data-i18n="kpi_1">Manual Playing Required</div></div>
         <div class="metric-card"><div class="metric-val">&ge;9.3 / &gt;80%</div><div class="metric-lbl" data-i18n="kpi_2">Pylint &amp; Docker Coverage Gates</div></div>
         <div class="metric-card"><div class="metric-val">0.15 &rarr; 1.0</div><div class="metric-lbl" data-i18n="kpi_3">Stealth-First 5-Click Reveal</div></div>
-        <div class="metric-card"><div class="metric-val">957 / 957</div><div class="metric-lbl" data-i18n="kpi_4">Docker Unit Tests Passing</div></div>
+        <div class="metric-card"><div class="metric-val">971 / 971</div><div class="metric-lbl" data-i18n="kpi_4">Docker Unit Tests Passing</div></div>
       </div>
 
       <div class="banner-box">
@@ -445,6 +445,43 @@
           <img class="gallery-img" src="./media/lan-p2p-raids-demo.gif" alt="Office LAN P2P Raids Demo" />
         </article>
       </div>
+
+      <h3 style="margin-top:1.75rem;">How Your Pokémon Go to Battle (100% Passive or Manual Raid)</h3>
+      <div class="grid-3">
+        <article class="card">
+          <span class="card-tag">Step 1 · ★ Leader</span>
+          <h3>Pick Your Champion</h3>
+          <p>Click any Pokémon in your garden and press the <strong>★ Star</strong> button in the Inspect HUD to set it as your <strong>Leader / Raider</strong>. Its rarity tier and <code>✨ Shiny</code> status determine its combat bonuses.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">Step 2 · Passive Charge</span>
+          <h3>Code for ~15–25 Min</h3>
+          <p>You do <strong>not</strong> need 200 commits. Writing code, passing tests, commits, and AI milestones fill your <strong>Arena Charge</strong> (<code>90–100</code> pts) and launch a duel automatically.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">Step 3 · Win Sprite Coins</span>
+          <h3>Earn 💎 &amp; Unlock 480+ Extras</h3>
+          <p>Victories (and brave defeats for Rare/Legendary/Shiny) award <strong>Sprite Coins (💎)</strong>. Click the 💎 orb in the top HUD to open the <strong>Visual Extended Shop</strong> (sorted by rarity, <code>0 KB</code> VSIX overhead) or re-summon via <strong>⭐ Extras</strong>.</p>
+        </article>
+      </div>
+
+      <h3 style="margin-top:1.5rem;">Arena Rarity, Shiny &amp; Epic Legendary Bonus Table</h3>
+      <table>
+        <thead><tr><th>Leader Tier</th><th>Arena Power</th><th>Boss Damage</th><th>Extra Crit</th><th>Victory 💎</th><th>Defeat 💎</th><th>Charge</th></tr></thead>
+        <tbody>
+          <tr><td><code>base</code> (Gen 1&ndash;8)</td><td><code>1.00&times;</code></td><td><code>1.00&times;</code></td><td><code>+0%</code></td><td><strong>+1 💎</strong></td><td>0</td><td>100</td></tr>
+          <tr><td><code>common</code> (extended)</td><td><code>1.05&times;</code></td><td><code>1.05&times;</code></td><td><code>+0%</code></td><td><strong>+1 💎</strong> (30% +2)</td><td>0</td><td>100</td></tr>
+          <tr><td><code>uncommon</code></td><td><code>1.15&times;</code></td><td><code>1.20&times;</code></td><td><code>+2%</code></td><td><strong>+2 💎</strong> (25% +3)</td><td>0</td><td>100</td></tr>
+          <tr><td><code>rare</code></td><td><code>1.25&times;</code></td><td><code>1.40&times;</code></td><td><code>+5%</code></td><td><strong>+4 💎</strong></td><td><strong>+1 💎</strong> (25%)</td><td>100</td></tr>
+          <tr><td><code>legendary</code> (normal)</td><td><code>1.40&times;</code></td><td><code>1.80&times;</code></td><td><code>+10%</code></td><td><strong>+6 💎</strong></td><td><strong>+1 💎</strong></td><td>95</td></tr>
+          <tr><td>✨ <code>Shiny</code> (base/common/uncommon/rare)</td><td><code>+0.12&times;</code></td><td><code>+0.20&times;</code></td><td><code>+5%</code></td><td><strong>+2 💎</strong> extra</td><td><strong>+1 💎</strong> (50%)</td><td>&minus;5</td></tr>
+          <tr><td>👑 <code>Epic Shiny Legendary</code></td><td><strong>1.60&times;</strong></td><td><strong>2.25&times;</strong></td><td><strong>+15%</strong></td><td><strong>+8 💎</strong></td><td><strong>+2 💎</strong></td><td><strong>90</strong></td></tr>
+        </tbody>
+      </table>
+
+      <p style="margin-top:0.9rem; color:var(--text-soft); font-size:0.9rem;">
+        <strong>Wild Encounters &amp; Capture Odds:</strong> <code>85%</code> Epic Shiny Legendary / <code>15%</code> normal wild (<code>Meowth</code> by day; <code>Meowth</code>/<code>Golbat</code>/<code>Gastly</code>/<code>Haunter</code> by night). Capture odds for Epic Shiny Legendaries: <strong>1.5%</strong> Prismatic Ball (25 💎) · <strong>0.65%</strong> Master Ball · <strong>0.2%</strong> Poké Ball (normal wilds always capture at <strong>100%</strong>).
+      </p>
     </section>
 
     <!-- TAB 4: PRODUCTIVITY & AI -->
@@ -474,13 +511,15 @@
       </div>
 
       <table>
-        <thead><tr><th>Engineering Signal (100% Passive)</th><th>Automatic Reward / Effect</th><th>How It Works</th></tr></thead>
+        <thead><tr><th>Engineering Signal (100% Passive)</th><th>Arena Charge / Reward</th><th>Cooldown / How It Works</th></tr></thead>
         <tbody>
-          <tr><td>Docker Tests (<code>coverage &gt; 80%</code>) &amp; <code>pylint &ge; 9.3</code></td><td><code>+40</code> / <code>+30</code> Arena Charge + Boss <code>1.25&times;</code></td><td>Observed passively via VS Code Tasks &amp; Terminal</td></tr>
-          <tr><td>Clean Refactor (<code>&le;200</code> lines, 0 suppressions)</td><td><code>+35</code> Arena Charge + Sunny Weather</td><td>Instant file-save check on <code>.py</code> &amp; <code>requirements.txt</code></td></tr>
-          <tr><td><code>pre-commit</code> Pass &amp; Conventional Commit</td><td><code>+25</code> Arena Charge + full commit multiplier</td><td>Gated passively by workspace compliance</td></tr>
-          <tr><td>Extended Pok&eacute;dex Unlock (480+ families)</td><td>Download &amp; LRU-cached (<code>80</code> max) on demand</td><td>Earned passively via Sprite Coins from victories</td></tr>
-          <tr><td>50,000 AI Agent Tokens</td><td>Passive Arena Charge + <code>+1%</code> Arena Crit</td><td><code>pokemon-pets.autoDuelAiTokensThreshold</code></td></tr>
+          <tr><td>Flow Coding Streak (sustained keystrokes)</td><td><code>+8</code> Arena Charge + silent toasts</td><td>55s cooldown · activates ⚡ FLOW</td></tr>
+          <tr><td>Git Commit &amp; Git Push</td><td><code>+20</code> / <code>+15</code> Arena Charge + Gold/XP</td><td>5 min / 15 min · +25% for Conventional Commits</td></tr>
+          <tr><td>VS Code Build / Test Task</td><td><code>+25</code> Arena Charge + <code>+25$</code></td><td>5 min cooldown · observed via VS Code Tasks</td></tr>
+          <tr><td>Docker Tests (<code>coverage &gt; 80%</code>) &amp; <code>pylint &ge; 9.3</code></td><td><code>+40</code> / <code>+30</code> Arena Charge + Boss <code>1.25&times;</code></td><td>5 min cooldown · terminal QA gates</td></tr>
+          <tr><td>Clean Refactor (<code>&le;200</code> lines, 0 suppressions)</td><td><code>+35</code> Arena Charge + Sunny Weather</td><td>60s cooldown · instant save check</td></tr>
+          <tr><td><code>pre-commit</code> Pass</td><td><code>+25</code> Arena Charge + full multiplier</td><td>5 min cooldown · workspace compliance</td></tr>
+          <tr><td>50,000 AI Agent Tokens (Claude/Codex/Gemini)</td><td><code>+25</code> Arena Charge + <code>+1%</code> Arena Crit</td><td><code>wpokemon.autoDuelAiTokensThreshold</code></td></tr>
           <tr><td>Healthy Break after <code>&ge;60</code> min Flow</td><td>Automatic <code>rested</code> defender buff</td><td>Zero-config <code>AntiBurnoutRestTracker</code></td></tr>
         </tbody>
       </table>
