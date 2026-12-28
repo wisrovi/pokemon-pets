@@ -244,6 +244,10 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.13.4`
+
+- **Rarity-Sorted Extended Pokédex:** Both the `Extended Shop (💎)` modal and `wPokemon: Unlock Extended Pokémon (Sprite Coins)` QuickPick now sort all `480` species by rarity (`common` → `uncommon` → `rare` → `legendary`, then Pokédex ID).
+
 ## What's New in `v1.13.3`
 
 - **HUD Quick-Open & Inspect Arena Bonus:** Clicking the **Sprite Coins** badge in the top HUD opens `Extended Shop (💎)` directly, shop cards display `In Garden ×N` badges, and clicking any pet in the garden displays its live Arena tier & Sprite Coin bonus in the Inspect HUD.
