@@ -291,6 +291,12 @@ You **do not** need 200 commits to battle. Every coding and quality action passi
 | **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
 | **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
 
+## What's New in `v1.15.0`
+
+- **Virtual Fence (`📐 Virtual Fence`):** Draw a custom boundary on your garden to keep both your pets and roaming wild encounters (`Meowth`, `Golbat`, `Epic Shiny Legendaries`) inside, and confine `WeatherSystem` rain/snow/blossoms strictly inside that zone.
+- **Extended Shop Pagination Fix:** Added `extendedShop` to modal click-isolation so switching pages (`Next ▶` / `◀ Prev`) or filters never closes the shop.
+- **Single-Opponent Arena Fix:** Removed duplicate `incoming_raider` + `arena_battle_start` dispatch on the defender side and unified `raidId` deduplication so only one opponent Pokémon ever appears in Arena battles.
+
 ## What's New in `v1.13.5`
 
 - **Clear Passive Arena Charge Documentation:** Replaced the outdated `200 Commits` reference with a full breakdown of `Arena Charge` points (`+8` Flow to `+40` coverage) and updated `wpokemon.autoDuelCommitThreshold` default from `200` to `15`.
