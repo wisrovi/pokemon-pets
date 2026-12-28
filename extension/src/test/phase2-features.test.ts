@@ -97,12 +97,12 @@ describe('Phase 2 E2E Integration & Feature Contracts', () => {
         expect(WEEKLY_QUALITY_MISSIONS.length).toBe(3);
 
         expect(PRISMATIC_BALL_SPRITE_COIN_COST).toBe(25);
-        expect(resolveEpicShinyCapture('poke', 1 / 512 - 1e-6).isEpicShiny).toBe(true);
-        expect(resolveEpicShinyCapture('poke', 1 / 512 + 1e-6).isEpicShiny).toBe(false);
-        expect(resolveEpicShinyCapture('master', 1 / 256 - 1e-6).isEpicShiny).toBe(true);
-        expect(resolveEpicShinyCapture('master', 1 / 256 + 1e-6).isEpicShiny).toBe(false);
-        expect(resolveEpicShinyCapture('prismatic', 1 / 128 - 1e-6).isEpicShiny).toBe(true);
-        expect(resolveEpicShinyCapture('prismatic', 1 / 128 + 1e-6).isEpicShiny).toBe(false);
+        expect(resolveEpicShinyCapture('poke', 0.002 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('poke', 0.002 + 1e-6).isEpicShiny).toBe(false);
+        expect(resolveEpicShinyCapture('master', 0.0065 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('master', 0.0065 + 1e-6).isEpicShiny).toBe(false);
+        expect(resolveEpicShinyCapture('prismatic', 0.015 - 1e-6).isEpicShiny).toBe(true);
+        expect(resolveEpicShinyCapture('prismatic', 0.015 + 1e-6).isEpicShiny).toBe(false);
 
         const basePng = readFileSync(join(ROOT, 'media', 'sprites', 'decoration.png'));
         const hdPng = readFileSync(join(ROOT, 'media', 'sprites', 'decoration_hd.png'));
