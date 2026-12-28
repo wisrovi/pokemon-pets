@@ -2990,6 +2990,15 @@ function handleSpawnMessage(message) {
         case 'open_extended_shop':
             openExtendedShop();
             break;
+        case 'virtual_fence': {
+            Game.virtualFence = message.fence ?? null;
+            const clrBtn = document.getElementById('actionsClearFenceBtn');
+            if (clrBtn) { clrBtn.hidden = !Game.virtualFence; }
+            if (typeof WeatherSystem !== 'undefined' && WeatherSystem.mode !== 'clear') {
+                WeatherSystem.setMode(WeatherSystem.mode, WeatherSystem.isLocked);
+            }
+            break;
+        }
         case 'replace_decor': {
             for (const d of [...Game.decoration]) {
                 if (typeof d.removeLocal === 'function') { d.removeLocal(); }
@@ -3477,6 +3486,9 @@ document.body.addEventListener('mousemove', (event) => {
     }
 });
 
+let virtualFenceDrawing = false;
+let virtualFenceStart = null;
+
 document.body.onmousedown = event => {
     if (event.button === 1) {
         event.preventDefault();
@@ -3488,6 +3500,12 @@ document.body.onmousedown = event => {
 
     //Get scaled mouse position
     const pos = Cursor.posScaled;
+
+    if (virtualFenceDrawing) {
+        virtualFenceStart = new Vec2(pos.x, pos.y);
+        Game.virtualFencePreview = { x: pos.x, y: pos.y, w: 0, h: 0 };
+        return;
+    }
 
     //Perform action
     if (Game.action === Action.DECOR) {
@@ -3597,6 +3615,30 @@ document.body.onmouseup = event => {
         mapPanState = null;
         if (wasMoved) { return; }
     }
+    if (virtualFenceDrawing && virtualFenceStart) {
+        const pos = Cursor.posScaled;
+        const x = Math.max(0, Math.round(Math.min(virtualFenceStart.x, pos.x)));
+        const y = Math.max(0, Math.round(Math.min(virtualFenceStart.y, pos.y)));
+        const w = Math.round(Math.abs(pos.x - virtualFenceStart.x));
+        const h = Math.round(Math.abs(pos.y - virtualFenceStart.y));
+        virtualFenceStart = null;
+        Game.virtualFencePreview = null;
+        if (w >= 32 && h >= 32) {
+            virtualFenceDrawing = false;
+            const fence = { x, y, w, h };
+            Game.virtualFence = fence;
+            vscode.postMessage({ type: 'set_virtual_fence', fence });
+            for (const p of [...(Game.pets || []), ...(Game.wildPokemons || [])]) {
+                if (p && p.ai && typeof p.ai.moveTowardsRandom === 'function') {
+                    p.ai.moveTowardsRandom();
+                }
+            }
+            Game.showMessage(`📐 Virtual Fence set (${w}×${h})!`);
+        } else {
+            Game.showMessage('📐 Drag a larger area (at least 32×32) or press Esc to cancel.');
+        }
+        return;
+    }
     //Menu open -> Ignore click
     if (Menus.current) { return; }
 
@@ -3620,6 +3662,15 @@ document.body.onmouseup = event => {
 document.onmousemove = event => {
     //Mouse moved -> Update cursor position (reuse pos object to avoid GC)
     Cursor.moveToXY(event.clientX, event.clientY);
+    if (virtualFenceDrawing && virtualFenceStart) {
+        const pos = Cursor.posScaled;
+        Game.virtualFencePreview = {
+            x: Math.max(0, Math.min(virtualFenceStart.x, pos.x)),
+            y: Math.max(0, Math.min(virtualFenceStart.y, pos.y)),
+            w: Math.abs(pos.x - virtualFenceStart.x),
+            h: Math.abs(pos.y - virtualFenceStart.y),
+        };
+    }
 };
 
 document.onmouseenter = event => {
@@ -3801,7 +3852,7 @@ function wireStaticUiEvents() {
     stopMouse(menus);
     menus.addEventListener('click', () => Menus.close());
     menus.addEventListener('keydown', e => { if (e.key === 'Escape') { Menus.close(); } });
-    for (const id of ['actions', 'store', 'backpack', 'pokedex', 'badgesMenu', 'ballMenu']) {
+    for (const id of ['actions', 'store', 'backpack', 'pokedex', 'badgesMenu', 'ballMenu', 'extendedShop']) {
         const menu = document.getElementById(id);
         if (!menu) { continue; }
         menu.addEventListener('click', e => e.stopPropagation());
@@ -3938,6 +3989,22 @@ function toggleFocusTimer() {
     on('actionsFocusBtn', () => {
         Menus.close();
         toggleFocusTimer();
+    });
+    on('actionsVirtualFenceBtn', () => {
+        Menus.close();
+        virtualFenceDrawing = true;
+        virtualFenceStart = null;
+        Game.virtualFencePreview = null;
+        Game.showMessage('📐 Drag on the garden to draw the Virtual Fence (Esc to cancel)');
+    });
+    on('actionsClearFenceBtn', () => {
+        Menus.close();
+        virtualFenceDrawing = false;
+        virtualFenceStart = null;
+        Game.virtualFencePreview = null;
+        Game.virtualFence = null;
+        vscode.postMessage({ type: 'set_virtual_fence', fence: null });
+        Game.showMessage('🗑 Virtual Fence cleared!');
     });
     on('focusTimerBadge', () => stopFocusTimer());
 
@@ -4267,8 +4334,20 @@ let farmDuelActive = false;
 
 function startFarmFallbackDuel(msg) {
     if (farmDuelActive || Game.isArenaMode) { return; }
-    if (msg.raidId && spawnedRaidIds.has(`farm_${msg.raidId}`)) { return; }
-    if (msg.raidId) { spawnedRaidIds.add(`farm_${msg.raidId}`); }
+    if (msg.raidId && spawnedRaidIds.has(msg.raidId)) { return; }
+    if (msg.raidId) {
+        spawnedRaidIds.add(msg.raidId);
+        if (spawnedRaidIds.size > 500) {
+            const oldest = spawnedRaidIds.values().next().value;
+            if (oldest !== undefined) { spawnedRaidIds.delete(oldest); }
+        }
+    }
+    for (const p of [...Game.pets]) {
+        if (p && p.isWild && p.raiderLabel) {
+            p.active = false;
+            p.remove();
+        }
+    }
     const isIncoming = msg.defenderOwner === 'You';
     const expectedLocalName = isIncoming ? msg.defenderPetName : msg.attackerPetName;
     const localPet = Game.pets.find(p => p && expectedLocalName && p.name === expectedLocalName)
@@ -4962,6 +5041,13 @@ Menus.onClose = (name) => {
 document.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName;
     if (e.key === 'Escape') {
+        if (virtualFenceDrawing) {
+            virtualFenceDrawing = false;
+            virtualFenceStart = null;
+            Game.virtualFencePreview = null;
+            Game.showMessage('Virtual Fence cancelled.');
+            return;
+        }
         if (Menus.current) { Menus.close(); }
         if (!Game.isAction(Action.NONE)) { Game.setAction(Action.NONE); }
         closePetInspectHud();
