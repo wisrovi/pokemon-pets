@@ -2056,9 +2056,17 @@ function renderExtendedShop() {
             legendary: ' · +40% Arena',
         };
         const gardenFull = extShopState.petCount >= extShopState.maxPokemon;
+        const inGardenCounts = new Map();
+        if (typeof Game !== 'undefined' && Array.isArray(Game.pets)) {
+            for (const p of Game.pets) {
+                const key = String(p?.specie || '').toLowerCase();
+                if (key) { inGardenCounts.set(key, (inGardenCounts.get(key) || 0) + 1); }
+            }
+        }
         const fragment = document.createDocumentFragment();
         for (const sp of pageItems) {
             const isUnlocked = extShopState.unlocked.has(String(sp.name).toLowerCase());
+            const inGarden = inGardenCounts.get(String(sp.name).toLowerCase()) || 0;
             const card = document.createElement('div');
             card.className = `extShopCard${isUnlocked ? ' unlocked' : ''}`;
 
@@ -2108,7 +2116,14 @@ function renderExtendedShop() {
                 vscode.postMessage({ type: 'unlock_or_summon_extended', specieName: sp.name });
             };
 
-            card.append(img, nameEl, rarityEl, metaEl, btn);
+            card.append(img, nameEl, rarityEl, metaEl);
+            if (inGarden > 0) {
+                const gardenBadge = document.createElement('span');
+                gardenBadge.className = 'extShopInGarden';
+                gardenBadge.textContent = `In Garden ×${inGarden}`;
+                card.appendChild(gardenBadge);
+            }
+            card.appendChild(btn);
             fragment.appendChild(card);
         }
         grid.appendChild(fragment);
@@ -3686,7 +3701,8 @@ function openPetInspectHud(petIndex) {
         const lv = pdLevel(pd);
         const itemInfo = pd.heldItem ? ConsumableCatalogMap.get(pd.heldItem) : null;
         const combatText = (typeof pd.atk === 'number') ? ` · ATK ${pd.atk}/DEF ${pd.def}/SPD ${pd.spd}` : '';
-        metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
+        const arenaText = pd.arenaBonusSummary ? ` · ${pd.arenaBonusSummary}` : '';
+        metaEl.innerText = `Lv.${lv} (${pd.xp ?? 0}/100 XP) · ${pd.nature ?? pet.nature ?? 'Curious'} · HP ${pd.hp ?? 50}/${pd.maxHp ?? 50}${combatText}${arenaText}${pet.isNocturnal ? ' · 🌙 Nocturnal' : ''}${itemInfo ? ` · Holding ${itemInfo.name}` : ''}`;
         if (unequipBtn) {
             unequipBtn.hidden = !pd.heldItem;
             if (itemInfo) { unequipBtn.innerText = `Remove ${itemInfo.name}`; }
@@ -3892,6 +3908,7 @@ function toggleFocusTimer() {
     on('hudWalletBtn', () => {
         setTopBarVisible(!topBarVisible);
     });
+    on('hudSpriteCoinBadge', () => openExtendedShop());
     on('actionsForceRaidBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'force_raid' });
