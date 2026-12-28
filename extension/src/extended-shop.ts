@@ -120,6 +120,7 @@ export function resolveExtendedUnlockOrSummon(params: {
     const baseForm = species.forms[0];
     const cleanCustomName = typeof params.customName === 'string' ? params.customName.trim() : '';
     const generationLabel = `generation ${species.generation}`;
+    const resolvedSpriteSize: 32 | 48 = (species.rarityTier === 'legendary' || baseForm.spriteSize === 48) ? 48 : 32;
 
     const pet: Pet = {
         name: cleanCustomName.length > 0 ? cleanCustomName.slice(0, 20) : baseForm.name,
@@ -127,7 +128,7 @@ export function resolveExtendedUnlockOrSummon(params: {
         color: generationLabel,
         form: baseForm.name,
         sprite: baseForm.sprite,
-        spriteSize: baseForm.spriteSize,
+        spriteSize: resolvedSpriteSize,
         candyFed: 0,
         level: 1,
         xp: 0,
