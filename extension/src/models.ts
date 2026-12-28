@@ -240,6 +240,13 @@ export function defaultCalendar(): CalendarData {
     return { month: '', claimedDays: [] };
 }
 
+export type VirtualFenceRect = {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+};
+
 export class Save {
     public version: number = SAVE_VERSION;
     public money: number = 0;
@@ -255,6 +262,7 @@ export class Save {
     public prismaticBalls?: number = 0;
     public unlockedExtendedSpecies: string[] = [];
     public arenaCharge: number = 0;
+    public virtualFence: VirtualFenceRect | null = null;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
     public plants: PlantInstance[] = [];
