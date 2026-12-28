@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.13.1",
+    "version": "1.13.2",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -510,6 +510,10 @@
             {
                 "command": "wpokemon.unlockExtendedPokemon",
                 "title": "wPokemon: Unlock Extended Pokémon (Sprite Coins)"
+            },
+            {
+                "command": "wpokemon.openExtendedShop",
+                "title": "wPokemon: Open Visual Extended Pokédex Shop"
             },
             {
                 "command": "wpokemon.renamePet",
