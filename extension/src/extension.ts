@@ -118,6 +118,7 @@ import { AntiBurnoutRestTracker, ArenaChargeTracker, getArenaChargeThreshold, ge
 import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
+import { buildUnlockedExtrasList, resolveExtendedUnlockOrSummon, type ExtendedSpeciesEntry } from './extended-shop';
 
 let config = vscode.workspace.getConfiguration('wpokemon');
 let webview: WebViewProvider;
@@ -151,15 +152,6 @@ let studyManager: StudyManager | undefined;
 let arenaCharge: ArenaChargeTracker | undefined;
 let spriteCache: SpriteCache | undefined;
 let cachedExtensionUri: vscode.Uri | undefined;
-type ExtendedSpeciesEntry = {
-    id: number;
-    name: string;
-    generation: number;
-    rarityTier: RarityTier;
-    spriteCoinCost: number;
-    types: string[];
-    forms: Array<{ id: number; pmdId: string; name: string; sprite: string; spriteSize: 32 | 48; candyCost: number }>;
-};
 let extendedCatalogCache: ExtendedSpeciesEntry[] | null = null;
 let hadCodingActivityThisTick = false;
 let ownershipRevision = 0;
@@ -439,6 +431,11 @@ function getActiveRaiderRarity(): RarityTier {
     return match?.rarityTier ?? 'base';
 }
 
+function isActiveRaiderShiny(): boolean {
+    const raider = saveManager?.save.pets.find(p => p.isRaider) ?? saveManager?.save.pets[0];
+    return Boolean(raider?.isShiny);
+}
+
 function syncAmbientWeatherFromGates(): void {
     if (!webview) { return; }
     const weatherPref = vscode.workspace.getConfiguration('wpokemon').get<string>('weather', 'auto');
@@ -472,7 +469,8 @@ function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): vo
         saveManager.scheduleSave();
     }
     const rarity = getActiveRaiderRarity();
-    if (arenaCharge.consumeForDuel(rarity)) {
+    const isShiny = isActiveRaiderShiny();
+    if (arenaCharge.consumeForDuel(rarity, Date.now(), isShiny)) {
         saveManager.save.arenaCharge = arenaCharge.getCharge();
         saveManager.scheduleSave();
         if (studyManager?.isBaselineMode()) {
@@ -484,13 +482,27 @@ function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): vo
 
 function awardVictorySpriteCoins(bonusFlat = 0, showToast = true): number {
     if (!saveManager) { return 0; }
-    const bonus = getRarityVictoryBonus(getActiveRaiderRarity());
+    const bonus = getRarityVictoryBonus(getActiveRaiderRarity(), { isShiny: isActiveRaiderShiny() });
     const gained = bonus.spriteCoins + Math.max(0, bonusFlat);
     saveManager.save.spriteCoins = (saveManager.save.spriteCoins ?? 0) + gained;
     saveManager.scheduleSave();
     webview?.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
     if (showToast && gained > 0) {
         webview?.postMessage({ type: 'show_message', text: `💎 +${gained} Sprite Coin${gained > 1 ? 's' : ''}!` });
+    }
+    return gained;
+}
+
+function awardDefeatSpriteCoins(showToast = false): number {
+    if (!saveManager) { return 0; }
+    const bonus = getRarityVictoryBonus(getActiveRaiderRarity(), { isShiny: isActiveRaiderShiny() });
+    const gained = bonus.defeatSpriteCoins;
+    if (gained <= 0) { return 0; }
+    saveManager.save.spriteCoins = (saveManager.save.spriteCoins ?? 0) + gained;
+    saveManager.scheduleSave();
+    webview?.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+    if (showToast) {
+        webview?.postMessage({ type: 'show_message', text: `💎 +${gained} Sprite Coin${gained > 1 ? 's' : ''} (Brave Defeat)` });
     }
     return gained;
 }
@@ -1481,20 +1493,21 @@ function handleCaptureWildPokemon(message: any): void {
     }
     const friendshipBonus = ballType === 'prismatic' ? 80 : ballType === 'master' ? 60 : ballType === 'ultra' ? 30 : ballType === 'great' ? 15 : 0;
     const isSpawnedEpic = EPIC_LEGENDARY_SPECIES.some(s => s.toLowerCase() === rawSpecie.toLowerCase());
-    const { isEpicShiny, probability } = resolveEpicShinyCapture(ballType);
+    const { isEpicShiny, probability } = isSpawnedEpic
+        ? resolveEpicShinyCapture(ballType)
+        : { isEpicShiny: false, probability: 1 };
 
     if (isSpawnedEpic && !isEpicShiny) {
         const titleEpic = rawSpecie.charAt(0).toUpperCase() + rawSpecie.slice(1).toLowerCase();
+        const pct = Number((probability * 100).toFixed(2));
         webview.postMessage({
             type: 'show_message',
-            text: `💨 Shiny ${titleEpic} broke free and fled! (1/${Math.round(1 / probability)} odds)`,
+            text: `💨 Shiny ${titleEpic} broke free and fled! (${pct}% odds)`,
         });
         return;
     }
 
-    const chosenSpecie = isEpicShiny
-        ? (isSpawnedEpic ? rawSpecie : EPIC_LEGENDARY_SPECIES[Math.floor(Math.random() * EPIC_LEGENDARY_SPECIES.length)])
-        : rawSpecie;
+    const chosenSpecie = rawSpecie;
     const titleName = chosenSpecie.charAt(0).toUpperCase() + chosenSpecie.slice(1).toLowerCase();
     const spriteName = chosenSpecie.toLowerCase().replaceAll(' ', '_');
     const newPet: Pet = {
@@ -1761,7 +1774,7 @@ function handleBuyPrismaticBall(): void {
     saveManager.scheduleSave();
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls, select: true });
-    webview.postMessage({ type: 'show_message', text: `💎 Bought Prismatic Ball! (${saveManager.save.prismaticBalls} owned · 1/128 Epic Shiny)` });
+    webview.postMessage({ type: 'show_message', text: `💎 Bought Prismatic Ball! (${saveManager.save.prismaticBalls} owned · 1.5% Epic Shiny)` });
 }
 
 function handleWarmEgg(message: any): void {
@@ -2596,7 +2609,7 @@ function getActiveRaiderPayload(): { specie: string; name: string; power: number
     if (!raider) { return null; }
     const stats = getCombatStats(raider);
     const basePower = stats.atk + stats.def + getPetLevel(raider) * 2;
-    const bonus = getRarityVictoryBonus(getActiveRaiderRarity());
+    const bonus = getRarityVictoryBonus(getActiveRaiderRarity(), { isShiny: isActiveRaiderShiny() });
     const power = Math.round(basePower * bonus.arenaPowerMultiplier);
     const norm = normalizePet(raider);
     return { specie: raider.specie, name: raider.name, power, sprite: norm.sprite, spriteSize: norm.spriteSize };
@@ -2724,7 +2737,7 @@ async function syncCloudTick(force = false): Promise<void> {
                 type: 'show_message',
                 text: `⚔ Raider ${flushRes.dispatchedRaid.raiderName} departed to ${flushRes.dispatchedRaid.targetName}'s garden!`,
             });
-        } else if (Date.now() >= nextAutoRaidAtMs && focused && arenaCharge?.consumeForDuel(getActiveRaiderRarity())) {
+        } else if (Date.now() >= nextAutoRaidAtMs && focused && arenaCharge?.consumeForDuel(getActiveRaiderRarity(), Date.now(), isActiveRaiderShiny())) {
             nextAutoRaidAtMs = Date.now() + (15 + Math.floor(Math.random() * 10)) * 60_000;
             saveManager.save.arenaCharge = arenaCharge.getCharge();
             saveManager.scheduleSave();
@@ -2824,7 +2837,7 @@ async function handleForceRaid(message?: any): Promise<void> {
         await lanP2P.scanLocalhostPorts();
         const targetId = typeof message?.targetId === 'string' ? message.targetId.trim() : undefined;
         const hasCodingBuff = (saveManager.save.streak?.currentStreak ?? 0) > 0 || evaluateLocalAiFocus(undefined).buffActive;
-        const critBonus = getAiCritBonusFraction();
+        const critBonus = getAiCritBonusFraction() + (getRarityVictoryBonus(getActiveRaiderRarity(), { isShiny: isActiveRaiderShiny() }).critBonusPct / 100);
         const res = await lanP2P.sendRaidToPeer(raider, targetId, { codingBuff: hasCodingBuff, critBonus });
         if (!res.ok) {
             const errTxt = `❌ ${res.error ?? 'No LAN peers found yet'}`;
@@ -3471,7 +3484,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
             return;
         }
         const cur = arenaCharge?.getCharge() ?? 0;
-        const need = getArenaChargeThreshold(getActiveRaiderRarity());
+        const need = getArenaChargeThreshold(getActiveRaiderRarity(), isActiveRaiderShiny());
         webview.postMessage({
             type: 'show_message',
             text: `⚡ Arena duels are 100% passive! Keep coding to fill Arena Charge (${cur}/${need}).`,
@@ -3506,6 +3519,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     request_trainer_card: () => handleRequestTrainerCard(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
+    request_extended_catalog: () => { sendExtendedCatalogSnapshot(); },
+    unlock_or_summon_extended: (msg: any) => handleUnlockOrSummonExtended(msg),
 };
 
 async function handleWebviewMessage(message: any): Promise<void> {
@@ -3542,11 +3557,21 @@ async function addPetCommand(): Promise<void> {
         return;
     }
 
-    const generation = await vscode.window.showQuickPick(Object.keys(Pokemons), {
+    const catalog = getExtendedCatalog();
+    const extras = buildUnlockedExtrasList(catalog, saveManager.save.unlockedExtendedSpecies ?? []);
+    const extrasLabel = `⭐ Extras (${extras.length} unlocked)`;
+    const generationOptions = [extrasLabel, ...Object.keys(Pokemons)];
+
+    const generation = await vscode.window.showQuickPick(generationOptions, {
         title: 'Select a Pokémon generation',
-        placeHolder: 'Generation',
+        placeHolder: 'Generation or Unlocked Extras',
     });
     if (generation === undefined) { return; }
+
+    if (generation === extrasLabel) {
+        await addPetFromExtrasCommand(extras, revision);
+        return;
+    }
     // Menu of selection Pokémon species, showing number of evolutions
     const pokemonItems = Pokemons[generation].map((poke, idx) =>
         new PetItem(idx, poke.name, `${poke.forms.length} Possible Evolutions`),
@@ -3625,6 +3650,143 @@ async function addPetCommand(): Promise<void> {
     noteFormOwned(formData.name);
     bumpProgress('petsSummoned');
     vscode.window.showInformationMessage(`Say hi to ${name} the ${formData.name}!`);
+}
+
+function sendExtendedCatalogSnapshot(): void {
+    if (!webview) { return; }
+    const catalog = getExtendedCatalog();
+    webview.postMessage({
+        type: 'extended_catalog',
+        species: catalog,
+        unlocked: saveManager.save.unlockedExtendedSpecies ?? [],
+        spriteCoins: saveManager.save.spriteCoins ?? 0,
+        petCount: saveManager.save.pets.length,
+        maxPokemon: saveManager.maxPokemon,
+    });
+}
+
+async function executeExtendedUnlockOrSummon(specieName: string, customName?: string): Promise<boolean> {
+    const catalog = getExtendedCatalog();
+    const res = resolveExtendedUnlockOrSummon({
+        catalog,
+        specieName,
+        customName,
+        currentSpriteCoins: saveManager.save.spriteCoins ?? 0,
+        unlockedSpecies: saveManager.save.unlockedExtendedSpecies ?? [],
+        currentPetCount: saveManager.save.pets.length,
+        maxPokemon: saveManager.maxPokemon,
+    });
+
+    if (!res.ok || !res.species || !res.baseForm || !res.pet) {
+        if (res.reason === 'garden_full') {
+            void vscode.window.showWarningMessage(
+                `Your garden is full (${saveManager.save.pets.length}/${saveManager.maxPokemon}). Increase "wpokemon.maxPokemon" in Settings or remove one first.`,
+            );
+        } else if (res.reason === 'insufficient_coins' && res.species) {
+            void vscode.window.showWarningMessage(
+                `Need ${res.species.spriteCoinCost} Sprite Coins to unlock ${res.species.name} (you have ${res.newSpriteCoins}). Win passive Arena battles to earn more!`,
+            );
+        }
+        return false;
+    }
+
+    if (res.newlyUnlocked) {
+        saveManager.save.spriteCoins = res.newSpriteCoins;
+        const unlocked = new Set(saveManager.save.unlockedExtendedSpecies ?? []);
+        unlocked.add(res.species.name);
+        saveManager.save.unlockedExtendedSpecies = [...unlocked];
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+    }
+
+    if (spriteCache) {
+        await spriteCache.ensureSpriteCached(res.baseForm.sprite, res.baseForm.pmdId);
+        sendSpriteUriOverrides();
+    }
+
+    if (!saveManager.addPet(res.pet)) {
+        void vscode.window.showWarningMessage(
+            `You can only summon up to ${saveManager.maxPokemon} Pokémon at once. Increase "wpokemon.maxPokemon" in Settings or remove one first.`,
+        );
+        return false;
+    }
+
+    loadPet(res.pet);
+    telemetry.trackPokemonAdded(res.species.name);
+    noteFormOwned(res.baseForm.name);
+    addProgress('petsAdded');
+    bumpProgress('petsSummoned');
+    evaluateAchievements();
+    refreshPokedex();
+    saveManager.scheduleSave();
+    sendExtendedCatalogSnapshot();
+
+    const verb = res.newlyUnlocked ? 'unlocked & joined' : 'joined';
+    void vscode.window.showInformationMessage(`✨ ${res.pet.name} (${res.species.name}) ${verb} your garden!`);
+    return true;
+}
+
+async function handleUnlockOrSummonExtended(msg: any): Promise<void> {
+    if (!canEditGame()) { return; }
+    const specieName = typeof msg?.specieName === 'string' ? msg.specieName : '';
+    if (!specieName) { return; }
+    const customName = typeof msg?.customName === 'string' ? msg.customName : undefined;
+    await executeExtendedUnlockOrSummon(specieName, customName);
+}
+
+async function addPetFromExtrasCommand(extras: ExtendedSpeciesEntry[], revision: number): Promise<void> {
+    type ExtrasPick = vscode.QuickPickItem & { action: 'summon' | 'unlock' | 'shop'; species?: ExtendedSpeciesEntry };
+    const picks: ExtrasPick[] = extras.map(sp => ({
+        label: `✅ ${sp.name}`,
+        description: `${sp.rarityTier.toUpperCase()} · Gen ${sp.generation}`,
+        detail: `Types: ${sp.types.join(', ')} · Free to summon (already unlocked)`,
+        action: 'summon',
+        species: sp,
+    }));
+    picks.push(
+        {
+            label: '🖼 Open Visual Extended Shop...',
+            description: 'Preview sprites, filter by type/generation/rarity',
+            action: 'shop',
+        },
+        {
+            label: '🔓 Unlock more with Sprite Coins...',
+            description: `Balance: ${saveManager.save.spriteCoins ?? 0} Sprite Coins`,
+            action: 'unlock',
+        },
+    );
+
+    const picked = await vscode.window.showQuickPick(picks, {
+        title: `⭐ Extras — Unlocked Extended Pokémon (${extras.length})`,
+        placeHolder: extras.length > 0 ? 'Select an unlocked Pokémon to summon, or unlock more' : 'No unlocked extras yet — open shop or unlock with Sprite Coins',
+        matchOnDescription: true,
+        matchOnDetail: true,
+    });
+    if (!picked) { return; }
+    if (picked.action === 'shop') {
+        sendExtendedCatalogSnapshot();
+        webview.postMessage({ type: 'open_extended_shop' });
+        return;
+    }
+    if (picked.action === 'unlock') {
+        await vscode.commands.executeCommand('wpokemon.unlockExtendedPokemon');
+        return;
+    }
+    if (!picked.species) { return; }
+
+    const defaultName = picked.species.forms[0]?.name ?? picked.species.name;
+    const customName = await vscode.window.showInputBox({
+        title: `Choose a name for your ${picked.species.name}`,
+        placeHolder: 'Name',
+        value: defaultName,
+        valueSelection: [0, defaultName.length],
+        validateInput: text => {
+            if (text === '') { return 'Please input a name for your Pokémon'; }
+            if (text.length > 20) { return 'Max 20 characters'; }
+            return null;
+        },
+    });
+    if (customName === undefined || !canEditGame() || revision !== ownershipRevision) { return; }
+    await executeExtendedUnlockOrSummon(picked.species.name, customName);
 }
 
 async function removePetCommand(): Promise<void> {
@@ -4274,6 +4436,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: winnerReward });
             } else {
                 arenaWinStreak = 0;
+                defenderSpriteCoins = awardDefeatSpriteCoins(false);
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
@@ -4283,9 +4446,10 @@ export function activate(context: vscode.ExtensionContext): void {
             const formMatch = findPokemonForm(raid.raiderSpecie);
             void ensureOpponentSpriteCached(raid.raiderSpecie);
             const defFormMatch = findPokemonForm(defenderSpecie);
+            const defConsolation = defenderSpriteCoins > 0 ? ` · +${defenderSpriteCoins} 💎` : '';
             const summary = combat.defenderWon
                 ? `🏆 ${defenderName} defeated ${raid.attackerName}'s ${raid.raiderName} (+${winnerReward}$ · +${defenderSpriteCoins} 💎)!`
-                : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName} (-${RAID_WAGER_COINS}$)!`;
+                : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName} (-${RAID_WAGER_COINS}$${defConsolation})!`;
 
             webview.postMessage({
                 type: 'incoming_raider',
@@ -4384,12 +4548,14 @@ export function activate(context: vscode.ExtensionContext): void {
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: authoritativeWager });
             } else {
                 arenaWinStreak = 0;
+                attackerSpriteCoins = awardDefeatSpriteCoins(false);
                 saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
                 webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
+            const loserConsolation = !won && attackerSpriteCoins > 0 ? ` · +${attackerSpriteCoins} 💎` : '';
             const receiptSummary = won
                 ? `🏆 Won vs ${outcome.defenderName}! +${authoritativeWager}$ · +${attackerSpriteCoins} 💎 Sprite Coins`
-                : `⚔ Lost vs ${outcome.defenderName} (-${RAID_WAGER_COINS}$${outcome.winnerSpriteCoins ? ` · Winner +${outcome.winnerSpriteCoins} 💎` : ''})`;
+                : `⚔ Lost vs ${outcome.defenderName} (-${RAID_WAGER_COINS}$${loserConsolation}${outcome.winnerSpriteCoins ? ` · Winner +${outcome.winnerSpriteCoins} 💎` : ''})`;
             if (outcome.combat && !notifiedResolvedRaidIds.has(`duel:${outcome.raidId}`) && raiderPet) {
                 trackBoundedId(notifiedResolvedRaidIds, `duel:${outcome.raidId}`);
                 const atkNorm = normalizePet(raiderPet);
@@ -4737,7 +4903,7 @@ export function activate(context: vscode.ExtensionContext): void {
         registerGameCommand('wpokemon.unlockExtendedPokemon', async () => {
             if (saveManager.save.pets.length >= saveManager.maxPokemon) {
                 void vscode.window.showWarningMessage(
-                    `Your garden is full (${saveManager.save.pets.length}/${saveManager.maxPokemon}). Store or remove a Pokémon first before adding an extended one.`,
+                    `Your garden is full (${saveManager.save.pets.length}/${saveManager.maxPokemon}). Increase "wpokemon.maxPokemon" in Settings or remove a Pokémon first.`,
                 );
                 return;
             }
@@ -4765,46 +4931,11 @@ export function activate(context: vscode.ExtensionContext): void {
                 matchOnDetail: true,
             });
             if (!picked) { return; }
-            if (!picked.isUnlocked) {
-                if (coins < picked.species.spriteCoinCost) {
-                    void vscode.window.showWarningMessage(
-                        `Need ${picked.species.spriteCoinCost} Sprite Coins to unlock ${picked.species.name} (you have ${coins}). Win passive Arena battles to earn more!`,
-                    );
-                    return;
-                }
-                saveManager.save.spriteCoins = coins - picked.species.spriteCoinCost;
-                saveManager.save.unlockedExtendedSpecies = [...unlocked, picked.species.name];
-                saveManager.scheduleSave();
-            }
-            const baseForm = picked.species.forms[0];
-            if (baseForm && spriteCache) {
-                await spriteCache.ensureSpriteCached(baseForm.sprite, baseForm.pmdId);
-                sendSpriteUriOverrides();
-            }
-            if (baseForm) {
-                const pet = {
-                    name: baseForm.name,
-                    specie: picked.species.name,
-                    generation: `generation ${picked.species.generation}`,
-                    color: 'default',
-                    form: baseForm.name,
-                    sprite: baseForm.sprite,
-                    spriteSize: baseForm.spriteSize,
-                    candyFed: 0,
-                    level: 1,
-                    xp: 0,
-                    friendship: 50,
-                    nature: 'Curious' as const,
-                    isShiny: false,
-                };
-                saveManager.save.pets.push(pet);
-                telemetry.trackPokemonAdded(picked.species.name);
-                addProgress('petsAdded');
-                evaluateAchievements();
-                saveManager.scheduleSave();
-                webview.postMessage({ type: 'add_pet', pet });
-                void vscode.window.showInformationMessage(`✨ ${picked.species.name} joined your garden!`);
-            }
+            await executeExtendedUnlockOrSummon(picked.species.name);
+        }),
+        vscode.commands.registerCommand('wpokemon.openExtendedShop', () => {
+            sendExtendedCatalogSnapshot();
+            webview.postMessage({ type: 'open_extended_shop' });
         }),
         vscode.commands.registerCommand('wpokemon.configureKeybindings', () =>
             vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'wpokemon')
