@@ -263,6 +263,13 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 - **On-Demand Extended Pokédex (`480+` families):** Generated automatically via `python3 scripts/sync_pokedex.py` (PokeAPI + PMD Sprite Collab) into `extension/media/extended-pokedex.json`, with lazy per-unlock sprite caching in `globalStorageUri/sprites/`.
 - **100% Passive `Arena Charge` & `Sprite Coins`:** Manual duel triggers are replaced by anti-spam `ArenaChargeTracker` (`0 -> 100/130/160` via Flow, passing tests, conventional commits, cleared diagnostics, and AI milestones). Rare/Legendary Raiders earn `+2` to `+3` `Sprite Coins` per victory.
 
+## What's New in `v1.13.2`
+
+- **Visual Extended Pokédex Shop (`0 KB` VSIX Overhead):** New in-webview `Extended Shop (💎)` modal with search by name, filters by type/rarity/generation/unlocked, lazy-loaded PMDCollab sprite previews, and 1-click unlock/summon.
+- **Instant Extended Summon & Wallet Sync:** Fixed `wpokemon.unlockExtendedPokemon` so unlocked Pokémon spawn immediately via `loadPet()` (`spawn_pet`) and deduct/sync `sprite_coins` in the Wallet Toggler HUD without reloading VS Code.
+- **`⭐ Extras` Category in `+` (`Add Pokémon`):** Clicking `+` now lists all unlocked extended species under `⭐ Extras` for free re-summoning with custom names, plus quick links to the Visual Shop and Sprite Coin unlocker.
+- **Upgraded Arena Rarity & Shiny Tier Table:** Rebalanced Arena Charge thresholds (`90` Epic Shiny Legendary · `95` Legendary/Shiny · `100` standard), combat multipliers (`1.00x` -> `1.60x`), Boss multipliers (`1.00x` -> `2.25x`), extra crit chance (`+2%` -> `+15%`), victory Sprite Coins (`+1` -> `+8` 💎), and defeat consolation coins (`+1`–`+2` 💎 for Rare/Legendary/Shiny).
+
 ## What's New in `v1.13.1`
 
 - **Zero-Loss LAN P2P Sprite Coins & Receipts:** `sendRaidToPeer()` now prioritizes direct `/raid` HTTP delivery even when the LAN Hub (`47835`) is active, settling gold and Sprite Coins immediately on both peers. When falling back to the Hub, outcomes are indexed by persistent `trainerId` so rewards survive VS Code reloads/restarts, guarded by `raidId` idempotency and paired with dual-sided receipts (`+wager$ · +N 💎 Sprite Coins`).
@@ -271,7 +278,7 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 
 - **Deterministic Synced Arena Duels & Visual Polish:** Combat outcomes use a shared `raidId` seed (`createSeededRng`) so attacker and defender always witness the exact same rounds, weather, winner, and coin payout (`+wager` / `-500$`). Duels feature a `VS` elemental/weather banner, attack dash, hit knockback, micro screen-shake on `CRIT`/`ULTIMATE`, and `KO` finisher.
 - **Full-World Farm Navigation (`Game.worldSize` & Binary Min-Heap A*):** Pokémon and moved houses/decorations roam across the entire farm (`windowSizeScaled + maxCamera` + zoom bounds) with `O(log N)` A* pathfinding, solid water borders for non-Water types, clearance around fences/lamps, free movement through vegetation (`DECOR_PLANTS`, trees, shrubs), and persistent `Throw Poké Ball` fetching.
-- **Roaming Shiny Legendary Wild Encounters (`15%`):** Wild spawns now include a `15%` chance for an Epic Shiny Legendary (`Mewtwo`, `Rayquaza`, `Lugia`, etc.) to stroll through the garden; failed catches or clicks drop gold while `Prismatic` (`1/128`), `Master` (`1/256`), and `Poké` (`1/512`) balls offer real capture odds.
+- **Roaming Shiny Legendary Wild Encounters (`85%`):** Wild spawns now include an `85%` chance for an Epic Shiny Legendary (`Mewtwo`, `Rayquaza`, `Lugia`, etc.) to stroll through the garden; failed catches or clicks drop gold while `Prismatic` (`1.5%`), `Master` (`0.65%`), and `Poké` (`0.2%`) balls offer real capture odds. Normal wild Pokémon always capture at `100%` as their own species.
 - **UI & Garden Polish:** Sprite Coins counter inside the top wallet bar, responsive wrapping HUD, static fences, preserved lateral Pond tiles, manual Pokémon drag & drop, and gated ambient sparkles (`enableSparkles: false`).
 
 ## What's New in `v1.11.0`
