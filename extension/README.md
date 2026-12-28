@@ -32,7 +32,7 @@
 
 ### Feature Walkthroughs
 
-| Stealth Mode &amp; Zero Focus Steal | 200 Commits &amp; AI Token Auto-Duels |
+| Stealth Mode &amp; Zero Focus Steal | Passive Arena Charge &amp; AI Token Milestones |
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/stealth-mode-demo.gif" alt="Stealth Mode Demo" width="420" /> | <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/ai-milestones-demo.gif" alt="AI Token & Commit Milestones Demo" width="420" /> |
 
@@ -124,6 +124,22 @@ For bug reports, feature requests, or contributions, please use the official rep
 - **Visual Extended Shop (`Actions -> Extended Shop (💎)` or `wPokemon: Open Visual Extended Pokédex Shop`):** Browse **480+** extended Pokémon families with live search by name, filters by **Type**, **Rarity**, **Generation**, and **Unlocked (`✅`)**, plus lazy-loaded PMDCollab sprite previews (`0 KB` added to the `.vsix`).
 - **Unlock Once with Sprite Coins, Summon Anytime via `⭐ Extras`:** Purchasing an extended species deducts its **Sprite Coin** cost once and permanently unlocks it in your save. Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker so you can re-summon any unlocked species with a custom nickname for free.
 - **On-Demand Sprite Caching:** Full walking spritesheets are downloaded lazily into `globalStorageUri/sprites/` on first unlock or battle encounter and work offline afterwards.
+
+## How Passive Arena Charge Works (`90–100` pts · ~15–25 min)
+
+You **do not** need 200 commits to battle. Every coding and quality action passively fills your **Arena Charge** (`90` pts for 👑 Epic Shiny Legendary, `95` pts for Legendary/Shiny, `100` pts standard), launching a duel automatically every **15–25 minutes** of real work (with a 15-minute global cooldown):
+
+| Coding / Quality Action | Arena Charge | Cooldown |
+|---|---|---|
+| **Flow coding streak** (`flow`) | **`+8`** | 55s |
+| **Git commit** (`commit`) | **`+20`** | 5 min |
+| **Git push** (`push`) | **`+15`** | 15 min |
+| **VS Code build/test task** (`task`) | **`+25`** | 5 min |
+| **Local AI agent milestone** (`ai`, Claude/Codex/Gemini) | **`+25`** | 60s |
+| **Pre-commit pass** (`wpipe_precommit_pass`) | **`+25`** | 5 min |
+| **Pylint `>= 9.3`** (`wpipe_lint_pass`) | **`+30`** | 5 min |
+| **Clean refactor (`<= 200` lines)** (`wpipe_clean_refactor`) | **`+35`** | 60s |
+| **Pytest `> 80%` coverage** (`wpipe_coverage_pass`) | **`+40`** | 5 min |
 
 ## Arena Rarity, Shiny & Epic Legendary Bonus Table
 
@@ -243,6 +259,10 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Memory** | Minimal - sprite sheets are shared, no persistent connections or file watchers. |
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
+
+## What's New in `v1.13.5`
+
+- **Clear Passive Arena Charge Documentation:** Replaced the outdated `200 Commits` reference with a full breakdown of `Arena Charge` points (`+8` Flow to `+40` coverage) and updated `wpokemon.autoDuelCommitThreshold` default from `200` to `15`.
 
 ## What's New in `v1.13.4`
 
