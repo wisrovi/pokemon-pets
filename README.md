@@ -263,6 +263,22 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 - **Visual Extended Shop (`480+` families, `0 KB` VSIX Overhead):** Open **`Extended Shop (💎)`** from Actions (or click the **Sprite Coins** orb in the top HUD) to search by name, filter by Type, Rarity, Generation, or Unlocked (`✅`), preview lazy-loaded PMDCollab sprites, see **`In Garden ×N`** badges, and unlock/summon in 1 click.
 - **Free Re-Summoning via `⭐ Extras`:** Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker to re-summon any unlocked extended species with a custom nickname for free.
 
+## How Passive Arena Charge Works (`90–100` pts · ~15–25 min)
+
+You **do not** need 200 commits to battle. Every coding and quality action passively fills your **Arena Charge** (`90` pts for 👑 Epic Shiny Legendary, `95` pts for Legendary/Shiny, `100` pts standard), launching a duel automatically every **15–25 minutes** of real work (with a 15-minute global cooldown):
+
+| Coding / Quality Action | Arena Charge | Cooldown |
+|---|---|---|
+| **Flow coding streak** (`flow`) | **`+8`** | 55s |
+| **Git commit** (`commit`) | **`+20`** | 5 min |
+| **Git push** (`push`) | **`+15`** | 15 min |
+| **VS Code build/test task** (`task`) | **`+25`** | 5 min |
+| **Local AI agent milestone** (`ai`, Claude/Codex/Gemini) | **`+25`** | 60s |
+| **Pre-commit pass** (`wpipe_precommit_pass`) | **`+25`** | 5 min |
+| **Pylint `>= 9.3`** (`wpipe_lint_pass`) | **`+30`** | 5 min |
+| **Clean refactor (`<= 200` lines)** (`wpipe_clean_refactor`) | **`+35`** | 60s |
+| **Pytest `> 80%` coverage** (`wpipe_coverage_pass`) | **`+40`** | 5 min |
+
 ## Arena Rarity, Shiny & Epic Legendary Bonus Table
 
 | Leader Tier | Arena Power | Weekly Boss Damage | Extra Crit | Victory Sprite Coins | Defeat Consolation | Arena Charge Required |
@@ -274,6 +290,10 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
 | **`legendary`** *(normal)* | `1.40x` | `1.80x` | `+10%` | **`+6` 💎** | **`+1` 💎** | `95` |
 | **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
 | **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
+
+## What's New in `v1.13.5`
+
+- **Clear Passive Arena Charge Documentation:** Replaced the outdated `200 Commits` reference with a full breakdown of `Arena Charge` points (`+8` Flow to `+40` coverage) and updated `wpokemon.autoDuelCommitThreshold` default from `200` to `15`.
 
 ## What's New in `v1.13.4`
 
