@@ -114,14 +114,14 @@ export const EPIC_LEGENDARY_SPECIES = [
 
 /**
  * Computes epic Shiny capture probability by Poké Ball tier:
- * - poke / great / ultra: 1 / 512
- * - master: 1 / 256
- * - prismatic: 1 / 128
+ * - poke / great / ultra: 0.2% (0.002)
+ * - master: 0.65% (0.0065)
+ * - prismatic: 1.5% (0.015)
  */
 export function getEpicShinyProbability(ballType: BallTier): number {
-    if (ballType === 'prismatic') { return 1 / 128; }
-    if (ballType === 'master') { return 1 / 256; }
-    return 1 / 512;
+    if (ballType === 'prismatic') { return 0.015; }
+    if (ballType === 'master') { return 0.0065; }
+    return 0.002;
 }
 
 /**
