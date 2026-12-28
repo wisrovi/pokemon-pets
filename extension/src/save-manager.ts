@@ -464,6 +464,30 @@ export class SaveManager {
                 updated = true;
             }
         }
+        if (this.save.virtualFence === undefined) {
+            this.save.virtualFence = null;
+        } else if (this.save.virtualFence !== null) {
+            const vf = this.save.virtualFence as Partial<{ x: number; y: number; w: number; h: number }>;
+            const valid = typeof vf === 'object'
+                && Number.isFinite(vf.x) && Number.isFinite(vf.y)
+                && Number.isFinite(vf.w) && Number.isFinite(vf.h)
+                && Number(vf.w) >= 32 && Number(vf.h) >= 32;
+            if (!valid) {
+                this.save.virtualFence = null;
+                updated = true;
+            } else {
+                const norm = {
+                    x: Math.max(0, Math.round(Number(vf.x))),
+                    y: Math.max(0, Math.round(Number(vf.y))),
+                    w: Math.max(32, Math.round(Number(vf.w))),
+                    h: Math.max(32, Math.round(Number(vf.h))),
+                };
+                if (norm.x !== vf.x || norm.y !== vf.y || norm.w !== vf.w || norm.h !== vf.h) {
+                    this.save.virtualFence = norm;
+                    updated = true;
+                }
+            }
+        }
         return updated;
     }
 
