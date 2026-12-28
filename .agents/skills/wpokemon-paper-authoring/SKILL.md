@@ -16,9 +16,12 @@ Defines the mandatory workflow to author, benchmark, compile, and mirror IEEE do
 - **Verified Bibliography:** Every entry in `references.bib` MUST be a real publication with verified authors, title, venue, year, and DOI/ISBN. Every BibTeX key MUST be cited in `main.tex` and `main.md`.
 
 ## Document & Layout Standard
-- **Format:** `\documentclass[conference]{IEEEtran}`, 3–6 pages double-column, `\raggedbottom`, `microtype`, `cleveref`, `booktabs`.
+- **Format:** `\documentclass[conference]{IEEEtran}`, 3–6 pages double-column (target **4–6 pages**), `\raggedbottom`, `microtype`, `cleveref`, `booktabs`.
+- **Research Questions & External Baselines:** Frame each paper around 2–3 explicit Research Questions (`RQ1–RQ3`) evaluated against real, reproducible external baselines measured on the same host (not isolated self-only numbers).
+- **Statistical Rigor ($N \ge 30$):** Report multi-run distributions (`p50`, `p95`, `p99`, mean, std dev) from `evidencias/*.json` rather than single-shot point estimates.
 - **13 Canonical Sections:** Abstract & Keywords, Author Info, Introduction, Related Work, Proposed Architecture/Methodology, Experimental Setup, Results & Discussion (including an empirical **Ablation Study** and **Threats to Validity**), Data & Code Availability (`https://github.com/wisrovi/pokemon-pets`, Dual Licensing PolyForm Noncommercial / AGPLv3), Broader Impact / Ethics, Conclusion & Future Work, Acknowledgment, References (`IEEEtran`).
-- **Vector Figures Only:** Generate `.pdf` charts/diagrams with Python `matplotlib` in `en/figures/` and `es/figures/`. Always use single-column `\begin{figure}[htbp]` (NEVER `\begin{figure*}`) and `\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{...}`.
+- **3-Tier Vector Figures Only:** Combine clean architecture/dataflow diagrams, empirical `matplotlib` charts generated directly from `evidencias/*.json` (boxplots/error bars/CDFs), and high-resolution single-column system captures converted to `.pdf` in `en/figures/` and `es/figures/`. Always use single-column `\begin{figure}[htbp]` (NEVER `\begin{figure*}`) and `\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{...}`.
+- **Formalization & Micro-Listings:** Include concise formal definitions (threat models, invariants, or pre-condition contracts) and short real code listings where appropriate.
 - **Zero Overflow:** Wrap wide tables with `\setlength{\tabcolsep}{3.5pt}\footnotesize` or `\resizebox{\columnwidth}{!}{...}`, and break long `\texttt{...}` paths with `\allowbreak`. Verify `grep -n "Overfull" main.log` returns 0 matches.
 - **Anti-AI Voice:** High sentence-length burstiness, active voice, raw measurements over adjectives, zero LLM buzzwords ("delve", "tapestry", "realm", "paramount", "transformative", excessive "furthermore").
 
