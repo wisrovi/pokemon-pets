@@ -309,7 +309,24 @@ Add it to your MCP client configuration:
 
 - **`get_productivity_status()`**: Returns Season Rank, Bug Hunter Streak, Arena/Gym/Boss charges, and weekly quality counters.
 - **`record_quality_gate(gate, detail="")`**: Records `docker_coverage_80` (`+25`), `tdd_green` (`+25`), `pylint_93` (`+20`), or `pre_commit_pass` (`+20`) to charge Boss Raid 2.0.
+- **`record_agent_activity(agent_name, action_type, tokens_used, detail)`**: Credits AI agent turns, edits, test passes, and commits automatically into Arena/Gym/Boss charges.
 - **`get_pomodoro_summary()`**: Returns completed Pomodoro sessions, breaks respected, and active readiness.
+
+## Boss Raid 2.0 — 100% Passive Quality-Driven Boss Battles
+
+Boss Raid 2.0 is designed so you **never stop coding to fight**:
+
+1. **Build the `⚡ Boss Portal` (`5,000G`)**: Purchase and place `Actions → ⚡ Build Boss Portal (5,000$)` in your garden (movable & sellable in Build Mode). Without the Portal, no Pokémon can deploy against the Boss.
+2. **Assign Your `⚡ Boss Slayer` Vanguard (1–3 Pokémon)**: Open any Pokémon's menu and click `⚡` (`#petHudBossSlayerBtn`). Combat roles are strictly mutually exclusive (`★` Arena Leader, `🛡` Gym Defender, `⚡` Boss Slayer).
+3. **Passive Quality-Only Charging (Zero Commit/Save Farming)**: Routine commits and file saves give **`0`** Boss Charge. Your Boss battery charges **only** from verified engineering quality & deep focus:
+   - Docker test suite `> 80%` coverage: **`+25%`**
+   - Clean TDD cycle / verified green tests: **`+25%`**
+   - `pylint >= 9.3`: **`+20%`**
+   - `pre-commit` pass: **`+20%`**
+   - Completed Smart Pomodoro + respected break: **`+15%`**
+4. **Live Regen, Overheal & Zero-Distraction Hover-to-Inspect**:
+   - While a Boss fight is active, passing additional QA gates triggers **Quality Chain (`1.25×` / `1.5×` DMG)**, **Overheal Shield (`125%` Max HP)**, **Quality Shield (`-50%` Boss counter-pulse damage)**, and **Vanguard Relay** auto-swap.
+   - Hover over the top-right **`⚡` micro-badge** to see your ready Slayers and inspect the Boss **resting (`zZz`) or fighting live** in an ultra-stealthy top-right native overlay (`wpokemon.bossOverlayOpacity`, default `0.18`). Moving the cursor away hides it immediately.
 
 ## What's New in `v1.16.3`
 
