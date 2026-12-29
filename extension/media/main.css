@@ -1866,12 +1866,12 @@ body.cinema-mode #hoverInfoPill {
     border-top: 1px solid rgba(148, 163, 184, 0.25);
 }
 
-/* Stealth IDE-camouflage Gym PvP card (bottom-right, low opacity by default) */
+/* Stealth IDE-camouflage Gym PvP card (bottom-right above HUD, low opacity by default) */
 .gymStealthArenaCard {
     position: fixed;
     right: 8px;
-    bottom: 8px;
-    z-index: 45;
+    bottom: 78px;
+    z-index: 120;
     width: 240px;
     max-width: calc(100vw - 16px);
     padding: 6px 8px;
