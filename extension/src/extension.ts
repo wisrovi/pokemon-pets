@@ -34,7 +34,7 @@ function getWebviewPreferences() {
         enableSparkles: cfg.get<boolean>('enableSparkles', false),
         enableAmbientCritters: cfg.get<boolean>('enableAmbientCritters', true),
         deepWorkLock: cfg.get<boolean>('deepWorkLock', true),
-        followCursorMode: cfg.get<string>('followCursorMode', 'off'),
+        followCursorMode: cfg.get<string>('followCursorMode', 'chase'),
     };
 }
 
@@ -3230,7 +3230,7 @@ function postBossRaidState(): void {
         slayers,
         slayersCount: slayers.length,
         hasPortal,
-        active: slayers.length > 0 || bossCharge > 0 || hasPortal,
+        active: saveManager.save.pets.length > 0 || slayers.length > 0 || bossCharge > 0 || hasPortal,
     });
 }
 
