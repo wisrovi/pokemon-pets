@@ -302,7 +302,7 @@
                 "wpokemon.followCursorMode": {
                     "type": "string",
                     "enum": ["off", "chase", "ride"],
-                    "default": "off",
+                    "default": "chase",
                     "description": "Inside the garden canvas, let your selected Pokémon softly follow ('chase') or ride alongside ('ride' at +12px) your cursor."
                 },
                 "wpokemon.desktopCompanion": {
