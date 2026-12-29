@@ -1,5 +1,12 @@
 # Change Log
 
+## [v2.0.2] - El Sendero (2D Living Desk Companion) & 1-Click Item Equip
+
+- **El Sendero (2D Living Companion in `arena-native`)**: Replaced straight-line 1D pacing with a 2D depth strip (`~108px`), random `(x, y)` waypoints, 4-direction animations (`dirDown` looking at you on pauses/cursor proximity, `dirUp`, lateral profile), fading footprints, and typing-speed attenuation.
+- **Living Trail Props**: Added green berry bushes with **8–15 red berries** (eaten one by one every **3–8s**), puddles (`Splash!`), swaying wildflowers (`Sniff...` / `Achoo!`), rocks & logs (jump, dodge, or perch `Lookout!`), butterflies, and drifting cloud shadows.
+- **NPC Encounters & Friendly Team Visits**: `5%` chance of a stealthy `10–15s` wild NPC duel (`200%` power advantage → `+5G` / `+10 XP`), and `15%` chance of a `4s` friendly visit from a teammate's Pokémon (`+10G` daily gift) logged in your **Trail Log**.
+- **1-Click `🎒 Equip` in `#petHud`**: Added an instant equip/evolution stone picker directly inside the Pokémon menu (`equip_item_direct`), without having to chase moving pets across the garden.
+
 ## [v2.0.1] - Boss Portal Drag/Render Fix, House Menus, Desktop Companion & Agent MCP Bridge
 
 - **Boss Portal Drag & Render Fix**: Added dedicated `BossPortalObject` (`32×36 px` pixel-art portal) with `ignoreWalls: true` drag-to-move and sell support in Build Mode (`move_boss_portal` / `remove_boss_portal`).
