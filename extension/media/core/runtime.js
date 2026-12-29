@@ -1103,6 +1103,18 @@ class PokemonGymObject extends GameObject {
         ctx.textAlign = 'center';
         ctx.fillText(`GYM ${this.#level}`, x + 20, y);
         ctx.textAlign = 'left';
+
+        // Subtle pixel battery icon when Gym PvP charge is at 100%
+        const gcs = (typeof Game !== 'undefined' && Game.gymChargeState) ? Game.gymChargeState : null;
+        if (gcs && gcs.ready && this.#assignedPets.length > 0) {
+            const bx = x + 14;
+            const by = y - 13;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.fillRect(bx - 1, by - 1, 13, 7);
+            ctx.fillStyle = gcs.waiting ? 'rgba(250, 204, 21, 0.85)' : 'rgba(74, 222, 128, 0.82)';
+            ctx.fillRect(bx, by, 10, 5);
+            ctx.fillRect(bx + 10, by + 1, 1, 3);
+        }
     }
 
 }
@@ -1969,6 +1981,7 @@ class Game {
     static get contextAlphaTest() { return this.#contextAlphaTest; }
 
     static isArenaMode = false;
+    static gymChargeState = { charge: 0, percent: 0, ready: false, waiting: false, autoAccept: false, history: [] };
     static setArenaMode(val) { this.isArenaMode = Boolean(val); }
 
     /**
