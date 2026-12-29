@@ -76,6 +76,17 @@ class DecorationPreset {
         },
     };
 
+    static BUILDINGS = {
+        BOSS_PORTAL: {
+            name: 'Boss Raid Portal',
+            size: new Vec2(16, 32),
+            spriteOffset: new Vec2(0, 656),
+            price: 5000,
+            quickAction: 'boss_portal',
+            isBossPortal: true,
+        },
+    };
+
     static QUICK_ACCESS = {
     OBJECT_01: { name: 'PC', size: new Vec2(16, 32), spriteOffset: new Vec2(0, 656), price: 0, quickAction: 'pokedex' },
     OBJECT_02: { name: 'Pokeball', size: new Vec2(16, 16), spriteOffset: new Vec2(16, 672), price: 0, quickAction: 'throw_ball' },
