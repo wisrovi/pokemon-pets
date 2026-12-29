@@ -94,6 +94,7 @@ const DECOR_PLANTS_NAME_FIXES: Readonly<Record<string, string>> = {
 export class SaveManager {
     private readonly storageFolder: string;
     private readonly savePath: string;
+    private readonly walletPath: string;
     public save: Save;
     public maxPokemon: number = DEFAULT_MAX_POKEMONS;
 
@@ -112,12 +113,18 @@ export class SaveManager {
     constructor(storageFolder: string) {
         this.storageFolder = storageFolder;
         this.savePath = path.join(storageFolder, 'save.json');
+        this.walletPath = path.join(storageFolder, 'wpokemon-wallet.json');
         this.save = new Save();
     }
 
     /** Returns the full path to the save.json file. */
     public getSavePath(): string {
         return this.savePath;
+    }
+
+    /** Returns the full path to the independent wpokemon-wallet.json file. */
+    public getWalletPath(): string {
+        return this.walletPath;
     }
 
     /** Loads a local save, then recovery copies, then legacy/synced data. */
@@ -130,6 +137,7 @@ export class SaveManager {
             fs.mkdirSync(this.storageFolder, { recursive: true });
             let saveUpdated = this.readSaveFromDisk(syncedBackup);
             saveUpdated = this.validateSave() || saveUpdated;
+            saveUpdated = this.reconcileWalletOnLoad() || saveUpdated;
 
             // Keep the untouched original before any migration/repair or recovery.
             if (!this.readOnly && saveUpdated && this.diskSnapshot !== null && this.diskSnapshot !== undefined) {
@@ -828,6 +836,7 @@ export class SaveManager {
                 }
             }
             if (current !== json) { this.atomicWrite(this.savePath, json); }
+            this.writeWalletToDisk();
             this.diskSnapshot = json;
             this.dirty = false;
             this.lastError = undefined;
@@ -838,6 +847,112 @@ export class SaveManager {
         } finally {
             try { guard.release(); } catch (err) { log('Could not release save guard:', err); }
         }
+    }
+
+    /**
+     * Reads the independent wpokemon-wallet.json vault if present and valid.
+     * Returns null when missing or unreadable.
+     */
+    private readWalletFromDisk(): {
+        spriteCoins: number;
+        unlockedExtendedSpecies: string[];
+        raidStars: number;
+        defenseMedals: number;
+    } | null {
+        const raw = readOptional(this.walletPath);
+        if (raw === null) { return null; }
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            if (!isPlainObject(parsed)) { return null; }
+            const unlocked = Array.isArray(parsed.unlockedExtendedSpecies)
+                ? Array.from(new Set(parsed.unlockedExtendedSpecies.filter((s): s is string => typeof s === 'string' && s.length > 0)))
+                : [];
+            return {
+                spriteCoins: toNonNegativeInt(parsed.spriteCoins),
+                unlockedExtendedSpecies: unlocked,
+                raidStars: toNonNegativeInt(parsed.raidStars),
+                defenseMedals: toNonNegativeInt(parsed.defenseMedals),
+            };
+        } catch (err) {
+            log('Failed to read wpokemon-wallet.json:', err);
+            return null;
+        }
+    }
+
+    /**
+     * Persists wPokemon-exclusive economy & unlock fields to wpokemon-wallet.json
+     * so legacy imports or save.json resets never wipe Sprite Coins or purchases.
+     */
+    private writeWalletToDisk(): void {
+        if (this.readOnly) { return; }
+        const existing = this.readWalletFromDisk();
+        const nextCoins = toNonNegativeInt(this.save.spriteCoins);
+        const nextSpecies = Array.from(new Set(
+            (this.save.unlockedExtendedSpecies ?? []).filter((s): s is string => typeof s === 'string' && s.length > 0),
+        ));
+        const nextRaidStars = toNonNegativeInt(this.save.raidStars);
+        const nextDefenseMedals = toNonNegativeInt(this.save.defenseMedals);
+        if (!existing && nextCoins === 0 && nextSpecies.length === 0 && nextRaidStars === 0 && nextDefenseMedals === 0) {
+            return;
+        }
+        if (existing
+            && existing.spriteCoins === nextCoins
+            && existing.raidStars === nextRaidStars
+            && existing.defenseMedals === nextDefenseMedals
+            && existing.unlockedExtendedSpecies.length === nextSpecies.length
+            && existing.unlockedExtendedSpecies.every((s, i) => s === nextSpecies[i])) {
+            return;
+        }
+        const payload = {
+            spriteCoins: nextCoins,
+            unlockedExtendedSpecies: nextSpecies,
+            raidStars: nextRaidStars,
+            defenseMedals: nextDefenseMedals,
+            updatedAt: new Date().toISOString(),
+        };
+        try {
+            this.atomicWrite(this.walletPath, JSON.stringify(payload, null, 2));
+        } catch (err) {
+            log('Failed to write wpokemon-wallet.json:', err);
+        }
+    }
+
+    /**
+     * Reconciles save.json with wpokemon-wallet.json on load so replacing save.json
+     * (e.g. via legacy import or backup restore) preserves Sprite Coins & purchases.
+     */
+    private reconcileWalletOnLoad(): boolean {
+        const wallet = this.readWalletFromDisk();
+        if (!wallet) {
+            this.writeWalletToDisk();
+            return false;
+        }
+        let updated = false;
+        const currentCoins = toNonNegativeInt(this.save.spriteCoins);
+        if (wallet.spriteCoins > currentCoins) {
+            this.save.spriteCoins = wallet.spriteCoins;
+            updated = true;
+        }
+        const currentSpecies = (this.save.unlockedExtendedSpecies ?? []).filter((s): s is string => typeof s === 'string' && s.length > 0);
+        const mergedSpecies = Array.from(new Set([...wallet.unlockedExtendedSpecies, ...currentSpecies]));
+        if (mergedSpecies.length !== currentSpecies.length || mergedSpecies.some((s, i) => s !== currentSpecies[i])) {
+            this.save.unlockedExtendedSpecies = mergedSpecies;
+            updated = true;
+        }
+        const currentRaidStars = toNonNegativeInt(this.save.raidStars);
+        if (wallet.raidStars > currentRaidStars) {
+            this.save.raidStars = wallet.raidStars;
+            updated = true;
+        }
+        const currentDefenseMedals = toNonNegativeInt(this.save.defenseMedals);
+        if (wallet.defenseMedals > currentDefenseMedals) {
+            this.save.defenseMedals = wallet.defenseMedals;
+            updated = true;
+        }
+        if (!updated) {
+            this.writeWalletToDisk();
+        }
+        return updated;
     }
 
     /**
