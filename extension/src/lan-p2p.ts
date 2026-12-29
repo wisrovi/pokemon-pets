@@ -4,6 +4,18 @@ import * as dgram from 'node:dgram';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import type { GymFighterSnapshot, GymPvpBattleResult } from './gym';
+import { getMondayWeekKey, getWeeklyBossForDate } from './boss-raid';
+
+export type LanBossState = {
+    weekKey: string;
+    specie: string;
+    name: string;
+    hp: number;
+    maxHp: number;
+    defeatedCount: number;
+    lastHitBy?: string;
+    updatedAt: number;
+};
 
 export const LAN_MULTICAST_ADDR = '239.255.77.77';
 export const LAN_MULTICAST_PORT = 47821;
@@ -156,6 +168,8 @@ export class LanP2PService {
     private readonly hubRaidQueue = new Map<string, LanIncomingRaid[]>();
     private readonly hubOutcomeQueue = new Map<string, LanRaidOutcome[]>();
     private readonly hubOutcomeByTrainer = new Map<string, LanRaidOutcome[]>();
+    private readonly hubBosses = new Map<string, LanBossState>();
+    private syncedBoss?: LanBossState;
     private readonly peers = new Map<string, LanPeer>();
 
     constructor(
@@ -167,6 +181,68 @@ export class LanP2PService {
 
     public getPort(): number {
         return this.listenPort;
+    }
+
+    public getSyncedBoss(nowMs = Date.now()): LanBossState | undefined {
+        const weekKey = getMondayWeekKey(nowMs);
+        if (this.syncedBoss && this.syncedBoss.weekKey === weekKey) {
+            return this.syncedBoss;
+        }
+        const team = this.getIdentity().teamCode.trim().toUpperCase() || 'LAN';
+        return this.hubBosses.get(`${team}:${weekKey}`);
+    }
+
+    public async reportLanBossDamage(damage: number, attackerName: string, baseHp = 1000): Promise<LanBossState | undefined> {
+        const id = this.getIdentity();
+        const team = id.teamCode.trim().toUpperCase() || 'LAN';
+        if (this.activeHubUrl) {
+            try {
+                const parsed = new URL(this.activeHubUrl);
+                const resp = await this.postJson<{ ok?: boolean; boss?: LanBossState }>(
+                    parsed.hostname,
+                    Number(parsed.port),
+                    '/hub/boss/damage',
+                    JSON.stringify({ teamCode: team, damage, attackerName, baseHp }),
+                );
+                if (resp?.boss) {
+                    this.syncedBoss = resp.boss;
+                    return resp.boss;
+                }
+            } catch { /* fallback below */ }
+        }
+        const boss = this.getOrInitHubBoss(team, Date.now(), baseHp);
+        if (damage > 0) {
+            boss.hp -= Math.round(damage);
+            if (boss.hp <= 0) {
+                boss.defeatedCount += 1;
+                boss.hp = boss.maxHp;
+            }
+            boss.lastHitBy = attackerName;
+            boss.updatedAt = Date.now();
+        }
+        this.syncedBoss = boss;
+        return boss;
+    }
+
+    private getOrInitHubBoss(team: string, nowMs: number, baseHp = 1000): LanBossState {
+        const weekKey = getMondayWeekKey(nowMs);
+        const key = `${team}:${weekKey}`;
+        let boss = this.hubBosses.get(key);
+        if (!boss) {
+            const tpl = getWeeklyBossForDate(nowMs, team);
+            const maxHp = Math.max(500, Math.min(5000, baseHp || tpl.maxHp));
+            boss = {
+                weekKey,
+                specie: tpl.specie,
+                name: tpl.name,
+                hp: maxHp,
+                maxHp,
+                defeatedCount: 0,
+                updatedAt: nowMs,
+            };
+            this.hubBosses.set(key, boss);
+        }
+        return boss;
     }
 
     public async start(enableMulticast = true): Promise<number> {
@@ -320,8 +396,30 @@ export class LanP2PService {
                     outcomes.push(o);
                 }
             }
+            const boss = this.getOrInitHubBoss(team || 'LAN', nowMs, Number(body.baseHp) || 1000);
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ peers, raids, outcomes }));
+            res.end(JSON.stringify({ peers, raids, outcomes, boss }));
+            return;
+        }
+
+        if (req.method === 'POST' && req.url === '/hub/boss/damage') {
+            const team = String(body.teamCode ?? '').trim().toUpperCase() || 'LAN';
+            const damage = Math.max(0, Math.round(Number(body.damage ?? 0)));
+            const attacker = String(body.attackerName ?? 'Trainer').slice(0, 32);
+            const baseHp = Math.max(500, Math.min(5000, Math.round(Number(body.baseHp ?? 1000))));
+            const nowMs = Date.now();
+            const boss = this.getOrInitHubBoss(team, nowMs, baseHp);
+            if (damage > 0) {
+                boss.hp -= damage;
+                if (boss.hp <= 0) {
+                    boss.defeatedCount += 1;
+                    boss.hp = boss.maxHp;
+                }
+                boss.lastHitBy = attacker;
+                boss.updatedAt = nowMs;
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, boss }));
             return;
         }
 
@@ -368,7 +466,7 @@ export class LanP2PService {
         if (!id.teamCode) { return; }
         try {
             const parsed = new URL(this.activeHubUrl);
-            const resp = await this.postJson<{ peers?: LanPeer[]; raids?: LanIncomingRaid[]; outcomes?: LanRaidOutcome[] }>(
+            const resp = await this.postJson<{ peers?: LanPeer[]; raids?: LanIncomingRaid[]; outcomes?: LanRaidOutcome[]; boss?: LanBossState }>(
                 parsed.hostname,
                 Number(parsed.port),
                 '/hub/sync',
@@ -386,6 +484,9 @@ export class LanP2PService {
                 }),
             );
             if (!resp) { return; }
+            if (resp.boss && resp.boss.weekKey) {
+                this.syncedBoss = resp.boss;
+            }
             const nowMs = Date.now();
             for (const p of resp.peers ?? []) {
                 if (p.instanceId !== this.instanceId) {
