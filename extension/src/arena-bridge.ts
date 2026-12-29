@@ -428,6 +428,8 @@ export async function sendNativeCompanionUpdate(
         specie: string;
         edge?: 'bottom' | 'top' | 'right';
         opacity?: number;
+        size?: number;
+        speed?: number;
         cursorGhostPx?: number;
         stealthDoor?: 'none' | 'arena' | 'gym';
         pomodoroBubble?: string;
