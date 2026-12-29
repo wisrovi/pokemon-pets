@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     buildUnlockedExtrasList,
+    executeGoldToSpriteCoinExchange,
+    getGoldExchangeQuote,
     resolveExtendedUnlockOrSummon,
     sortExtendedCatalogByRarity,
     type ExtendedSpeciesEntry,
@@ -138,5 +140,50 @@ describe('extended-shop', () => {
         ];
         const sorted = sortExtendedCatalogByRarity(mixed);
         expect(sorted.map(s => s.rarityTier)).toEqual(['common', 'uncommon', 'rare', 'legendary']);
+    });
+
+    /**
+     * Validates the tiered Gold -> Sprite Coin exchange (10K/25K/50K/100K/150K),
+     * 80% newcomer discount on the first 3 lifetime purchases, 5/day cap, and daily reset.
+     */
+    it('enforces tiered Gold -> Sprite Coin prices, 80% newcomer discount (first 3), and 5/day limit', () => {
+        const today = '2026-12-29';
+        let gold = 500_000;
+        let coins = 0;
+        let state: { date: string; dailyCount: number; lifetimeCount: number } | undefined;
+
+        // First 3 lifetime purchases get 80% off: 2,000 / 5,000 / 10,000
+        const expectedPrices = [2_000, 5_000, 10_000, 100_000, 150_000];
+        for (let i = 0; i < 5; i++) {
+            const res = executeGoldToSpriteCoinExchange({
+                currentGold: gold,
+                currentSpriteCoins: coins,
+                state,
+                todayKey: today,
+            });
+            expect(res.ok).toBe(true);
+            expect(res.spentGold).toBe(expectedPrices[i]);
+            gold = res.newGold;
+            coins = res.newSpriteCoins;
+            state = res.nextState;
+        }
+        expect(coins).toBe(5);
+        expect(state?.lifetimeCount).toBe(5);
+
+        // 6th purchase same day is blocked
+        const blocked = executeGoldToSpriteCoinExchange({
+            currentGold: gold,
+            currentSpriteCoins: coins,
+            state,
+            todayKey: today,
+        });
+        expect(blocked.ok).toBe(false);
+        expect(blocked.reason).toBe('daily_limit');
+
+        // Next day resets dailyCount to 0, but lifetimeCount >= 3 -> full 10,000G price
+        const nextQuote = getGoldExchangeQuote(state, '2026-12-30');
+        expect(nextQuote.dailyCount).toBe(0);
+        expect(nextQuote.discountRemaining).toBe(0);
+        expect(nextQuote.finalPrice).toBe(10_000);
     });
 });
