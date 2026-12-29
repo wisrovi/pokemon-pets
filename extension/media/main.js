@@ -3632,7 +3632,11 @@ function handleDecorMouseDown(pos) {
         };
         return;
     }
-    //Check to drag gyms, houses or decoration from nearest to farthest object
+    //Check to drag boss portals, gyms, houses or decoration from nearest to farthest object
+    for (let i = (Game.bossPortals || []).length - 1; i >= 0; i--) {
+        const bp = Game.bossPortals[i];
+        if (bp && typeof bp.checkMouseDown === 'function' && bp.checkMouseDown(pos)) { return; }
+    }
     for (let i = Game.gyms.length - 1; i >= 0; i--) {
         const g = Game.gyms[i];
         if (g && typeof g.checkMouseDown === 'function' && g.checkMouseDown(pos)) { return; }
