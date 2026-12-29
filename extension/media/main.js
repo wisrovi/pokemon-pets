@@ -3073,13 +3073,16 @@ function handleSpawnMessage(message) {
                 enFill.style.width = `${charge}%`;
             }
             if (titleEl) {
-                titleEl.innerText = `⚡ ${message.bossName ?? 'Mewtwo-X'} (${message.bossCharge ?? 0}% Charge)`;
+                const portalNote = message.hasPortal ? '' : ' · Need ⚡ Portal!';
+                titleEl.innerText = `⚡ ${message.bossName ?? 'Mewtwo-X'} (${message.bossCharge ?? 0}%${portalNote})`;
             }
             if (detailEl) {
                 const slayerList = Array.isArray(message.slayers) && message.slayers.length > 0
                     ? message.slayers.join(', ')
                     : 'No ⚡ Slayers assigned';
-                detailEl.innerText = `Slayers: ${slayerList}${message.hasPortal ? ' · Portal Active' : ''}`;
+                detailEl.innerText = message.hasPortal
+                    ? `Slayers ready: ${slayerList}`
+                    : `Slayers: ${slayerList} · Build ⚡ Boss Portal (5,000$) to fight!`;
             }
             break;
         }
@@ -4281,6 +4284,15 @@ function toggleFocusTimer() {
         setTopBarVisible(!topBarVisible);
     });
     on('hudSpriteCoinBadge', () => openExtendedShop());
+    const bossBadgeEl = document.getElementById('bossMicroBadge');
+    if (bossBadgeEl) {
+        bossBadgeEl.addEventListener('mouseenter', () => {
+            vscode.postMessage({ type: 'boss_hover_inspect', show: true });
+        });
+        bossBadgeEl.addEventListener('mouseleave', () => {
+            vscode.postMessage({ type: 'boss_hover_inspect', show: false });
+        });
+    }
     on('actionsForceRaidBtn', () => {
         Menus.close();
         vscode.postMessage({ type: 'force_raid' });
