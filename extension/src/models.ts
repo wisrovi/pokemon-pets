@@ -27,6 +27,17 @@ export type Pet = {
     isShiny?: boolean;
     /** True when this Pokémon is marked as the player's personal Raider for team cross-garden battles. */
     isRaider?: boolean;
+    /** True when this Pokémon is assigned to the Boss Slayer Vanguard (mutually exclusive with Arena Leader & Gym Defender). */
+    isBossSlayer?: boolean;
+    /** True when this Pokémon is the active coding Buddy XP Link target. */
+    isBuddy?: boolean;
+    /** Battle record tracked per Pokémon for the Pokédex Battle Record. */
+    battleRecord?: {
+        wins: number;
+        losses: number;
+        koStreak: number;
+        favoriteMove?: string;
+    };
     /** Epoch timestamp until which this Pokémon has the Well-Rested night-house bonus. */
     restedUntilMs?: number;
 };
@@ -278,9 +289,11 @@ export class Save {
     public unlockedExtendedSpecies: string[] = [];
     public arenaCharge: number = 0;
     public gymCharge: number = 0;
+    public bossCharge: number = 0;
     public gymAutoAccept: boolean = false;
     public gymHistory: GymBattleHistoryEntry[] = [];
     public goldExchange?: GoldExchangeState;
+    public importedBackupIds?: string[];
     public virtualFence: VirtualFenceRect | null = null;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
