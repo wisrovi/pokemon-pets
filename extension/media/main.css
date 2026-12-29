@@ -1944,7 +1944,7 @@ body.cinema-mode #hoverInfoPill {
 
 #bossMicroBadge {
     position: fixed;
-    top: 8px;
+    top: 38px;
     right: 8px;
     z-index: 45;
     display: flex;
@@ -1952,11 +1952,11 @@ body.cinema-mode #hoverInfoPill {
     gap: 5px;
     padding: 3px 6px;
     border-radius: 6px;
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    opacity: 0.28;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    opacity: 0.72;
     transition: opacity 0.2s ease;
-    cursor: default;
+    cursor: pointer;
 }
 
 #bossMicroBadge:hover {
