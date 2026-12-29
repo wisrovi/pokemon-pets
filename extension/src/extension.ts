@@ -5,11 +5,11 @@ import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NA
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
-import { assignExclusiveRole } from './boss-raid';
+import { assignExclusiveRole, canDeployBossRaid } from './boss-raid';
 import { consumePendingMcpEvents, syncExtensionToMcpState } from './mcp-bridge';
 
 function getUiFlags() {
@@ -3283,11 +3283,45 @@ function handleRemoveBossPortal(): void {
     webview.postMessage({ type: 'show_message', text: `⚡ Boss Portal demolished (+${refund}G refund).` });
 }
 
+function handleBossHoverInspect(message: any): void {
+    const nativeUrl = getNativeArenaUrl();
+    if (!nativeUrl) { return; }
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const opacity = Math.max(0.05, Math.min(1.0, Number(cfg.get<number>('bossOverlayOpacity', 0.18))));
+    const slayers = saveManager.save.pets.filter(p => p.isBossSlayer).map(p => p.name);
+    const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
+    const bossCharge = Math.max(0, Math.min(100, Math.floor(saveManager.save.bossCharge ?? 0)));
+    const fighting = canDeployBossRaid(
+        hasPortal,
+        saveManager.save.pets.filter(p => p.isBossSlayer),
+        bossCharge,
+    ).ok;
+    void sendNativeBossInspect(nativeUrl, {
+        show: Boolean(message?.show),
+        bossName: 'Mewtwo-X',
+        bossSpecie: 'mewtwo',
+        hpPct: 100,
+        bossCharge,
+        fighting,
+        hasPortal,
+        slayers,
+        opacity,
+    });
+}
+
 function handleToggleBossSlayer(message: any): void {
+    const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
     const petIndex = message.petIndex;
     if (!isFiniteNumber(petIndex) || petIndex < 0 || petIndex >= saveManager.save.pets.length) { return; }
     const target = saveManager.save.pets[petIndex];
     const nextState = !target.isBossSlayer;
+    if (nextState && !hasPortal) {
+        webview.postMessage({
+            type: 'show_message',
+            text: 'Build ⚡ Boss Portal (5,000G) in your garden first to unlock Boss Slayers!',
+        });
+        return;
+    }
     const res = assignExclusiveRole(
         saveManager.save.pets,
         saveManager.save.gyms,
@@ -3979,6 +4013,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
     equip_item_direct: handleEquipItemDirect,
+    boss_hover_inspect: handleBossHoverInspect,
     request_extended_catalog: () => { sendExtendedCatalogSnapshot(); },
     unlock_or_summon_extended: (msg: any) => handleUnlockOrSummonExtended(msg),
     exchange_gold_for_coin: () => handleExchangeGoldForCoin(),
