@@ -4280,6 +4280,10 @@ function toggleFocusTimer() {
         Menus.close();
         vscode.postMessage({ type: 'request_team_sync' });
     });
+    on('actionsNativeBinaryBtn', () => {
+        Menus.close();
+        vscode.postMessage({ type: 'install_native_arena' });
+    });
     on('hudWalletBtn', () => {
         setTopBarVisible(!topBarVisible);
     });
