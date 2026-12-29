@@ -27,7 +27,7 @@ function getWebviewPreferences() {
         gameSpeed: cfg.get<number>('gameSpeed', 1),
         soundSfx: cfg.get<boolean>('soundSfx', false),
         loFiBgm: cfg.get<boolean>('loFiBgm', false),
-        graphicsQuality: cfg.get<string>('graphicsQuality', 'high'),
+        graphicsQuality: 'eco',
         enableSparkles: cfg.get<boolean>('enableSparkles', false),
         enableAmbientCritters: cfg.get<boolean>('enableAmbientCritters', true),
         deepWorkLock: cfg.get<boolean>('deepWorkLock', true),
@@ -4161,6 +4161,22 @@ async function importSaveCommand(): Promise<void> {
     }
 
     if (!canEditGame() || revision !== ownershipRevision) { return; }
+    // Preserve wPokemon-exclusive wallet & progression fields when importing older/legacy JSONs.
+    const currentSave = saveManager.save;
+    sanitized.spriteCoins = Math.max(sanitized.spriteCoins ?? 0, currentSave.spriteCoins ?? 0);
+    sanitized.raidStars = Math.max(sanitized.raidStars ?? 0, currentSave.raidStars ?? 0);
+    sanitized.defenseMedals = Math.max(sanitized.defenseMedals ?? 0, currentSave.defenseMedals ?? 0);
+    sanitized.arenaCharge = Math.max(sanitized.arenaCharge ?? 0, currentSave.arenaCharge ?? 0);
+    sanitized.unlockedExtendedSpecies = Array.from(new Set([
+        ...(currentSave.unlockedExtendedSpecies ?? []),
+        ...(sanitized.unlockedExtendedSpecies ?? []),
+    ]));
+    if ((!sanitized.gyms || sanitized.gyms.length === 0) && currentSave.gyms.length > 0) {
+        sanitized.gyms = currentSave.gyms;
+    }
+    if (!sanitized.virtualFence && currentSave.virtualFence) {
+        sanitized.virtualFence = currentSave.virtualFence;
+    }
     if (!saveManager.replaceSave(sanitized)) {
         vscode.window.showErrorMessage('Import failed - your previous game is unchanged. Check the Pokemon Pets output for details.');
         return;
@@ -4795,6 +4811,25 @@ export function activate(context: vscode.ExtensionContext): void {
             const legacyPets = path.join(legacyDir, 'pets.json');
             const fsMod = await import('node:fs');
             const currentSavePath = saveManager.getSavePath();
+            const prevState = saveManager.save;
+            const prevCoins = Math.max(0, Math.floor(prevState.spriteCoins ?? 0));
+            const prevRaidStars = Math.max(0, Math.floor(prevState.raidStars ?? 0));
+            const prevDefenseMedals = Math.max(0, Math.floor(prevState.defenseMedals ?? 0));
+            const prevArenaCharge = Math.max(0, Math.floor(prevState.arenaCharge ?? 0));
+            const prevUnlocked = Array.isArray(prevState.unlockedExtendedSpecies) ? [...prevState.unlockedExtendedSpecies] : [];
+            const prevGyms = Array.isArray(prevState.gyms) ? [...prevState.gyms] : [];
+            const prevFence = prevState.virtualFence ? { ...prevState.virtualFence } : null;
+            const prevLayoutSlots = Array.isArray(prevState.layoutSlots) ? [...prevState.layoutSlots] : [];
+
+            if (prevCoins > 0 || prevUnlocked.length > 0 || prevGyms.length > 0) {
+                const choice = await vscode.window.showWarningMessage(
+                    'Import legacy Pokemon-Pets save? Your garden and Pokémon will be replaced (a backup is saved to save.pre-import.json), while your Sprite Coins and purchased Pokémon will be preserved.',
+                    { modal: true },
+                    'Import Legacy Garden',
+                );
+                if (choice !== 'Import Legacy Garden') { return; }
+            }
+
             let backupCreated = false;
             if (fsMod.existsSync(currentSavePath)) {
                 fsMod.copyFileSync(currentSavePath, path.join(context.globalStorageUri.fsPath, 'save.pre-import.json'));
@@ -4813,6 +4848,16 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
                 saveManager.loadGame();
             }
+            const s = saveManager.save;
+            s.spriteCoins = Math.max(s.spriteCoins ?? 0, prevCoins);
+            s.raidStars = Math.max(s.raidStars ?? 0, prevRaidStars);
+            s.defenseMedals = Math.max(s.defenseMedals ?? 0, prevDefenseMedals);
+            s.arenaCharge = Math.max(s.arenaCharge ?? 0, prevArenaCharge);
+            s.unlockedExtendedSpecies = Array.from(new Set([...prevUnlocked, ...(s.unlockedExtendedSpecies ?? [])]));
+            if ((!s.gyms || s.gyms.length === 0) && prevGyms.length > 0) { s.gyms = prevGyms; }
+            if (!s.virtualFence && prevFence) { s.virtualFence = prevFence; }
+            if ((!s.layoutSlots || s.layoutSlots.length === 0) && prevLayoutSlots.length > 0) { s.layoutSlots = prevLayoutSlots; }
+            saveManager.saveGame();
             void context.globalState?.update('wpokemon.legacyImported', true);
             ownershipRevision++;
             arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
@@ -4821,10 +4866,9 @@ export function activate(context: vscode.ExtensionContext): void {
             initGame();
             ensureCalendarMonth();
             evaluateAchievements();
-            const s = saveManager.save;
             const backupNote = backupCreated ? ' (Backup: save.pre-import.json)' : '';
             void vscode.window.showInformationMessage(
-                `✅ Imported ${s.pets.length} Pokémon, ${s.decoration.length} decorations, ${s.plants.length} plants & ${s.money}$ from Pokemon-Pets!${backupNote}`
+                `✅ Imported ${s.pets.length} Pokémon, ${s.decoration.length} decorations, ${s.plants.length} plants & ${s.money}$ from Pokemon-Pets! (Sprite Coins preserved: ${s.spriteCoins})${backupNote}`
             );
         }),
         vscode.commands.registerCommand('wpokemon.openSaveFile', () => {
