@@ -433,6 +433,10 @@ export async function sendNativeCompanionUpdate(
         cursorGhostPx?: number;
         stealthDoor?: 'none' | 'arena' | 'gym';
         pomodoroBubble?: string;
+        deepWork?: boolean;
+        typingActive?: boolean;
+        hasCodeErrors?: boolean;
+        friends?: Array<{ name: string; specie: string }>;
     },
 ): Promise<boolean> {
     const cleanBase = baseUrl.replace(/\/+$/, '');
