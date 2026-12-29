@@ -489,6 +489,21 @@ export class SaveManager {
                 updated = true;
             }
         }
+        if (this.save.goldExchange !== undefined) {
+            const ge = this.save.goldExchange;
+            if (!isPlainObject(ge)) {
+                this.save.goldExchange = undefined;
+                updated = true;
+            } else {
+                const date = typeof ge.date === 'string' ? ge.date : '';
+                const dailyCount = Math.min(5, toNonNegativeInt(ge.dailyCount));
+                const lifetimeCount = toNonNegativeInt(ge.lifetimeCount);
+                if (date !== ge.date || dailyCount !== ge.dailyCount || lifetimeCount !== ge.lifetimeCount) {
+                    this.save.goldExchange = { date, dailyCount, lifetimeCount };
+                    updated = true;
+                }
+            }
+        }
         if (this.save.unlockedExtendedSpecies === undefined) {
             this.save.unlockedExtendedSpecies = [];
         } else if (!Array.isArray(this.save.unlockedExtendedSpecies)) {
