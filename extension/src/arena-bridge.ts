@@ -452,3 +452,31 @@ export async function sendNativeCompanionUpdate(
         return false;
     }
 }
+
+export async function sendNativeBossInspect(
+    baseUrl: string,
+    payload: {
+        show: boolean;
+        bossName: string;
+        bossSpecie: string;
+        hpPct: number;
+        bossCharge: number;
+        fighting: boolean;
+        hasPortal: boolean;
+        slayers: string[];
+        opacity: number;
+    },
+): Promise<boolean> {
+    const cleanBase = baseUrl.replace(/\/+$/, '');
+    if (!cleanBase) { return false; }
+    try {
+        const res = await fetch(`${cleanBase}/boss/inspect`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
+}
