@@ -257,6 +257,27 @@ wPokemon includes an opt-in 1-month AB/BA crossover study (`extension/src/study-
   python3 scripts/analyze_study.py study_export.json --min-days 5
   ```
 
+## FastMCP Server (`pip install wpokemon`)
+
+wPokemon includes an official Python **FastMCP** server published on PyPI at **[pypi.org/project/wpokemon](https://pypi.org/project/wpokemon/)** so AI coding agents and CI/CD workflows can inspect passive productivity metrics and record verified QA quality gates for **Boss Raid 2.0**:
+
+```bash
+pip install wpokemon
+```
+
+```json
+{
+  "mcpServers": {
+    "wpokemon": {
+      "command": "wpokemon",
+      "args": []
+    }
+  }
+}
+```
+
+Exposed tools: `get_productivity_status()`, `record_quality_gate(gate, detail="")`, and `get_pomodoro_summary()`.
+
 ## Extended Pokédex, Visual Shop & `⭐ Extras`
 
 - **Free Gen 6–8 Starters:** All 27 forms across `Chespin`, `Fennekin`, `Froakie`, `Rowlet`, `Litten`, `Popplio`, `Grookey`, `Scorbunny`, and `Sobble` are included offline.
