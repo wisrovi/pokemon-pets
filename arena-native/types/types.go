@@ -81,13 +81,19 @@ type EdgeCompanionPayload struct {
 }
 
 type BossInspectPayload struct {
-	Show       bool     `json:"show"`
-	BossName   string   `json:"bossName"`
-	BossSpecie string   `json:"bossSpecie"`
-	HpPct      int      `json:"hpPct"`
-	BossCharge int      `json:"bossCharge"`
-	Fighting   bool     `json:"fighting"`
-	HasPortal  bool     `json:"hasPortal"`
-	Slayers    []string `json:"slayers,omitempty"`
-	Opacity    float64  `json:"opacity,omitempty"`
+	Show        bool     `json:"show"`
+	BossName    string   `json:"bossName"`
+	BossSpecie  string   `json:"bossSpecie"`
+	HpPct       int      `json:"hpPct"`
+	BossCharge  int      `json:"bossCharge"`
+	Fighting    bool     `json:"fighting"`
+	HasPortal   bool     `json:"hasPortal"`
+	Slayers     []string `json:"slayers,omitempty"`
+	Opacity     float64  `json:"opacity,omitempty"`
+	Size        int      `json:"size,omitempty"`
+	Corner      string   `json:"corner,omitempty"`
+	Speed       float64  `json:"speed,omitempty"`
+	ShowSlayers *bool    `json:"showSlayers,omitempty"`
+	ShowHp      *bool    `json:"showHp,omitempty"`
+	ShowCharge  *bool    `json:"showCharge,omitempty"`
 }
