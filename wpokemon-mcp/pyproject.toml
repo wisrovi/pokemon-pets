@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wpokemon"
+version = "2.0.0"
+description = "FastMCP server for wPokemon — query passive developer productivity ranks, Pomodoro flow metrics, and record QA quality gates for Boss Raid 2.0."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Wisrovi Rodriguez" }
+]
+keywords = ["mcp", "fastmcp", "wpokemon", "productivity", "vscode", "pokemon"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "fastmcp>=2.0.0",
+]
+
+[project.urls]
+Homepage = "https://wisrovi.github.io/pokemon-pets/"
+Documentation = "https://wisrovi.github.io/pokemon-pets/"
+Repository = "https://github.com/wisrovi/pokemon-pets"
+"VS Code Extension" = "https://marketplace.visualstudio.com/items?itemName=wpipe.wpokemon"
+Issues = "https://github.com/wisrovi/pokemon-pets/issues"
+
+[project.scripts]
+wpokemon = "wpokemon.server:main"
+wpokemon-mcp = "wpokemon.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
