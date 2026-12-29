@@ -190,6 +190,48 @@ export class ArenaChargeTracker {
     }
 }
 
+export const GYM_CHARGE_THRESHOLD = 100;
+export const GYM_CHARGE_RATE = 0.2; // 5x slower than Arena charge
+
+/**
+ * Tracks passive Gym PvP battery charge, filling 5x slower than Arena duels
+ * whenever the player has at least one Gym with >= 1 defender assigned.
+ */
+export class GymChargeTracker {
+    private charge: number;
+
+    constructor(initialCharge = 0) {
+        const safe = Number.isFinite(initialCharge) ? initialCharge : 0;
+        this.charge = Math.max(0, Math.min(GYM_CHARGE_THRESHOLD, Math.round(safe * 100) / 100));
+    }
+
+    public getCharge(): number {
+        return this.charge;
+    }
+
+    public getPercent(): number {
+        return Math.min(100, Math.floor((this.charge / GYM_CHARGE_THRESHOLD) * 100));
+    }
+
+    public isReady(): boolean {
+        return this.charge >= GYM_CHARGE_THRESHOLD;
+    }
+
+    public addFromArenaDelta(arenaDelta: number, hasArmedGym: boolean): number {
+        if (!hasArmedGym || !Number.isFinite(arenaDelta) || arenaDelta <= 0) { return 0; }
+        const before = this.charge;
+        const next = Math.min(GYM_CHARGE_THRESHOLD, this.charge + arenaDelta * GYM_CHARGE_RATE);
+        this.charge = Math.round(next * 100) / 100;
+        return Math.round((this.charge - before) * 100) / 100;
+    }
+
+    public consume(): boolean {
+        if (!this.isReady()) { return false; }
+        this.charge = 0;
+        return true;
+    }
+}
+
 export const ANTI_BURNOUT_MIN_FLOW_MS = 60 * 60_000;
 export const ANTI_BURNOUT_MIN_BREAK_MS = 5 * 60_000;
 
