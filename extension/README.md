@@ -260,6 +260,14 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.15.4`
+
+- **Classic 2D Canvas Always Active (`eco`):** Removed the 2.5D WebGL2 parallax overlay (`PixiStage`) so the garden always renders in the crisp, original 2D Canvas view with zero risk of hiding or altering existing farms.
+
+## What's New in `v1.15.3`
+
+- **Virtual Fence Crash Fix:** Fixed `TypeError: Navigation.collides is not a function` in `runtime.js` (now uses `Navigation.collidesAt`), restoring pet spawning, AI roaming, and rendering when a Virtual Fence is active.
+
 ## What's New in `v1.15.2`
 
 - **Native Desktop Arena Crisp Slicing & Shiny:** Ported alpha-boundary column detection (`detectWalkSheetCols`), aspect-preserving `FilterNearest` scaling, and `attackerShiny`/`defenderShiny` forwarding to `arena-native` and Farm fallback duels.
