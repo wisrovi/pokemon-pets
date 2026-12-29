@@ -27,9 +27,15 @@ type companionGame struct {
 
 func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companionGame {
 	if comp.Opacity <= 0 || comp.Opacity > 1 {
-		comp.Opacity = 0.25
+		comp.Opacity = 0.45
 	}
-	if comp.CursorGhostPx <= 0 {
+	if comp.Size < 24 || comp.Size > 96 {
+		comp.Size = 36
+	}
+	if comp.Speed < 0.4 || comp.Speed > 3.0 {
+		comp.Speed = 1.2
+	}
+	if comp.CursorGhostPx < 0 {
 		comp.CursorGhostPx = 60
 	}
 	g := &companionGame{
@@ -37,7 +43,7 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		scrW:  scrW,
 		barH:  barH,
 		x:     40,
-		dir:   1.2,
+		dir:   comp.Speed,
 		cols:  3,
 		cellW: 32,
 		cellH: 32,
@@ -85,7 +91,7 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	dy := float64(cy) - float64(g.barH/2)
 	dist := math.Hypot(dx, dy)
 	alpha := float32(g.comp.Opacity)
-	if dist < float64(g.comp.CursorGhostPx) {
+	if g.comp.CursorGhostPx > 0 && dist < float64(g.comp.CursorGhostPx) {
 		alpha = 0.08
 	}
 
@@ -102,9 +108,10 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	sub := g.sheet.SubImage(image.Rect(sx, sy, sx+g.cellW, sy+g.cellH)).(*ebiten.Image)
 
 	op := &ebiten.DrawImageOptions{}
-	scale := 36.0 / float64(max(1, g.cellH))
+	targetH := float64(g.comp.Size)
+	scale := targetH / float64(max(1, g.cellH))
 	op.GeoM.Scale(scale, scale)
-	op.GeoM.Translate(g.x, float64(g.barH-40))
+	op.GeoM.Translate(g.x, float64(g.barH)-targetH-4)
 	op.ColorScale.Scale(alpha, alpha, alpha, alpha)
 	screen.DrawImage(sub, op)
 }
@@ -133,7 +140,11 @@ func runCompanionMode() error {
 	if sh < 480 {
 		sh = 1080
 	}
-	barH := 64
+	sizePx := comp.Size
+	if sizePx < 24 || sizePx > 96 {
+		sizePx = 36
+	}
+	barH := sizePx + 24
 	yPos := sh - barH
 	if comp.Edge == "top" {
 		yPos = 0
