@@ -53,7 +53,9 @@ type EdgeCompanionPayload struct {
 	PetName        string  `json:"petName"`
 	Specie         string  `json:"specie"`
 	Edge           string  `json:"edge"`           // bottom | top | right
-	Opacity        float64 `json:"opacity"`        // default 0.25
+	Opacity        float64 `json:"opacity"`        // default 0.45
+	Size           int     `json:"size,omitempty"` // default 36 (24..96)
+	Speed          float64 `json:"speed,omitempty"`// default 1.2 (0.4..3.0)
 	CursorGhostPx  int     `json:"cursorGhostPx"`  // default 60
 	StealthDoor    string  `json:"stealthDoor"`    // none | arena | gym
 	PomodoroBubble string  `json:"pomodoroBubble"` // e.g. "⏰ 5m"
