@@ -22,7 +22,7 @@ import (
 	"wpokemon-arena/types"
 )
 
-const arenaBinaryVersion = "1.9.3"
+const arenaBinaryVersion = "2.0.0"
 
 //go:embed embed_overlay.bin
 var embeddedOverlay []byte
@@ -30,6 +30,7 @@ var embeddedOverlay []byte
 type ArenaServer struct {
 	mu            sync.Mutex
 	activeDuel    *types.DuelPayload
+	companion     *types.EdgeCompanionPayload
 	activeCmd     *exec.Cmd
 	duelActive    bool
 	duelGen       uint64
@@ -206,12 +207,39 @@ func (a *ArenaServer) handleShutdown(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var payload types.EdgeCompanionPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if payload.Opacity <= 0 || payload.Opacity > 1 {
+		payload.Opacity = 0.25
+	}
+	if payload.CursorGhostPx <= 0 {
+		payload.CursorGhostPx = 60
+	}
+	if payload.Edge == "" {
+		payload.Edge = "bottom"
+	}
+	a.mu.Lock()
+	a.companion = &payload
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload})
+}
+
 func newMux(srv *ArenaServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", srv.handleHealth)
 	mux.HandleFunc("/stats", srv.handleStats)
 	mux.HandleFunc("/duel/start", srv.handleDuelStart)
 	mux.HandleFunc("/duel/hide", srv.handleDuelHide)
+	mux.HandleFunc("/companion/update", srv.handleCompanionUpdate)
 	mux.HandleFunc("/shutdown", srv.handleShutdown)
 	return mux
 }
