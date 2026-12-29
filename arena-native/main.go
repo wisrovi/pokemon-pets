@@ -347,6 +347,17 @@ func (a *ArenaServer) handleBossInspect(w http.ResponseWriter, r *http.Request) 
 	if payload.Opacity <= 0 || payload.Opacity > 1 {
 		payload.Opacity = 0.18
 	}
+	if payload.Size < 32 || payload.Size > 128 {
+		payload.Size = 52
+	}
+	if payload.Speed < 0.4 || payload.Speed > 3.0 {
+		payload.Speed = 1.0
+	}
+	switch payload.Corner {
+	case "top-right", "top-left", "bottom-right", "bottom-left":
+	default:
+		payload.Corner = "top-right"
+	}
 	a.mu.Lock()
 	if a.bossCmd != nil && a.bossCmd.Process != nil {
 		_ = a.bossCmd.Process.Kill()
