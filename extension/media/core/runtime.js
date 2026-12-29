@@ -1119,6 +1119,66 @@ class PokemonGymObject extends GameObject {
 
 }
 
+//Boss Raid Portal object placed in the garden (32x36 px)
+class BossPortalObject extends GameObject {
+    get isBossPortal() { return true; }
+
+    constructor(data) {
+        super({
+            active: true,
+            name: '⚡ Boss Portal',
+            pos: new Vec2(data?.x ?? 180, data?.y ?? 68),
+            size: new Vec2(32, 36),
+        });
+    }
+
+    isPosInSprite(pos) {
+        return this.isPosInBounds(pos);
+    }
+
+    mouseUp() {
+        if (!Game.isAction(Action.NONE)) { return false; }
+        const st = window._wpBossState || { bossName: 'Mewtwo-X', bossCharge: 0, slayers: [] };
+        const slayersTxt = Array.isArray(st.slayers) && st.slayers.length ? st.slayers.join(', ') : 'None (assign ⚡ on a Pokémon)';
+        Game.showMessage(`⚡ Boss Portal — ${st.bossName}: Charge ${st.bossCharge}% · Slayers: ${slayersTxt}`);
+        const badge = document.getElementById('bossMicroBadge');
+        if (badge) { badge.hidden = false; }
+        return true;
+    }
+
+    draw(ctx, options = {}) {
+        const pos = (typeof options.pos === 'object' ? options.pos : this.pos);
+        const x = Math.round(pos.x);
+        const y = Math.round(pos.y);
+
+        // Stone base pedestal
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(x + 2, y + 28, 28, 7);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x + 4, y + 26, 24, 3);
+
+        // Outer arch pillars
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x + 4, y + 6, 5, 22);
+        ctx.fillRect(x + 23, y + 6, 5, 22);
+        ctx.fillRect(x + 6, y + 3, 20, 5);
+
+        // Glowing violet/gold energy vortex
+        ctx.fillStyle = '#7e22ce';
+        ctx.fillRect(x + 9, y + 8, 14, 18);
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(x + 11, y + 10, 10, 14);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + 15, y + 12, 3, 5);
+        ctx.fillRect(x + 14, y + 16, 4, 2);
+        ctx.fillRect(x + 14, y + 18, 3, 4);
+
+        // Top lightning crest
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + 14, y + 1, 4, 2);
+    }
+}
+
 //Pokemon Egg object resting in the garden
 class PokemonEggObject extends GameObject {
 
