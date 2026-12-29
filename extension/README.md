@@ -275,6 +275,42 @@ Build up to **2 Pokémon Gyms** (`500G` each, `250G` demolish refund), assign up
 - **IDE-Camouflage Stealth View & Native 60 FPS Binary**: Plays in a discrete bottom-right card (`opacity: 0.38`, `0.92` on hover, `Ctrl+Alt+H` instant hide) without stealing editor focus—and when the optional **Native Arena Binary** is active, upgrades desktop Arena battles to **60 FPS transparent overlays** with elemental VFX and HP bars.
 - **Narrated Video**: [wPokemon v1.16.0 Gym & Native Arena Demo (MP4)](https://wpokemon.wisrovi.dev/media/wpokemon_v1_16_gym_marketing.mp4)
 
+## What's New in `v2.0.0`
+
+- **3 Exclusive Combat Roles (`★` / `🛡` / `⚡`)**: Assign each Pokémon an exclusive role (`★` Gold Arena Leader, `🛡` Sky-Blue Gym Defender, or `⚡` Violet Boss Slayer Vanguard up to 3).
+- **Boss Raid 2.0 & Purchasable `⚡ Boss Portal` (`5,000G`)**: Fuel your exclusive `⚡ Boss Charge` through verified QA gates (`docker_coverage_80`, `tdd_green`, `pylint_93`, `pre_commit_pass`, Pomodoro). Buy and place the `⚡ Boss Portal` (`Actions → ⚡ Build Boss Portal`) in your garden (movable & sellable in Build Mode) and track live status in the top-right micro-badge.
+- **Encrypted `.wpk` Vault (`AES-256-GCM`)**: Export and restore authenticated `.wpk` backups (`wpokemon.exportWpkBackup` / `wpokemon.importWpkBackup`) with 128-bit GCM AuthTag tamper detection and anti-replay protection.
+- **Weekly Productivity Report & Smart Pomodoro**: Run `wPokemon: Weekly Productivity Report & Card` to copy Markdown summaries or export SVG cards, and use `SmartPomodoroEngine` (`25/5` / `50/10` with Smart Break Trigger).
+- **Desktop Edge Companion (`arena-native`) & Cursor Follow**: Run `wPokemon: Toggle Desktop Edge Companion (Native Binary)` to let your Leader walk discreetly along the bottom edge of your screen (`0.25` opacity, click-through, cursor-ghosting), and enjoy `wpokemon.followCursorMode` (`chase` / `ride`) inside the garden.
+
+## FastMCP Server (`pip install wpokemon`)
+
+wPokemon ships an official Python **FastMCP** server published on PyPI at **[pypi.org/project/wpokemon](https://pypi.org/project/wpokemon/)** so AI coding agents (Claude Desktop, Cursor, Windsurf, Antigravity) and CI pipelines can query your productivity metrics and record verified Boss Raid 2.0 QA gates:
+
+```bash
+pip install wpokemon
+```
+
+Add it to your MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "wpokemon": {
+      "command": "wpokemon",
+      "args": [],
+      "env": {
+        "WPOKEMON_MCP_STATE_PATH": "~/.wpokemon-mcp-state.json"
+      }
+    }
+  }
+}
+```
+
+- **`get_productivity_status()`**: Returns Season Rank, Bug Hunter Streak, Arena/Gym/Boss charges, and weekly quality counters.
+- **`record_quality_gate(gate, detail="")`**: Records `docker_coverage_80` (`+25`), `tdd_green` (`+25`), `pylint_93` (`+20`), or `pre_commit_pass` (`+20`) to charge Boss Raid 2.0.
+- **`get_pomodoro_summary()`**: Returns completed Pomodoro sessions, breaks respected, and active readiness.
+
 ## What's New in `v1.16.3`
 
 - **Anti-Statue Pokémon AI**: Resting/sleeping is capped at **10s** (normal idle **5s**), and `moveToAnotherZone()` navigates to a new farm area (`>= 28px`, `allowPartial = true`) so Pokémon never freeze in place.
