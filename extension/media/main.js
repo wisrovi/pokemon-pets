@@ -4504,6 +4504,42 @@ function toggleFocusTimer() {
         if (inspectedPetIndex < 0) { return; }
         vscode.postMessage({ type: 'unequip_item', index: inspectedPetIndex });
     });
+    on('petHudEquipBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        const pet = Game.pets[inspectedPetIndex];
+        const content = document.getElementById('ballMenuContent');
+        const title = document.getElementById('ballMenuTitle');
+        if (!pet || !content) { return; }
+        if (title) { title.innerText = `🎒 Equip on ${pet.name}`; }
+        content.innerHTML = '';
+        const inv = Game.inventory || {};
+        const equipables = [];
+        for (const [id, item] of ConsumableCatalogMap.entries()) {
+            const count = Number(inv[id] || 0);
+            if (count > 0 && (item.category === 'stone' || item.category === 'held')) {
+                equipables.push({ id, item, count });
+            }
+        }
+        if (equipables.length === 0) {
+            const empty = document.createElement('div');
+            empty.classList.add('ballModalInfo');
+            empty.innerText = 'No stones or held items in Backpack.\nBuy them in Item Shop first!';
+            content.appendChild(empty);
+        } else {
+            for (const entry of equipables) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.classList.add('menuButton');
+                btn.innerText = `${entry.item.name} (×${entry.count})${entry.item.stat ? ` · ${entry.item.stat}` : ''}`;
+                btn.onclick = () => {
+                    Menus.close();
+                    vscode.postMessage({ type: 'equip_item_direct', petIndex: inspectedPetIndex, itemId: entry.id });
+                };
+                content.appendChild(btn);
+            }
+        }
+        Menus.toggle('ballMenu', true);
+    });
     on('petHudHouseBtn', () => {
         if (inspectedPetIndex < 0) { return; }
         const pet = Game.pets[inspectedPetIndex];
