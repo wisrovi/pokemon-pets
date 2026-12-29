@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Pet, PokemonGym } from '../models';
 import {
     BossChargeTracker,
+    canDeployBossRaid,
     assignExclusiveRole,
     canAssignAsGymDefender,
     computeSquadSynergyMultiplier,
@@ -46,6 +47,9 @@ describe('Boss Raid 2.0 & 3 Exclusive Combat Roles', () => {
         tracker.recordQualityGate('pre_commit_pass');    // +20
         tracker.recordQualityGate('pomodoro_complete');  // +15 -> capped 100
         expect(tracker.getCharge()).toBe(100);
+        expect(canDeployBossRaid(false, [makePet('Gengar')], 100).ok).toBe(false);
+        expect(canDeployBossRaid(true, [], 100).ok).toBe(false);
+        expect(canDeployBossRaid(true, [makePet('Gengar')], 100).ok).toBe(true);
         expect(tracker.consumeForDeployment()).toBe(true);
         expect(tracker.getCharge()).toBe(0);
 
