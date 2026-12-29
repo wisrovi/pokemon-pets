@@ -9,7 +9,7 @@ import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, checkNati
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
-import { assignExclusiveRole, canDeployBossRaid } from './boss-raid';
+import { assignExclusiveRole, BossChargeTracker, BossQualityGate, canDeployBossRaid, getWeeklyBossForDate } from './boss-raid';
 import { consumePendingMcpEvents, syncExtensionToMcpState } from './mcp-bridge';
 
 function getUiFlags() {
@@ -453,19 +453,52 @@ function syncAmbientWeatherFromGates(): void {
     webview.postMessage({ type: 'preferences', weather: status.fullGreen ? 'clear' : 'rain' });
 }
 
+function chargeBossFromQualityGate(gate: BossQualityGate, sourceLabel: string): void {
+    if (!saveManager || !canEditGame()) { return; }
+    const tracker = new BossChargeTracker(saveManager.save.bossCharge ?? 0);
+    const delta = tracker.recordQualityGate(gate);
+    if (delta <= 0) { return; }
+    saveManager.save.bossCharge = tracker.getCharge();
+    saveManager.scheduleSave();
+
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
+    const slayers = saveManager.save.pets.filter(p => p.isBossSlayer);
+    if (cfg.get<boolean>('bossLanSync', true) && canDeployBossRaid(hasPortal, slayers, saveManager.save.bossCharge).ok) {
+        const trainerName = cfg.get<string>('trainerDisplayName', '') || 'Trainer';
+        const baseHp = Math.max(500, Math.min(5000, Math.round(Number(cfg.get<number>('bossBaseHp', 1000)))));
+        const dmg = Math.max(25, delta * 2);
+        void lanP2P?.reportLanBossDamage(dmg, trainerName, baseHp).then(() => postBossRaidState());
+    }
+    postBossRaidState();
+    webview?.postMessage({
+        type: 'show_message',
+        text: `⚡ Boss Charge +${delta}% (${sourceLabel}) → ${saveManager.save.bossCharge}%`,
+    });
+}
+
 function handleGateCommandOutcome(commandLine: string, outputText: string, exitCode: number | undefined): void {
     const outcome = qualityGates.recordCommandOutcome(commandLine, outputText, exitCode);
     if (outcome.kind === 'pylint') {
         studyManager?.recordQualityGate(outcome.passed ? { pylintPassCount: 1 } : { pylintFailCount: 1 });
-        if (outcome.passed) { chargeArenaAndMaybeDuel('wpipe_lint_pass'); }
+        if (outcome.passed) {
+            chargeArenaAndMaybeDuel('wpipe_lint_pass');
+            chargeBossFromQualityGate('pylint_93', 'Pylint');
+        }
     } else if (outcome.kind === 'pytest') {
         if (outcome.passed && outcome.coveragePct !== undefined && outcome.coveragePct > 80) {
             studyManager?.recordQualityGate({ coveragePassCount: 1 });
             chargeArenaAndMaybeDuel('wpipe_coverage_pass');
+            chargeBossFromQualityGate('docker_coverage_80', 'Pytest >80%');
+        } else if (outcome.passed) {
+            chargeBossFromQualityGate('tdd_green', 'Pytest Green');
         }
     } else if (outcome.kind === 'precommit') {
         studyManager?.recordQualityGate(outcome.passed ? { precommitPassCount: 1 } : { precommitFailCount: 1 });
-        if (outcome.passed) { chargeArenaAndMaybeDuel('wpipe_precommit_pass'); }
+        if (outcome.passed) {
+            chargeArenaAndMaybeDuel('wpipe_precommit_pass');
+            chargeBossFromQualityGate('pre_commit_pass', 'Pre-commit');
+        }
     }
     syncAmbientWeatherFromGates();
 }
@@ -580,15 +613,16 @@ function handleGitCommitDetected(commitMessage?: string): void {
     if (!canEditGame()) { return; }
     const isConv = isConventionalCommitMessage(commitMessage);
     studyManager?.recordCommit(isConv);
-    const cfg = getRewardsConfig();
-    const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg, commitMessage);
-    if (!reward) { return; }
-    applyReward(reward);
     bumpProgress('commits');
     cloudSync?.queueActivity({ commits: 1 });
-    vscode.window.showInformationMessage(
-        isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
-    );
+    const cfg = getRewardsConfig();
+    const reward = rewardsTracker.onGitCommit(saveManager.save.pets.length, cfg, commitMessage);
+    if (reward) {
+        applyReward(reward);
+        vscode.window.showInformationMessage(
+            isConv ? `🎉 Conventional Commit bonus! +${reward.gold} gold & +1 ♥.` : `🎉 Git commit! +${reward.gold} gold.`,
+        );
+    }
     checkCommitAutoDuel();
 }
 
@@ -641,22 +675,27 @@ async function watchGitActivity(context: vscode.ExtensionContext): Promise<void>
     const watchRepository = (repo: any): void => {
         let lastAhead: number = repo.state?.HEAD?.ahead ?? 0;
         let lastBranch: string | undefined = repo.state?.HEAD?.name;
+        let lastCommitHash: string | undefined = repo.state?.HEAD?.commit;
 
         const disposable = repo.state?.onDidChange?.(() => {
             const head = repo.state?.HEAD;
             const ahead: number = head?.ahead ?? 0;
             const branch: string | undefined = head?.name;
+            const commitHash: string | undefined = head?.commit;
+            const hasUpstream = Boolean(head?.upstream);
             const sameBranch = branch !== undefined && branch === lastBranch;
             const branchSwitched = lastBranch !== undefined && branch !== undefined && branch !== lastBranch;
             const pushed = sameBranch && ahead < lastAhead;
-            const committed = sameBranch && ahead > lastAhead;
+            const committedByAhead = sameBranch && ahead > lastAhead;
+            const committedWithoutUpstream = sameBranch && !hasUpstream && Boolean(commitHash) && commitHash !== lastCommitHash;
+            const committed = committedByAhead || committedWithoutUpstream;
             lastAhead = ahead;
             lastBranch = branch;
+            lastCommitHash = commitHash;
 
             if (branchSwitched && branch) { handleGitBranchSwitchDetected(branch); }
             else if (pushed) { handleGitPushDetected(); }
             else if (committed) {
-                const commitHash: string | undefined = head?.commit;
                 if (commitHash && typeof repo.getCommit === 'function') {
                     Promise.resolve(repo.getCommit(commitHash))
                         .then((c: any) => handleGitCommitDetected(c?.message))
@@ -2223,6 +2262,7 @@ function handlePomodoroComplete(): void {
     webview.postMessage({ type: 'money', value: saveManager.save.money, reward: goldReward });
     webview.postMessage({ type: 'inventory', value: saveManager.save.inventory });
     webview.postMessage({ type: 'show_message', text: '⏱ Focus complete! +50$, +1 Candy & +10 ♥!' });
+    chargeBossFromQualityGate('pomodoro_complete', 'Pomodoro');
     refreshPokedex();
 }
 
@@ -3221,19 +3261,44 @@ async function handleForceRaid(message?: any): Promise<void> {
 
 const BOSS_PORTAL_COST = 5000;
 
+function resolveActiveBossInfo(): { bossSpecie: string; bossName: string; hpPct: number; showBadge: boolean } {
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const lanSync = cfg.get<boolean>('bossLanSync', true);
+    const teamSeed = cfg.get<string>('teamCode', '') || 'LAN';
+    const weekly = getWeeklyBossForDate(Date.now(), teamSeed);
+    const synced = lanSync ? lanP2P?.getSyncedBoss() : undefined;
+
+    let bossSpecie = synced?.specie || weekly.specie;
+    let bossName = synced?.name || weekly.name;
+    const cfgSpecie = (cfg.get<string>('bossOverlaySpecies', 'auto') || 'auto').trim().toLowerCase();
+    const cfgName = (cfg.get<string>('bossOverlayName', 'auto') || 'auto').trim();
+    if (cfgSpecie !== 'auto') {
+        bossSpecie = cfgSpecie;
+    }
+    if (cfgName !== 'auto') {
+        bossName = cfgName;
+    }
+    const maxHp = Math.max(1, synced?.maxHp ?? weekly.maxHp);
+    const curHp = Math.max(0, synced?.hp ?? maxHp);
+    const hpPct = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
+    const showBadge = cfg.get<boolean>('bossOverlayShowBadge', true);
+    return { bossSpecie, bossName, hpPct, showBadge };
+}
+
 function postBossRaidState(): void {
+    const { bossName, hpPct, showBadge } = resolveActiveBossInfo();
     const slayers = saveManager.save.pets.filter(p => p.isBossSlayer).map(p => p.name);
     const bossCharge = Math.max(0, Math.min(100, Math.floor(saveManager.save.bossCharge ?? 0)));
     const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
     webview.postMessage({
         type: 'boss_raid_state',
         bossCharge,
-        bossName: 'Mewtwo-X',
-        hpPct: 100,
+        bossName,
+        hpPct,
         slayers,
         slayersCount: slayers.length,
         hasPortal,
-        active: saveManager.save.pets.length > 0 || slayers.length > 0 || bossCharge > 0 || hasPortal,
+        active: showBadge && (saveManager.save.pets.length > 0 || slayers.length > 0 || bossCharge > 0 || hasPortal),
     });
 }
 
@@ -3287,7 +3352,14 @@ function handleBossHoverInspect(message: any): void {
     const nativeUrl = getNativeArenaUrl();
     if (!nativeUrl) { return; }
     const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const { bossSpecie, bossName, hpPct } = resolveActiveBossInfo();
     const opacity = Math.max(0.05, Math.min(1.0, Number(cfg.get<number>('bossOverlayOpacity', 0.18))));
+    const size = Math.max(32, Math.min(128, Math.round(Number(cfg.get<number>('bossOverlaySize', 52)))));
+    const corner = cfg.get<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'>('bossOverlayCorner', 'top-right');
+    const speed = Math.max(0.4, Math.min(3.0, Number(cfg.get<number>('bossOverlaySpeed', 1.0))));
+    const showSlayers = cfg.get<boolean>('bossOverlayShowSlayers', true);
+    const showHp = cfg.get<boolean>('bossOverlayShowHp', true);
+    const showCharge = cfg.get<boolean>('bossOverlayShowCharge', true);
     const slayers = saveManager.save.pets.filter(p => p.isBossSlayer).map(p => p.name);
     const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
     const bossCharge = Math.max(0, Math.min(100, Math.floor(saveManager.save.bossCharge ?? 0)));
@@ -3298,14 +3370,20 @@ function handleBossHoverInspect(message: any): void {
     ).ok;
     void sendNativeBossInspect(nativeUrl, {
         show: Boolean(message?.show),
-        bossName: 'Mewtwo-X',
-        bossSpecie: 'mewtwo',
-        hpPct: 100,
+        bossName,
+        bossSpecie,
+        hpPct,
         bossCharge,
         fighting,
         hasPortal,
         slayers,
         opacity,
+        size,
+        corner,
+        speed,
+        showSlayers,
+        showHp,
+        showCharge,
     });
 }
 
@@ -4883,6 +4961,20 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
         || event.affectsConfiguration('wpokemon.desktopCompanionSpeed')
         || event.affectsConfiguration('wpokemon.desktopCompanionCursorGhostPx')) {
         void syncDesktopCompanion();
+    }
+    if (event.affectsConfiguration('wpokemon.bossOverlayName')
+        || event.affectsConfiguration('wpokemon.bossOverlaySpecies')
+        || event.affectsConfiguration('wpokemon.bossOverlayOpacity')
+        || event.affectsConfiguration('wpokemon.bossOverlaySize')
+        || event.affectsConfiguration('wpokemon.bossOverlayCorner')
+        || event.affectsConfiguration('wpokemon.bossOverlaySpeed')
+        || event.affectsConfiguration('wpokemon.bossOverlayShowSlayers')
+        || event.affectsConfiguration('wpokemon.bossOverlayShowHp')
+        || event.affectsConfiguration('wpokemon.bossOverlayShowCharge')
+        || event.affectsConfiguration('wpokemon.bossOverlayShowBadge')
+        || event.affectsConfiguration('wpokemon.bossLanSync')
+        || event.affectsConfiguration('wpokemon.bossBaseHp')) {
+        postBossRaidState();
     }
     if (event.affectsConfiguration('wpokemon.wild')) {
         webview.postMessage({ type: 'wild_pokemons', value: config.get('wild') });
