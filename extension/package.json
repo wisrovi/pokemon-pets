@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.16.1",
+    "version": "1.16.2",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -176,7 +176,7 @@
                 },
                 "wpokemon.rewards.saveGold": {
                     "type": "number",
-                    "default": 2,
+                    "default": 0,
                     "minimum": 0,
                     "maximum": 1000,
                     "description": "Gold earned per file save."
@@ -197,14 +197,14 @@
                 },
                 "wpokemon.rewards.commitGold": {
                     "type": "number",
-                    "default": 100,
+                    "default": 0,
                     "minimum": 0,
                     "maximum": 10000,
                     "description": "Gold earned per Git commit. Set to 0 to disable commit rewards."
                 },
                 "wpokemon.rewards.pushGold": {
                     "type": "number",
-                    "default": 200,
+                    "default": 0,
                     "minimum": 0,
                     "maximum": 10000,
                     "description": "Gold earned per Git push."
