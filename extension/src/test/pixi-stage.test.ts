@@ -50,4 +50,19 @@ describe('PixiJS WebGL2 Stage & Camera Zoom Contracts', () => {
         expect(mainJs).toContain('cinema-mode');
         expect(mainJs).toContain('updateZoomBadge');
     });
+
+    /**
+     * Validates that default movement bounds fall back to the open viewport
+     * when no custom virtualFence is set, and that Pokémon AI enforces a 5s
+     * stationary watchdog inside pets.js.
+     */
+    it('enforces default viewport bounds and 5s max idle watchdog', () => {
+        const runtimeJs = readFileSync(join(ROOT, 'media', 'core', 'runtime.js'), 'utf8');
+        const petsJs = readFileSync(join(ROOT, 'media', 'characters', 'pets.js'), 'utf8');
+
+        expect(runtimeJs).toContain('static getActiveMovementBounds()');
+        expect(runtimeJs).toContain('Game.getActiveMovementBounds()');
+        expect(petsJs).toContain('Math.min(5 * Game.fps');
+        expect(petsJs).toContain('now - this.#lastMovedAtMs >= 5000');
+    });
 });
