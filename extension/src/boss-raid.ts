@@ -167,6 +167,23 @@ export class BossChargeTracker {
     }
 }
 
+export function canDeployBossRaid(
+    hasBossPortal: boolean,
+    slayers: Pet[],
+    bossCharge: number,
+): { ok: boolean; reason?: string } {
+    if (!hasBossPortal) {
+        return { ok: false, reason: 'Build ⚡ Boss Portal (5,000G) in your garden first to challenge the Boss.' };
+    }
+    if (!Array.isArray(slayers) || slayers.length === 0) {
+        return { ok: false, reason: 'Assign at least 1 ⚡ Boss Slayer before deploying.' };
+    }
+    if (bossCharge < 100) {
+        return { ok: false, reason: `⚡ Boss Charge is ${Math.floor(bossCharge)}/100%. Pass QA gates or Pomodoros to charge!` };
+    }
+    return { ok: true };
+}
+
 export function createBossEncounter(
     slayerPets: Pet[],
     bossName = 'Mewtwo-X',
