@@ -460,6 +460,35 @@ export class SaveManager {
             const charge = Math.min(200, toNonNegativeInt(this.save.arenaCharge));
             if (this.save.arenaCharge !== charge) { this.save.arenaCharge = charge; updated = true; }
         }
+        if (this.save.gymCharge === undefined) {
+            this.save.gymCharge = 0;
+        } else if (typeof this.save.gymCharge !== 'number' || !Number.isFinite(this.save.gymCharge) || this.save.gymCharge < 0) {
+            this.save.gymCharge = 0;
+            updated = true;
+        } else {
+            const clampedGymCharge = Math.min(100, Math.round(this.save.gymCharge * 100) / 100);
+            if (this.save.gymCharge !== clampedGymCharge) { this.save.gymCharge = clampedGymCharge; updated = true; }
+        }
+        if (this.save.gymAutoAccept === undefined) {
+            this.save.gymAutoAccept = false;
+        } else if (typeof this.save.gymAutoAccept !== 'boolean') {
+            this.save.gymAutoAccept = false;
+            updated = true;
+        }
+        if (this.save.gymHistory === undefined) {
+            this.save.gymHistory = [];
+        } else if (!Array.isArray(this.save.gymHistory)) {
+            this.save.gymHistory = [];
+            updated = true;
+        } else {
+            const validHistory = this.save.gymHistory
+                .filter(e => isPlainObject(e) && typeof e.battleId === 'string' && typeof e.opponent === 'string' && typeof e.won === 'boolean')
+                .slice(0, 5);
+            if (validHistory.length !== this.save.gymHistory.length) {
+                this.save.gymHistory = validHistory;
+                updated = true;
+            }
+        }
         if (this.save.unlockedExtendedSpecies === undefined) {
             this.save.unlockedExtendedSpecies = [];
         } else if (!Array.isArray(this.save.unlockedExtendedSpecies)) {
