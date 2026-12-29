@@ -10,6 +10,8 @@ import {
     applyLiveQualityRegen,
     resolveBossCounterPulse,
     computeBossVictoryRewards,
+    getMondayWeekKey,
+    getWeeklyBossForDate,
 } from '../boss-raid';
 
 describe('Boss Raid 2.0 & 3 Exclusive Combat Roles', () => {
@@ -76,5 +78,21 @@ describe('Boss Raid 2.0 & 3 Exclusive Combat Roles', () => {
         expect(rewards.isMvp).toBe(true);
         expect(rewards.isLastHit).toBe(true);
         expect(rewards.spriteCoins).toBe(6); // 3 base + 2 MVP + 1 Last Hit
+    });
+
+    it('rotates the weekly Boss deterministically every Monday and matches across LAN peers', () => {
+        const sun = Date.UTC(2026, 11, 27, 23, 59, 0); // Sunday
+        const mon = Date.UTC(2026, 11, 28, 0, 1, 0);   // Monday
+        const fri = Date.UTC(2027, 0, 1, 15, 0, 0);    // Friday same week
+
+        expect(getMondayWeekKey(sun)).toBe('2026-12-21');
+        expect(getMondayWeekKey(mon)).toBe('2026-12-28');
+        expect(getMondayWeekKey(fri)).toBe('2026-12-28');
+
+        const b1 = getWeeklyBossForDate(mon, 'WPIPE-TEAM');
+        const b2 = getWeeklyBossForDate(fri, 'wpipe-team');
+        expect(b1.specie).toBe(b2.specie);
+        expect(b1.name).toBe(b2.name);
+        expect(b1.weekKey).toBe('2026-12-28');
     });
 });
