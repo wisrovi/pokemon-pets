@@ -36,6 +36,7 @@ type ArenaServer struct {
 	trailEvents   []types.TrailEvent
 	activeCmd     *exec.Cmd
 	companionCmd  *exec.Cmd
+	bossCmd       *exec.Cmd
 	duelActive    bool
 	duelGen       uint64
 	duelsReceived int
@@ -92,6 +93,10 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
 	}
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
+	}
 	a.duelGen++
 	gen := a.duelGen
 	a.duelsReceived++
@@ -133,6 +138,10 @@ func (a *ArenaServer) handleDuelHide(w http.ResponseWriter, r *http.Request) {
 	if a.companionCmd != nil && a.companionCmd.Process != nil {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
+	}
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
 	}
 	a.duelActive = false
 	a.activeDuel = nil
@@ -199,6 +208,10 @@ func (a *ArenaServer) shutdown() {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
 	}
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
+	}
 	a.duelActive = false
 	a.activeDuel = nil
 }
@@ -256,6 +269,10 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 	if a.companionCmd != nil && a.companionCmd.Process != nil {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
+	}
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
 	}
 	if payload.Enabled {
 		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
@@ -317,6 +334,45 @@ func (a *ArenaServer) handleCompanionEventsList(w http.ResponseWriter, r *http.R
 	_ = json.NewEncoder(w).Encode(map[string]any{"events": events})
 }
 
+func (a *ArenaServer) handleBossInspect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var payload types.BossInspectPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if payload.Opacity <= 0 || payload.Opacity > 1 {
+		payload.Opacity = 0.18
+	}
+	a.mu.Lock()
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
+	}
+	if payload.Show {
+		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
+		if hasGui {
+			if binPath := ensureOverlayBinary(); binPath != "" {
+				if raw, err := json.Marshal(payload); err == nil {
+					cmd := exec.Command(binPath)
+					cmd.Env = append(os.Environ(), "WPOKEMON_OVERLAY_MODE=boss_inspect")
+					cmd.Stdin = bytes.NewReader(raw)
+					if err := cmd.Start(); err == nil {
+						a.bossCmd = cmd
+						go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
+					}
+				}
+			}
+		}
+	}
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "show": payload.Show})
+}
+
 func newMux(srv *ArenaServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", srv.handleHealth)
@@ -326,6 +382,7 @@ func newMux(srv *ArenaServer) *http.ServeMux {
 	mux.HandleFunc("/companion/update", srv.handleCompanionUpdate)
 	mux.HandleFunc("/companion/event", srv.handleCompanionEvent)
 	mux.HandleFunc("/companion/events", srv.handleCompanionEventsList)
+	mux.HandleFunc("/boss/inspect", srv.handleBossInspect)
 	mux.HandleFunc("/shutdown", srv.handleShutdown)
 	return mux
 }
