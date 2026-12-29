@@ -48,15 +48,34 @@ type DuelPayload struct {
 	EnableSound     bool        `json:"enableSound,omitempty"`
 }
 
+type CompanionFriend struct {
+	Name   string `json:"name"`
+	Specie string `json:"specie"`
+}
+
+type TrailEvent struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // berries | npc_win | friend_visit | souvenir
+	Detail    string `json:"detail"`
+	GoldDelta int    `json:"goldDelta"`
+	XpDelta   int    `json:"xpDelta"`
+	Timestamp string `json:"timestamp"`
+}
+
 type EdgeCompanionPayload struct {
-	Enabled        bool    `json:"enabled"`
-	PetName        string  `json:"petName"`
-	Specie         string  `json:"specie"`
-	Edge           string  `json:"edge"`           // bottom | top | right
-	Opacity        float64 `json:"opacity"`        // default 0.45
-	Size           int     `json:"size,omitempty"` // default 36 (24..96)
-	Speed          float64 `json:"speed,omitempty"`// default 1.2 (0.4..3.0)
-	CursorGhostPx  int     `json:"cursorGhostPx"`  // default 60
-	StealthDoor    string  `json:"stealthDoor"`    // none | arena | gym
-	PomodoroBubble string  `json:"pomodoroBubble"` // e.g. "⏰ 5m"
+	Enabled        bool              `json:"enabled"`
+	PetName        string            `json:"petName"`
+	Specie         string            `json:"specie"`
+	Edge           string            `json:"edge"`           // bottom | top | right
+	Opacity        float64           `json:"opacity"`        // default 0.45
+	Size           int               `json:"size,omitempty"` // default 36 (24..96)
+	Speed          float64           `json:"speed,omitempty"`// default 1.2 (0.4..3.0)
+	CursorGhostPx  int               `json:"cursorGhostPx"`  // default 60
+	StealthDoor    string            `json:"stealthDoor"`    // none | arena | gym
+	PomodoroBubble string            `json:"pomodoroBubble"` // e.g. "⏰ 5m"
+	DeepWork       bool              `json:"deepWork,omitempty"`
+	TypingActive   bool              `json:"typingActive,omitempty"`
+	HasCodeErrors  bool              `json:"hasCodeErrors,omitempty"`
+	Friends        []CompanionFriend `json:"friends,omitempty"`
+	EventsUrl      string            `json:"eventsUrl,omitempty"`
 }
