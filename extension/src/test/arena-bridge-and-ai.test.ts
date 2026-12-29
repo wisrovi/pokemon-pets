@@ -232,6 +232,29 @@ describe('Arena Bridge, AI Focus Buff, and 18-Type Chart', () => {
             });
             assert.strictEqual(shutCalled, 1);
             assert.strictEqual(daemonUpRes.status, 'started');
+
+            // Falls back to existing local binary when update download throws (e.g. HTTP 401)
+            let fallbackHealthy = false;
+            let fallbackSpawned = 0;
+            const fallbackLogs: string[] = [];
+            const fallbackRes = await ensureNativeArenaRunning({
+                nativeArenaUrl: 'http://127.0.0.1:47844',
+                autoStart: true,
+                autoDownload: true,
+                expectedVersion: '2.0.0',
+                platform: 'linux',
+                arch: 'x64',
+                env: { DISPLAY: ':0' },
+                homeDir: tmpHome,
+                minBinaryBytes: 64,
+                healthFn: async () => fallbackHealthy,
+                downloadFn: async () => { throw new Error('HTTP 401'); },
+                spawnFn: () => { fallbackSpawned++; fallbackHealthy = true; },
+                logFn: msg => fallbackLogs.push(msg),
+            });
+            assert.strictEqual(fallbackRes.status, 'started');
+            assert.strictEqual(fallbackSpawned, 1);
+            assert.ok(fallbackLogs.some(m => m.includes('HTTP 401') && m.includes('existing local binary')));
         } finally {
             fs.rmSync(tmpHome, { recursive: true, force: true });
         }
