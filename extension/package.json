@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "1.16.3",
+    "version": "2.0.0",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -299,6 +299,28 @@
                     "default": false,
                     "description": "Show the Rename button in the Pokémon right-click menu."
                 },
+                "wpokemon.followCursorMode": {
+                    "type": "string",
+                    "enum": ["off", "chase", "ride"],
+                    "default": "off",
+                    "description": "Inside the garden canvas, let your selected Pokémon softly follow ('chase') or ride alongside ('ride' at +12px) your cursor."
+                },
+                "wpokemon.desktopCompanion": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opt-in ultra-discreet Desktop Edge Companion rail (click-through, 0.25 opacity, cursor-ghosting, deep-work auto-hide) via arena-native."
+                },
+                "wpokemon.pomodoroPreset": {
+                    "type": "string",
+                    "enum": ["25/5", "50/10"],
+                    "default": "25/5",
+                    "description": "Smart Passive Pomodoro focus/break interval."
+                },
+                "wpokemon.pomodoroAutoStart": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatically begin a Pomodoro focus cycle when typing begins."
+                },
                 "wpokemon.enableLocalSpar": {
                     "type": "boolean",
                     "default": false,
@@ -492,6 +514,14 @@
                 "title": "Pokemon Pets: Import save from clipboard"
             },
             {
+                "command": "wpokemon.exportWpkBackup",
+                "title": "wPokemon: Export Encrypted Backup (.wpk)"
+            },
+            {
+                "command": "wpokemon.importWpkBackup",
+                "title": "wPokemon: Import Encrypted Backup (.wpk)"
+            },
+            {
                 "command": "wpokemon.exportPokemon",
                 "title": "Pokemon Pets: Export Pokémon gift code"
             },
@@ -502,6 +532,10 @@
             {
                 "command": "wpokemon.showStats",
                 "title": "Pokemon Pets: Show stats"
+            },
+            {
+                "command": "wpokemon.showProductivityReport",
+                "title": "wPokemon: Weekly Productivity Report & Card"
             },
             {
                 "command": "wpokemon.studyStatus",
