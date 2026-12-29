@@ -419,3 +419,30 @@ export function ensureNativeArenaRunning(opts: EnsureNativeArenaOptions): Promis
     inFlightStarts.set(key, task);
     return task;
 }
+
+export async function sendNativeCompanionUpdate(
+    baseUrl: string,
+    payload: {
+        enabled: boolean;
+        petName: string;
+        specie: string;
+        edge?: 'bottom' | 'top' | 'right';
+        opacity?: number;
+        cursorGhostPx?: number;
+        stealthDoor?: 'none' | 'arena' | 'gym';
+        pomodoroBubble?: string;
+    },
+): Promise<boolean> {
+    const cleanBase = baseUrl.replace(/\/+$/, '');
+    if (!cleanBase) { return false; }
+    try {
+        const res = await fetch(`${cleanBase}/companion/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
+}
