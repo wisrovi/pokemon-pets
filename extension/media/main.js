@@ -59,7 +59,7 @@ const ConsumableCatalog = [
     { id: 'sun_stone', name: 'Sun Stone', price: 1200, category: 'stone', spriteOffset: { x: 320, y: 0 }, cursorOffset: { x: 320, y: 32 } },
     { id: 'dusk_stone', name: 'Dusk Stone', price: 1200, category: 'stone', spriteOffset: { x: 352, y: 0 }, cursorOffset: { x: 352, y: 32 } },
     { id: 'shiny_stone', name: 'Shiny Stone', price: 1200, category: 'stone', spriteOffset: { x: 384, y: 0 }, cursorOffset: { x: 384, y: 32 } },
-    { id: 'ice_stone', name: 'Ice Stone', price: 1000, category: 'stone', spriteOffset: { x: 416, y: 0 }, cursorOffset: { x: 416, y: 32 } },
+    { id: 'ice_stone', name: 'Dawn Stone', price: 1000, category: 'stone', spriteOffset: { x: 416, y: 0 }, cursorOffset: { x: 416, y: 32 } },
     { id: 'everstone', name: 'Everstone', price: 500, category: 'stone', stat: 'Prevents evolution', spriteOffset: { x: 64, y: 288 }, cursorOffset: { x: 64, y: 320 } },
     { id: 'soothe_bell', name: 'Soothe Bell', price: 400, category: 'held', stat: '+50% Friendship', spriteOffset: { x: 48, y: 288 }, cursorOffset: { x: 48, y: 320 } },
     { id: 'leftovers', name: 'Leftovers', price: 500, category: 'held', stat: '+10 HP after battle', spriteOffset: { x: 16, y: 32 }, cursorOffset: { x: 16, y: 64 } },
