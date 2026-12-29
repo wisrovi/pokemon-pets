@@ -813,19 +813,38 @@ function openGymMenu(gymObj) {
     rosterHeader.innerText = 'Assign / Remove Defenders (Passive XP + Auto-Defense):';
     content.appendChild(rosterHeader);
 
+    const rosterWrap = document.createElement('div');
+    if (Game.pets.length > 6) {
+        const filterInput = document.createElement('input');
+        filterInput.type = 'search';
+        filterInput.className = 'menuSearchInput';
+        filterInput.placeholder = 'Filter defender...';
+        filterInput.style.marginBottom = '6px';
+        filterInput.oninput = () => {
+            const q = filterInput.value.trim().toLowerCase();
+            for (const b of rosterWrap.querySelectorAll('button')) {
+                const name = b.dataset.petName || '';
+                b.style.display = !q || name.includes(q) ? '' : 'none';
+            }
+        };
+        content.appendChild(filterInput);
+    }
+
     for (const pet of Game.pets) {
         if (!pet || pet.isWild) { continue; }
         const assigned = gymObj.assignedPets.includes(pet.name);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.classList.add('menuButton');
+        btn.dataset.petName = String(pet.name || '').toLowerCase();
         btn.innerText = assigned ? `✓ ${pet.name} (Defending - Remove)` : `+ Assign ${pet.name}`;
         btn.onclick = () => {
             Menus.close();
             vscode.postMessage({ type: 'assign_gym_pet', gymId: gymObj.gymId, petName: pet.name });
         };
-        content.appendChild(btn);
+        rosterWrap.appendChild(btn);
     }
+    content.appendChild(rosterWrap);
 
     if (Array.isArray(gcs.history) && gcs.history.length > 0) {
         const histHeader = document.createElement('div');
