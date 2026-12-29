@@ -1,5 +1,13 @@
 # Change Log
 
+## [v2.0.1] - Boss Portal Drag/Render Fix, House Menus, Desktop Companion & Agent MCP Bridge
+
+- **Boss Portal Drag & Render Fix**: Added dedicated `BossPortalObject` (`32×36 px` pixel-art portal) with `ignoreWalls: true` drag-to-move and sell support in Build Mode (`move_boss_portal` / `remove_boss_portal`).
+- **House Menu Fix**: Removed an invalid `gcs.history` reference inside `openHouseMenu()` so all house options open cleanly.
+- **Role Badges & Boss Micro-Badge**: Replaced the red Leader badge with distinct dark-gold (`★`), sky-blue (`🛡`), and violet (`⚡`) badges; added `#petHudBossSlayerBtn` (`⚡`) and repositioned `#bossMicroBadge` below `#topBar` (`top: 38px`).
+- **Default Cursor Follow & Native Desktop Companion**: Set `wpokemon.followCursorMode` default to `"chase"`, and implemented `WPOKEMON_OVERLAY_MODE=companion` in `arena-native` (`wpokemon.toggleDesktopCompanion`) so your Leader walks along the bottom edge of your screen.
+- **Bidirectional FastMCP Bridge (`wpokemon == 2.0.1` on PyPI)**: Added `record_agent_activity` in PyPI `wpokemon` (`2.0.1`) and `mcp-bridge.ts` in the extension to automatically credit AI agent work (Antigravity, Claude, Codex, Gemini) into Arena, Gym, and Boss Charge.
+
 ## [v2.0.0] - Boss Raid 2.0, FastMCP Server (PyPI), Encrypted `.wpk` Vault & Smart Pomodoro
 
 - **Encrypted `.wpk` Vault (`AES-256-GCM`)**: Export and restore authenticated `.wpk` backups (`wpokemon.exportWpkBackup` / `wpokemon.importWpkBackup`) with 128-bit GCM AuthTag tamper detection and `backupId` anti-replay protection. Plain-JSON clipboard imports can no longer inject protected currencies or unlocks.
