@@ -344,6 +344,13 @@
                     "maximum": 150,
                     "description": "Radius in pixels around the mouse cursor where the Desktop Edge Companion fades to 0.08 opacity (0 disables)."
                 },
+                "wpokemon.bossOverlayOpacity": {
+                    "type": "number",
+                    "default": 0.18,
+                    "minimum": 0.05,
+                    "maximum": 1.0,
+                    "description": "Opacity of the top-right native Boss Raid 2.0 Hover-to-Inspect overlay (0.05 = ultra-stealthy)."
+                },
                 "wpokemon.pomodoroPreset": {
                     "type": "string",
                     "enum": ["25/5", "50/10"],
