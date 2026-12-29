@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "2.0.2",
+    "version": "2.1.0",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -349,7 +349,70 @@
                     "default": 0.18,
                     "minimum": 0.05,
                     "maximum": 1.0,
-                    "description": "Opacity of the top-right native Boss Raid 2.0 Hover-to-Inspect overlay (0.05 = ultra-stealthy)."
+                    "description": "Opacity of the native Boss Raid 2.0 Hover-to-Inspect overlay (0.05 = ultra-stealthy, 1.0 = opaque)."
+                },
+                "wpokemon.bossOverlaySize": {
+                    "type": "integer",
+                    "default": 52,
+                    "minimum": 32,
+                    "maximum": 128,
+                    "description": "Boss sprite height in pixels for the native Boss Raid 2.0 Hover-to-Inspect overlay (32-128; card scales proportionally)."
+                },
+                "wpokemon.bossOverlayCorner": {
+                    "type": "string",
+                    "enum": ["top-right", "top-left", "bottom-right", "bottom-left"],
+                    "default": "top-right",
+                    "description": "Screen corner where the native Boss Raid 2.0 Hover-to-Inspect overlay appears."
+                },
+                "wpokemon.bossOverlaySpecies": {
+                    "type": "string",
+                    "enum": ["auto", "mewtwo", "rayquaza", "giratina", "lugia", "arceus", "darkrai", "dialga", "groudon", "kyogre", "deoxys", "charizard", "gengar", "dragonite"],
+                    "default": "auto",
+                    "description": "Boss Pokémon species ('auto' rotates randomly every Monday and syncs across LAN)."
+                },
+                "wpokemon.bossOverlayName": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Custom Boss name ('auto' uses the Weekly Monday Boss name)."
+                },
+                "wpokemon.bossOverlaySpeed": {
+                    "type": "number",
+                    "default": 1.0,
+                    "minimum": 0.4,
+                    "maximum": 3.0,
+                    "description": "Animation & patrol speed multiplier for the Boss inside the native overlay."
+                },
+                "wpokemon.bossOverlayShowSlayers": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show assigned Boss Slayers inside the native Boss Raid 2.0 overlay."
+                },
+                "wpokemon.bossOverlayShowHp": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show the Boss HP bar inside the native Boss Raid 2.0 overlay."
+                },
+                "wpokemon.bossOverlayShowCharge": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show Boss Charge % inside the native Boss Raid 2.0 overlay."
+                },
+                "wpokemon.bossOverlayShowBadge": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show the discreet top-right Boss micro-icon inside the wPokemon garden."
+                },
+                "wpokemon.bossLanSync": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Synchronize the Weekly Monday Boss and its HP across all teammates on the same LAN."
+                },
+                "wpokemon.bossBaseHp": {
+                    "type": "integer",
+                    "default": 1000,
+                    "minimum": 500,
+                    "maximum": 5000,
+                    "description": "Base HP pool for the Weekly Monday Boss (500-5000)."
                 },
                 "wpokemon.pomodoroPreset": {
                     "type": "string",
