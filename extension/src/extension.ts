@@ -5,7 +5,7 @@ import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NA
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, checkNativeArenaHealthInfo, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
@@ -5404,18 +5404,33 @@ export function activate(context: vscode.ExtensionContext): void {
         }),
         vscode.commands.registerCommand('wpokemon.installNativeArena', async () => {
             const url = getNativeArenaUrl();
-            if (await checkNativeArenaHealth(url)) {
-                void vscode.window.showInformationMessage(`✅ Native Arena Overlay is already active at ${url}`);
+            const health = await checkNativeArenaHealthInfo(url);
+            if (health.ok && health.version === NATIVE_ARENA_EXPECTED_VERSION) {
+                await syncDesktopCompanion();
+                void vscode.window.showInformationMessage(`✅ Native Arena v${health.version} is active at ${url}`);
                 return;
             }
-            const info = getNativeArenaInstallInfo();
-            const pick = await vscode.window.showInformationMessage(
-                `Install or launch Native Arena Overlay (${info.binaryName}) so duels appear outside VS Code without interrupting your Terminal?`,
-                'Copy Install Command',
-            );
-            if (pick === 'Copy Install Command') {
-                await vscode.env.clipboard.writeText(info.installCommand);
-                void vscode.window.showInformationMessage('Copied Native Arena install command to clipboard!');
+            if (health.ok) {
+                try { await fetch(`${url.replace(/\/+$/, '')}/shutdown`, { method: 'POST' }); } catch { /* ignore */ }
+            }
+            const res = await ensureNativeArenaRunning({
+                nativeArenaUrl: url,
+                autoStart: true,
+                autoDownload: true,
+                logFn: (msg) => log(msg),
+            });
+            if (res.status === 'started' || res.status === 'already_running') {
+                await syncDesktopCompanion();
+                void vscode.window.showInformationMessage(`✅ Native Arena (${res.status}) is now running and updated!`);
+            } else {
+                const info = getNativeArenaInstallInfo();
+                const pick = await vscode.window.showWarningMessage(
+                    `Could not auto-start Native Arena (${res.reason ?? res.status}). Copy manual install command?`,
+                    'Copy Install Command',
+                );
+                if (pick === 'Copy Install Command') {
+                    await vscode.env.clipboard.writeText(info.installCommand);
+                }
             }
         }),
 
