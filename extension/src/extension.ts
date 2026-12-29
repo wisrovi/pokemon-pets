@@ -9,6 +9,7 @@ import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNat
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
+import { assignExclusiveRole } from './boss-raid';
 
 function getUiFlags() {
     const cfg = vscode.workspace.getConfiguration('wpokemon');
@@ -718,6 +719,7 @@ function initGame(): void {
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     postGymChargeState();
+    postBossRaidState();
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
     refreshNativeArenaStatus();
@@ -746,6 +748,7 @@ function loadPet(pet: Pet): void {
         nature: pet.nature,
         isShiny: pet.isShiny,
         isRaider: isLeader,
+        isBossSlayer: Boolean(pet.isBossSlayer),
     });
 }
 
@@ -3213,15 +3216,92 @@ async function handleForceRaid(message?: any): Promise<void> {
     }
 }
 
+const BOSS_PORTAL_COST = 5000;
+
+function postBossRaidState(): void {
+    const slayers = saveManager.save.pets.filter(p => p.isBossSlayer).map(p => p.name);
+    const bossCharge = Math.max(0, Math.min(100, Math.floor(saveManager.save.bossCharge ?? 0)));
+    const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
+    webview.postMessage({
+        type: 'boss_raid_state',
+        bossCharge,
+        bossName: 'Mewtwo-X',
+        hpPct: 100,
+        slayers,
+        slayersCount: slayers.length,
+        hasPortal,
+        active: slayers.length > 0 || bossCharge > 0 || hasPortal,
+    });
+}
+
+function handlePlaceBossPortal(message: any): void {
+    const existing = saveManager.save.decoration.find(d => d.name === 'boss_portal');
+    if (existing) {
+        webview.postMessage({ type: 'show_message', text: 'You already built a ⚡ Boss Portal in your garden!' });
+        return;
+    }
+    if (saveManager.save.money < BOSS_PORTAL_COST) {
+        webview.postMessage({ type: 'show_message', text: `Need ${BOSS_PORTAL_COST}G to build the ⚡ Boss Portal!` });
+        return;
+    }
+    const x = isFiniteNumber(message.x) ? Math.max(24, Math.round(message.x)) : 180;
+    const y = isFiniteNumber(message.y) ? Math.max(24, Math.round(message.y)) : 68;
+    saveManager.updateMoney(saveManager.save.money - BOSS_PORTAL_COST);
+    telemetry.trackGoldSpent(BOSS_PORTAL_COST);
+    addProgress('goldSpentTotal', BOSS_PORTAL_COST);
+    const decor: Decoration = { x, y, category: 'buildings', name: 'boss_portal', note: '⚡ Boss Raid Portal' };
+    saveManager.save.decoration.push(decor);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'money', value: saveManager.save.money });
+    loadDecor(decor);
+    postBossRaidState();
+    webview.postMessage({ type: 'show_message', text: '⚡ Boss Portal built! Hover or click it to inspect live Boss Raids.' });
+}
+
+function handleToggleBossSlayer(message: any): void {
+    const petIndex = message.petIndex;
+    if (!isFiniteNumber(petIndex) || petIndex < 0 || petIndex >= saveManager.save.pets.length) { return; }
+    const target = saveManager.save.pets[petIndex];
+    const nextState = !target.isBossSlayer;
+    const res = assignExclusiveRole(
+        saveManager.save.pets,
+        saveManager.save.gyms,
+        target.name,
+        nextState ? 'boss_slayer' : 'none',
+    );
+    if (!res.ok) {
+        webview.postMessage({ type: 'show_message', text: res.reason ?? 'Cannot assign Boss Slayer.' });
+        return;
+    }
+    saveManager.scheduleSave();
+    webview.postMessage({
+        type: 'boss_slayer_updated',
+        petIndex,
+        isBossSlayer: nextState,
+        petName: target.name,
+    });
+    postBossRaidState();
+    webview.postMessage({
+        type: 'show_message',
+        text: nextState ? `⚡ ${target.name} joined the Boss Slayer Vanguard!` : `${target.name} stepped down from Boss Slayer.`,
+    });
+}
+
 function handleToggleRaider(message: any): void {
     const petIndex = message.petIndex;
     if (!isFiniteNumber(petIndex) || petIndex < 0 || petIndex >= saveManager.save.pets.length) { return; }
     const target = saveManager.save.pets[petIndex];
     const nextState = !target.isRaider;
-    for (const p of saveManager.save.pets) {
-        p.isRaider = false;
+    const res = assignExclusiveRole(
+        saveManager.save.pets,
+        saveManager.save.gyms,
+        target.name,
+        nextState ? 'arena_leader' : 'none',
+    );
+    if (!res.ok) {
+        webview.postMessage({ type: 'show_message', text: res.reason ?? 'Cannot set Arena Leader.' });
+        return;
     }
-    target.isRaider = nextState;
     saveManager.scheduleSave();
     webview.postMessage({
         type: 'raider_updated',
@@ -3229,9 +3309,10 @@ function handleToggleRaider(message: any): void {
         isRaider: nextState,
         petName: target.name,
     });
+    postBossRaidState();
     webview.postMessage({
         type: 'show_message',
-        text: nextState ? `⚔ ${target.name} is now your Personal Raider!` : `${target.name} is no longer a Raider.`,
+        text: nextState ? `★ ${target.name} is now your Arena Leader!` : `${target.name} is no longer Arena Leader.`,
     });
 }
 
@@ -3706,6 +3787,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     move_house: handleMoveHouse,
     remove_house: handleRemoveHouse,
     place_gym: handlePlaceGym,
+    place_boss_portal: handlePlaceBossPortal,
+    toggle_boss_slayer: handleToggleBossSlayer,
     assign_gym_pet: handleAssignGymPet,
     gym_challenge: handleGymChallenge,
     gym_challenge_pvp: (msg?: any) => { void handleGymChallengePvp(msg); },
@@ -3782,7 +3865,7 @@ async function handleWebviewMessage(message: any): Promise<void> {
     if (shuttingDown) { return; }
     if (typeof message?.type !== 'string') { return; }
     const msgType = message.type.toLowerCase();
-    const userActionTypes = new Set(['request_team_sync', 'save_cloud_setup', 'create_team', 'join_team', 'search_teams', 'toggle_raider']);
+    const userActionTypes = new Set(['request_team_sync', 'save_cloud_setup', 'create_team', 'join_team', 'search_teams', 'toggle_raider', 'toggle_boss_slayer', 'place_boss_portal']);
     if (!canEditGame() && (userActionTypes.has(msgType) || (msgType === 'force_raid' && typeof message?.targetId === 'string'))) {
         gameSession?.setFocused(true);
     }
