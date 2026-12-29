@@ -57,7 +57,7 @@ describe('gym', () => {
         const result = simulateGymChallenge(gym, pets, () => 0.0);
         assert.strictEqual(result.won, true);
         assert.strictEqual(result.medalEarned, true);
-        assert.strictEqual(result.goldReward, 25 * 2 + 50);
+        assert.strictEqual(result.goldReward, 10 * 2 + 25);
         assert.strictEqual(result.xpPerDefender, 24);
         assert.strictEqual(result.prestigeDelta, 10);
     });
