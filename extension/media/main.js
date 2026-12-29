@@ -3392,7 +3392,11 @@ function handleDecorMouseDown(pos) {
         };
         return;
     }
-    //Check to drag houses or decoration from nearest to farthest object
+    //Check to drag gyms, houses or decoration from nearest to farthest object
+    for (let i = Game.gyms.length - 1; i >= 0; i--) {
+        const g = Game.gyms[i];
+        if (g && typeof g.checkMouseDown === 'function' && g.checkMouseDown(pos)) { return; }
+    }
     for (let i = Game.houses.length - 1; i >= 0; i--) {
         const h = Game.houses[i];
         if (h && typeof h.checkMouseDown === 'function' && h.checkMouseDown(pos)) { return; }
@@ -3565,10 +3569,18 @@ function handleDecorMouseUp(pos) {
     }
     switch (DecorMode.action) {
         case DecorMode.ACTION_MOVE:
+            for (const g of Game.gyms) { if (g && typeof g.stopDragging === 'function') { g.stopDragging(); } }
             for (const h of Game.houses) { if (h && typeof h.stopDragging === 'function') { h.stopDragging(); } }
             for (const decoration of Game.decoration) { decoration.stopDragging(); }
             break;
         case DecorMode.ACTION_SELL:
+            for (let i = Game.gyms.length - 1; i >= 0; i--) {
+                const g = Game.gyms[i];
+                if (g && g.isPosInBounds(pos)) {
+                    vscode.postMessage({ type: 'remove_gym', gymId: g.gymId });
+                    return;
+                }
+            }
             for (let i = Game.houses.length - 1; i >= 0; i--) {
                 const h = Game.houses[i];
                 if (h && h.isPosInBounds(pos)) {
