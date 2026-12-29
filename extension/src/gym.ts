@@ -82,7 +82,7 @@ export function simulateGymChallenge(
             challengerName,
             defenderPower,
             challengerPower: baseChallenger,
-            goldReward: 25 * gym.level + (medalEarned ? 50 : 0),
+            goldReward: 10 * gym.level + (medalEarned ? 25 : 0),
             xpPerDefender: 12 * gym.level,
             prestigeDelta: 10,
             medalEarned,
