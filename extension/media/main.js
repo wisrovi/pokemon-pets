@@ -1011,17 +1011,6 @@ function openHouseMenu(houseObj) {
         content.appendChild(upgBtn);
     }
 
-    if (Array.isArray(gcs.history) && gcs.history.length > 0) {
-        const histHeader = document.createElement('div');
-        histHeader.classList.add('ballModalInfo');
-        histHeader.style.marginTop = '6px';
-        const lines = gcs.history.slice(0, 5).map(h =>
-            `${h.won ? '🏆' : '🛡️'} vs ${h.opponent}: ${h.won ? `+${h.spriteCoinsDelta}💎` : `${h.goldDelta}G`}`
-        );
-        histHeader.innerText = `Recent Gym PvP:\n${lines.join('\n')}`;
-        content.appendChild(histHeader);
-    }
-
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.classList.add('menuButton');
@@ -3284,6 +3273,10 @@ function handleSpawnMessage(message) {
             const pos = new Vec2(message.x, message.y);
             const category = message.category.toUpperCase().replaceAll(' ', '_');
             const name = message.name.toUpperCase().replaceAll(' ', '_');
+            if (name === 'BOSS_PORTAL' && typeof BossPortalObject === 'function') {
+                new BossPortalObject({ x: message.x, y: message.y }); // NOSONAR
+                break;
+            }
             if (DecorationPreset[category]?.[name]) {
                 new Decoration(DecorationPreset[category][name], { pos: pos, note: message.note }); // NOSONAR - constructor registers in Game.decoration
             }
