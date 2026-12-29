@@ -247,6 +247,15 @@ export type VirtualFenceRect = {
     h: number;
 };
 
+export type GymBattleHistoryEntry = {
+    battleId: string;
+    opponent: string;
+    won: boolean;
+    spriteCoinsDelta: number;
+    goldDelta: number;
+    timestamp: string;
+};
+
 export class Save {
     public version: number = SAVE_VERSION;
     public money: number = 0;
@@ -262,6 +271,9 @@ export class Save {
     public prismaticBalls?: number = 0;
     public unlockedExtendedSpecies: string[] = [];
     public arenaCharge: number = 0;
+    public gymCharge: number = 0;
+    public gymAutoAccept: boolean = false;
+    public gymHistory: GymBattleHistoryEntry[] = [];
     public virtualFence: VirtualFenceRect | null = null;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
