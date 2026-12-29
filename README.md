@@ -306,6 +306,12 @@ Build up to **2 Pokémon Gyms** (`500G` each, `250G` demolish refund), assign up
 - **IDE-Camouflage Stealth View & Native 60 FPS Binary**: Plays in a discrete bottom-right card (`opacity: 0.38`, `0.92` on hover, `Ctrl+Alt+H` instant hide) without stealing editor focus—and when the optional **Native Arena Binary** is active, upgrades desktop Arena battles to **60 FPS transparent overlays** with elemental VFX and HP bars.
 - **Narrated Video**: [wPokemon v1.16.0 Gym & Native Arena Demo (MP4)](https://wpokemon.wisrovi.dev/media/wpokemon_v1_16_gym_marketing.mp4)
 
+## What's New in `v1.16.3`
+
+- **Anti-Statue Pokémon AI**: Resting/sleeping is capped at **10s** (normal idle **5s**), and `moveToAnotherZone()` navigates to a new farm area (`>= 28px`, `allowPartial = true`) so Pokémon never freeze in place.
+- **Scrollable & Filterable Gym Defender Roster**: Enabled vertical scrolling (`scrollable`) and added a **`Filter defender...`** search input in the Gym menu for large rosters.
+- **Larger Pokémon Gyms (`48×44` px)**: Gyms are now 50% wider and ~38% taller than Houses (`32×32` px) with proportional pixel-art pillars, dome roof, and battery badge.
+
 ## What's New in `v1.16.2`
 
 - **Pokédex & Read-Only Window Fix**: Pokédex, Badges, Trainer Card, Layouts, and Extended Shop now open and display data cleanly even in secondary (`readOnly`) VS Code windows.
