@@ -66,7 +66,7 @@ export const Consumables: Consumable[] = [
     { id: 'sun_stone', name: 'Sun Stone', price: 1200, description: 'A stone that sparkles in sunlight.', category: 'stone' },
     { id: 'dusk_stone', name: 'Dusk Stone', price: 1200, description: 'A stone that absorbs darkness.', category: 'stone' },
     { id: 'shiny_stone', name: 'Shiny Stone', price: 1200, description: 'A stone that shines brilliantly.', category: 'stone' },
-    { id: 'ice_stone', name: 'Ice Stone', price: 1000, description: 'A stone that feels cold to the touch.', category: 'stone' },
+    { id: 'ice_stone', name: 'Dawn Stone', price: 1000, description: 'A stone that sparkles like a starry sky at dawn.', category: 'stone' },
     { id: EVERSTONE_ID, name: 'Everstone', price: 500, description: 'A held stone that prevents evolution until removed.', category: 'stone' },
     { id: 'soothe_bell', name: 'Soothe Bell', price: 400, description: 'Boosts Friendship gains by +50% while held.', category: 'held' },
     { id: 'leftovers', name: 'Leftovers', price: 500, description: 'Restores +10 HP after sparring and tournaments while held.', category: 'held' },
