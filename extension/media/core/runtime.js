@@ -427,14 +427,15 @@ class GameObject {
 
     //Movement
     get minPosX() {
-        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
-            return Math.max(0, Math.floor(Game.virtualFence.x));
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && typeof Game.getActiveMovementBounds === 'function') {
+            return Game.getActiveMovementBounds().x;
         }
         return 0;
     }
     get maxPosX() {
-        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
-            return Math.max(this.minPosX, Math.floor(Game.virtualFence.x + Game.virtualFence.w - this.size.x));
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && typeof Game.getActiveMovementBounds === 'function') {
+            const b = Game.getActiveMovementBounds();
+            return Math.max(this.minPosX, Math.floor(b.x + b.w - this.size.x));
         }
         const w = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.x : Game.windowSizeScaled.x;
         return Math.max(0, Math.floor(w - this.size.x));
@@ -444,14 +445,15 @@ class GameObject {
         if ((this.isCharacter || this.isHouse || this.isGym) && typeof Game !== 'undefined' && typeof Game.getGroundMinY === 'function' && !Game.isArenaMode) {
             base = Math.max(0, Game.getGroundMinY() - Math.floor(this.size.y * 0.55));
         }
-        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
-            return Math.max(base, Math.floor(Game.virtualFence.y));
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && typeof Game.getActiveMovementBounds === 'function') {
+            return Math.max(base, Game.getActiveMovementBounds().y);
         }
         return base;
     }
     get maxPosY() {
-        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
-            return Math.max(this.minPosY, Math.floor(Game.virtualFence.y + Game.virtualFence.h - this.size.y));
+        if (this.isCharacter && typeof Game !== 'undefined' && !Game.isArenaMode && typeof Game.getActiveMovementBounds === 'function') {
+            const b = Game.getActiveMovementBounds();
+            return Math.max(this.minPosY, Math.floor(b.y + b.h - this.size.y));
         }
         const h = (typeof Game !== 'undefined' && !Game.isArenaMode && Game.worldSize) ? Game.worldSize.y : Game.windowSizeScaled.y;
         return Math.max(0, Math.floor(h - this.size.y));
@@ -464,11 +466,11 @@ class GameObject {
         if (this.isCharacter && typeof Navigation !== 'undefined') {
             const allowWater = Boolean(this.isWaterType);
             const obstacles = Game.getObstacles(allowWater, Boolean(this.isFlyingType));
-            if (typeof Game !== 'undefined' && !Game.isArenaMode && Game.virtualFence) {
+            if (typeof Game !== 'undefined' && !Game.isArenaMode) {
                 for (let attempt = 0; attempt < 24; attempt++) {
                     const rx = minX + Util.randomInclusive(Math.max(0, maxX - minX));
                     const ry = minY + Util.randomInclusive(Math.max(0, maxY - minY));
-                    if (!Navigation.collides(rx, ry, this.size.x, this.size.y, obstacles)) {
+                    if (typeof Navigation.collidesAt !== 'function' || !Navigation.collidesAt(rx, ry, this.size.x, this.size.y, obstacles)) {
                         return new Vec2(rx, ry);
                     }
                 }
@@ -497,7 +499,7 @@ class GameObject {
 
         //Clamp new position
         if (!options.ignoreWalls) {
-            pos.x = Util.clamp(pos.x, 0, this.maxPosX);
+            pos.x = Util.clamp(pos.x, this.minPosX, this.maxPosX);
             pos.y = Util.clamp(pos.y, this.minPosY, this.maxPosY);
         }
 
@@ -518,7 +520,7 @@ class GameObject {
     moveBy(dx, dy) {
         const curX = this.#pos.x;
         const curY = this.#pos.y;
-        let x = Util.clamp(curX + dx, 0, this.maxPosX);
+        let x = Util.clamp(curX + dx, this.minPosX, this.maxPosX);
         let y = Util.clamp(curY + dy, this.minPosY, this.maxPosY);
 
         if (this.isCharacter && typeof Navigation !== 'undefined') {
@@ -1928,6 +1930,32 @@ class Game {
 
     static isArenaMode = false;
     static setArenaMode(val) { this.isArenaMode = Boolean(val); }
+
+    /**
+     * Returns the active movement fence for farm Pokémon:
+     * - User-defined virtualFence when configured (>= 32x32)
+     * - Otherwise defaults to the currently open viewport/screen bounds.
+     */
+    static getActiveMovementBounds() {
+        if (!this.isArenaMode && this.virtualFence && this.virtualFence.w >= 32 && this.virtualFence.h >= 32) {
+            return {
+                x: Math.max(0, Math.floor(this.virtualFence.x)),
+                y: Math.max(0, Math.floor(this.virtualFence.y)),
+                w: Math.floor(this.virtualFence.w),
+                h: Math.floor(this.virtualFence.h),
+            };
+        }
+        const camX = (this.camera && Number.isFinite(this.camera.x)) ? this.camera.x : 0;
+        const camY = (this.camera && Number.isFinite(this.camera.y)) ? this.camera.y : 0;
+        const vw = Math.max(32, Math.floor((this.windowSizeScaled && this.windowSizeScaled.x) || 240));
+        const vh = Math.max(32, Math.floor((this.windowSizeScaled && this.windowSizeScaled.y) || 240));
+        return {
+            x: Math.max(0, Math.floor(camX)),
+            y: Math.max(0, Math.floor(camY)),
+            w: vw,
+            h: vh,
+        };
+    }
 
     static draw = () => {
         //Clear canvas
