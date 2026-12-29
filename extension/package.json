@@ -538,6 +538,10 @@
                 "title": "wPokemon: Weekly Productivity Report & Card"
             },
             {
+                "command": "wpokemon.toggleDesktopCompanion",
+                "title": "wPokemon: Toggle Desktop Edge Companion (Native Binary)"
+            },
+            {
                 "command": "wpokemon.studyStatus",
                 "title": "wPokemon: Study Status / Opt-in"
             },
