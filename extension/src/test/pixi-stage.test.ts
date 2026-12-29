@@ -65,4 +65,14 @@ describe('PixiJS WebGL2 Stage & Camera Zoom Contracts', () => {
         expect(petsJs).toContain('Math.min(5 * Game.fps');
         expect(petsJs).toContain('now - this.#lastMovedAtMs >= 5000');
     });
+
+    /**
+     * Validates that read-only UI queries (Pokédex, Badges, Trainer Card, Shop)
+     * remain accessible even when another VS Code window holds the write lock.
+     */
+    it('allows read-only Pokédex and view queries in readOnly windows', () => {
+        const extTs = readFileSync(join(ROOT, 'src', 'extension.ts'), 'utf8');
+        expect(extTs).toContain("'request_pokedex'");
+        expect(extTs).toContain('readOnlyAllowed');
+    });
 });
