@@ -47,3 +47,14 @@ type DuelPayload struct {
 	Opacity         float64     `json:"opacity,omitempty"`
 	EnableSound     bool        `json:"enableSound,omitempty"`
 }
+
+type EdgeCompanionPayload struct {
+	Enabled        bool    `json:"enabled"`
+	PetName        string  `json:"petName"`
+	Specie         string  `json:"specie"`
+	Edge           string  `json:"edge"`           // bottom | top | right
+	Opacity        float64 `json:"opacity"`        // default 0.25
+	CursorGhostPx  int     `json:"cursorGhostPx"`  // default 60
+	StealthDoor    string  `json:"stealthDoor"`    // none | arena | gym
+	PomodoroBubble string  `json:"pomodoroBubble"` // e.g. "⏰ 5m"
+}
