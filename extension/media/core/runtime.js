@@ -997,7 +997,7 @@ class PokemonGymObject extends GameObject {
             active: true,
             name: gymData.name ?? 'Garden Gym',
             pos: new Vec2(gymData.x ?? 120, gymData.y ?? 72),
-            size: new Vec2(40, 38),
+            size: new Vec2(48, 44),
         });
         this.#gymId = gymData.id;
         this.#gymName = gymData.name ?? 'Garden Gym';
@@ -1064,50 +1064,50 @@ class PokemonGymObject extends GameObject {
         const x = Math.round(pos.x);
         const y = Math.round(pos.y);
 
-        // Arena shadow
+        // Arena shadow (48x44 footprint, visibly larger than 32x32 houses)
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.fillRect(x + 2, y + 33, 36, 5);
+        ctx.fillRect(x + 2, y + 38, 44, 6);
 
         // Stone base & pillars
         ctx.fillStyle = '#d5dbe5';
-        ctx.fillRect(x + 4, y + 14, 32, 20);
+        ctx.fillRect(x + 4, y + 17, 40, 23);
         ctx.fillStyle = '#aeb6c4';
-        ctx.fillRect(x + 4, y + 14, 4, 20);
-        ctx.fillRect(x + 32, y + 14, 4, 20);
+        ctx.fillRect(x + 4, y + 17, 5, 23);
+        ctx.fillRect(x + 39, y + 17, 5, 23);
 
         // Arena entrance
         ctx.fillStyle = '#2c3e50';
-        ctx.fillRect(x + 15, y + 23, 10, 11);
+        ctx.fillRect(x + 18, y + 27, 12, 13);
 
         // Poké Ball dome roof
         ctx.fillStyle = '#e74c3c';
-        ctx.fillRect(x + 6, y + 4, 28, 7);
+        ctx.fillRect(x + 6, y + 5, 36, 8);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 6, y + 11, 28, 5);
+        ctx.fillRect(x + 6, y + 13, 36, 6);
         ctx.fillStyle = '#222222';
-        ctx.fillRect(x + 6, y + 10, 28, 2);
+        ctx.fillRect(x + 6, y + 12, 36, 2);
         ctx.fillStyle = '#f1c40f';
-        ctx.fillRect(x + 18, y + 9, 4, 4);
+        ctx.fillRect(x + 22, y + 11, 4, 4);
 
         // Defender indicator dots (up to 3)
         for (let i = 0; i < 3; i++) {
             ctx.fillStyle = i < this.#assignedPets.length ? '#2ecc71' : '#555555';
-            ctx.fillRect(x + 13 + i * 5, y + 18, 3, 3);
+            ctx.fillRect(x + 16 + i * 6, y + 21, 4, 3);
         }
 
         // Level & medal badge
         ctx.fillStyle = 'rgba(0,0,0,0.7)';
-        ctx.fillRect(x + 10, y - 5, 20, 7);
+        ctx.fillRect(x + 13, y - 5, 22, 7);
         ctx.fillStyle = '#f1c40f';
         ctx.font = '6px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`GYM ${this.#level}`, x + 20, y);
+        ctx.fillText(`GYM ${this.#level}`, x + 24, y);
         ctx.textAlign = 'left';
 
         // Subtle pixel battery icon when Gym PvP charge is at 100%
         const gcs = (typeof Game !== 'undefined' && Game.gymChargeState) ? Game.gymChargeState : null;
         if (gcs && gcs.ready && this.#assignedPets.length > 0) {
-            const bx = x + 14;
+            const bx = x + 18;
             const by = y - 13;
             ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
             ctx.fillRect(bx - 1, by - 1, 13, 7);
