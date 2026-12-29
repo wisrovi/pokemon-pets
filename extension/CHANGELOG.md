@@ -1,5 +1,99 @@
 # Change Log
 
+## [v2.0.0] - Boss Raid 2.0, FastMCP Server (PyPI), Encrypted `.wpk` Vault & Smart Pomodoro
+
+- **Encrypted `.wpk` Vault (`AES-256-GCM`)**: Export and restore authenticated `.wpk` backups (`wpokemon.exportWpkBackup` / `wpokemon.importWpkBackup`) with 128-bit GCM AuthTag tamper detection and `backupId` anti-replay protection. Plain-JSON clipboard imports can no longer inject protected currencies or unlocks.
+- **Official FastMCP Server on PyPI (`pip install wpokemon`)**: Added Python FastMCP server (`wpokemon-mcp/`) exposing `get_productivity_status`, `record_quality_gate`, and `get_pomodoro_summary` for AI coding agents and CI pipelines.
+- **Passive Productivity Report & Smart Pomodoro**: Added `wpokemon.showProductivityReport` (Weekly ISO summary in Markdown + SVG card export), Season Ranks (`Bronze → Diamond`), Stack Masteries, Bug Hunter Streak, and `SmartPomodoroEngine` (`25/5` / `50/10` with Smart Break Trigger & `+15%` Rested buff).
+- **3 Exclusive Combat Roles & Boss Raid 2.0**: Mutually exclusive `★ Arena Leader`, `🛡️ Gym Defender`, and `⚡ Boss Slayer` Vanguard roles, elemental Squad synergies, exclusive QA-fueled `⚡ Boss Charge`, live Quality Chain / Overheal Shield (`125%`) / Quality Shield (`-50%` Boss counter-pulse), Vanguard Relay, and zero-distraction top-right Hover-to-Inspect micro-badge.
+- **Living Farm & Desktop Edge Companion**: Biome affinities, Live Workspace Weather hooks, House Specializations (`wood/stone/tent`), Night Shift buff, procedural WebAudio synthesizer (`0 KB`), `wpokemon.followCursorMode` (`off/chase/ride`), and opt-in `wpokemon.desktopCompanion` + `/companion/update` rail in `arena-native`.
+
+## [v1.16.3] - Anti-Statue AI, Scrollable Gym Defenders & Larger Gyms
+
+- **Anti-Statue Pokémon AI**: Resting/sleeping is capped at **10s** (normal idle **5s**), and `moveToAnotherZone()` navigates to a new farm area (`>= 28px`, `allowPartial = true`) so Pokémon never freeze in place.
+- **Scrollable & Filterable Gym Defender Roster**: Enabled vertical scrolling (`scrollable`) and added a **`Filter defender...`** search input in the Gym menu for large rosters.
+- **Larger Pokémon Gyms (`48×44` px)**: Gyms are now 50% wider and ~38% taller than Houses (`32×32` px) with proportional pixel-art pillars, dome roof, and battery badge.
+
+## [v1.16.2] - Pokédex Read-Only Fix, Two-Currency Economy & Gold → Sprite Coin Exchange
+
+- **Pokédex & Read-Only Window Fix**: Pokédex, Badges, Trainer Card, Layouts, and Extended Shop now open and display data cleanly even in secondary (`readOnly`) VS Code windows.
+- **Two-Currency Economy Rebalance (Zero Double-Dipping)**: Coding events that charge the Arena/Gym battery (`save`, `commit`, `push`, `task`, `errors`, `ai`, `pylint`, `coverage`, `pre-commit`, `clean_refactor`) and 1v1 Arena duels now award **`0G`** (focusing strictly on **Arena/Gym Charge → `💎 Sprite Coins`**), while Gold (`G`) comes from **farm berry harvesting, daily streaks, Wild Meowth, NPC Gyms (`10G × level`), and Gym PvP loot**.
+- **Tiered Gold → Sprite Coin Exchange (Extended Shop)**: Exchange excess Gold for up to **5 `💎 Sprite Coins` per day** (`10K / 25K / 50K / 100K / 150K` Gold), with an **80% newcomer discount** (`2K / 5K / 10K`) on your first **3** lifetime exchanges.
+
+## [v1.16.1] - Stealth Gym Card HUD Positioning & Marketplace Media Sync
+
+- **Stealth Gym Card Positioning**: Positioned `.gymStealthArenaCard` above the bottom HUD (`bottom: 78px`, `z-index: 120`) so it never overlaps `#flowXpHud`.
+- **Gym League Media & Docs**: Added `gym-pvp-demo.gif` and narrated `wpokemon_v1_16_gym_marketing.mp4` showcasing Gyms and 60 FPS Native Arena enrichment.
+
+## [v1.16.0] - Stealth Passive Gym PvP League (LAN P2P)
+
+- **5x Slower Gym Battery (`0.2x`)**: Armed Gyms (`>= 1` defender) charge passively alongside coding activity and display a subtle pixel battery indicator at `100%`.
+- **Manual Challenge + Optional Auto-Accept**: Challenge ready LAN Gyms on demand (or enter a silent waiting queue without losing charge until a peer ACKs) with `Auto-Accept at 100%` toggle and `BUSY` protection.
+- **3v3 Relay Combat & Balanced Stakes**: Elemental 3v3 relay battles with Gym level bonuses (`+15%` / `+30%`), **2x Sprite Coins** for winners (persisted in `wpokemon-wallet.json`), and capped gold loot (`10%`, `50G–250G`) + consolation XP (`+5 XP`) for defenders.
+- **IDE-Camouflage Stealth View**: Low-opacity (`0.38`, `0.92` on hover) bottom-right Gym Arena card with `Ctrl+Alt+H` instant hide.
+
+## [v1.15.4] - Classic 2D Canvas Always Active & Independent Wallet Vault
+
+- **Classic 2D Canvas Always Active (`eco`)**: Removed the 2.5D WebGL2 parallax overlay (`PixiStage`) so the garden always renders in the crisp, original 2D Canvas view.
+- **Independent `wpokemon-wallet.json` Vault**: Persists `spriteCoins`, `unlockedExtendedSpecies`, `raidStars`, and `defenseMedals` separately from `save.json` so legacy imports never overwrite Sprite Coins or purchases.
+- **Default Viewport Bounds & Watchdog**: When no custom `virtualFence` is set, roaming defaults to the open viewport size; `move_gym` enables dragging Gyms in Build Mode.
+
+## [v1.15.3] - Virtual Fence Crash Fix
+
+- **Virtual Fence Crash Fix**: Fixed `TypeError: Navigation.collides is not a function` in `runtime.js` (now uses `Navigation.collidesAt`), restoring pet spawning, AI roaming, and rendering when a Virtual Fence is active.
+
+## [v1.15.2] - Native Arena Crisp Slicing, 48px Legendaries & Fence Polish
+
+- **Native Desktop Arena Crisp Slicing & Shiny**: Ported alpha-boundary column detection (`detectWalkSheetCols`), aspect-preserving `FilterNearest` scaling, and `attackerShiny`/`defenderShiny` forwarding to `arena-native` and Farm fallback duels.
+- **Proportional `48px` Legendaries & Soft Shadows**: Extended `legendary` Pokémon summon at `48px` with soft ground shadows while keeping `1:1` native pixel resolution.
+- **Virtual Fence & Shop Polish**: Added `📐 Fit Fence to View`, live `W×H` dimension labels while dragging, and silent next-page portrait prefetching in `Extended Shop (💎)`.
+
+## [v1.15.1] - Crisp 1:1 Native Extended Sprites
+
+- **Crisp 1:1 Native Extended Sprites**: PMDCollab extended spritesheets are normalized at full native `1:1` pixel resolution (`_normalizedCellSize`) instead of fractional downscaling to `32px`.
+
+## [v1.15.0] - Virtual Fence, Shop Pagination & Single-Opponent Arena Fix
+
+- **Virtual Fence (`📐 Virtual Fence`)**: Draw a custom boundary on your garden to keep pets, roaming wild encounters, and `WeatherSystem` effects inside.
+- **Extended Shop Pagination Fix**: Added `extendedShop` to modal click-isolation so switching pages or filters never closes the shop.
+- **Single-Opponent Arena Fix**: Removed duplicate `incoming_raider` + `arena_battle_start` dispatch on the defender side and unified `raidId` deduplication.
+
+## [v1.13.5] - Passive Arena Charge Documentation
+
+- **Clear Passive Arena Charge Documentation**: Full breakdown of `Arena Charge` points (`+8` Flow to `+40` coverage) and updated `wpokemon.autoDuelCommitThreshold` default from `200` to `15`.
+
+## [v1.13.4] - Rarity-Sorted Extended Pokédex
+
+- **Rarity-Sorted Extended Pokédex**: Both `Extended Shop (💎)` and `wPokemon: Unlock Extended Pokémon (Sprite Coins)` sort all `480` species by rarity (`common` → `uncommon` → `rare` → `legendary`, then Pokédex ID).
+
+## [v1.13.3] - HUD Quick-Open & Inspect Arena Bonus
+
+- **HUD Quick-Open & Inspect Arena Bonus**: Clicking the **Sprite Coins** badge opens `Extended Shop (💎)` directly, shop cards show `In Garden ×N`, and Inspect HUD shows live Arena tier & Sprite Coin bonus.
+
+## [v1.13.2] - Visual Extended Pokédex Shop (`0 KB` VSIX Overhead)
+
+- **Visual Extended Pokédex Shop**: In-webview `Extended Shop (💎)` modal with search, filters, lazy-loaded PMDCollab sprite previews, and 1-click unlock/summon.
+- **`⭐ Extras` Category & Upgraded Arena Tier Table**: Unlocked extended species appear under `⭐ Extras` for free re-summoning, alongside rebalanced Arena Charge thresholds and Sprite Coin rewards.
+
+## [v1.13.1] - Zero-Loss LAN P2P Sprite Coins & Receipts
+
+- **Zero-Loss LAN P2P Sprite Coins & Receipts**: `sendRaidToPeer()` prioritizes direct `/raid` HTTP delivery even when LAN Hub (`47835`) is active, with `trainerId`-indexed Hub outcomes and `raidId` idempotency.
+
+## [v1.13.0] - Deterministic Synced Arena Duels & Full-World Navigation
+
+- **Deterministic Synced Arena Duels**: Shared `raidId` RNG seed (`createSeededRng`) so attacker and defender witness identical rounds, weather, winner, and visual choreography.
+- **Full-World Farm Navigation**: `Game.worldSize` & Binary Min-Heap `O(log N)` A* pathfinding, free movement through vegetation, and `85%` Epic Shiny Legendary roaming wild encounters (`1.5%` Prismatic / `0.65%` Master / `0.2%` Poké capture odds).
+
+## [v1.11.0] - 2x Scale2x HD Atlases, Prismatic Ball & Zen Controls
+
+- **`2x` Scale2x HD Atlases (`decoration_hd.png` & `plants_hd.png`)**: Crisp `2x` pixel-art sprites for decorations and plants with zero-loss legacy migration.
+- **Zen & Productivity Controls**: Opt-in `wpokemon.enableEggs`, `wpokemon.enableSparkles`, `wpokemon.enableAmbientCritters`, `wpokemon.deepWorkLock`, `Shift + Drag` 2D Area Brush, and PNG Garden Snapshot export.
+
+## [v1.9.0 - v1.10.1] - Namespace Isolation, Native Auto-Start & Zen Settings
+
+- **Native Arena Auto-Start & Auto-Download (`v1.9.3`)**: Added `nativeArenaAutoStart` / `nativeArenaAutoDownload` and rebuilt `arena-native` v1.9.3 binaries for Linux and Windows.
+- **`wpokemon` Namespace Isolation (`v1.9.6`)**: Isolated configuration and storage under `wpokemon.*`, raised `maxPokemon` cap to `100`, and added `enableEggs`, `enableAmbientCritters`, and `enableSparkles` settings (`v1.10.0–v1.10.1`).
+
 ## [v1.8.2] - Living Farm & Anime FX (`FarmFX` + Go Ebitengine 60 FPS Overlay)
 
 - **Living Farm Canvas 2D Engine (`media/core/farm-fx.js`)** - Added swaying grass tufts, wildflowers, daytime butterflies & nighttime fireflies, falling breeze leaves, rain puddles, cloud shadows, dawn/dusk mist, pet footprints, landing dust, passive elemental sparks, house chimney smoke & warm night windows, lamp radial halos, and harvest-ready plant sparkles.
