@@ -5036,6 +5036,8 @@ async function triggerNativeArenaAutoStart(): Promise<void> {
     });
     if (res.status === 'started' || res.status === 'already_running') {
         refreshNativeArenaStatus();
+    } else if (res.status === 'skipped') {
+        log(`Native Arena auto-start skipped (${res.reason ?? 'unknown'})`);
     }
 }
 
@@ -5509,6 +5511,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 nativeArenaUrl: url,
                 autoStart: true,
                 autoDownload: true,
+                expectedVersion: NATIVE_ARENA_EXPECTED_VERSION,
                 logFn: (msg) => log(msg),
             });
             if (res.status === 'started' || res.status === 'already_running') {
