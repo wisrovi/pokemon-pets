@@ -63,7 +63,8 @@ describe('PixiJS WebGL2 Stage & Camera Zoom Contracts', () => {
         expect(runtimeJs).toContain('static getActiveMovementBounds()');
         expect(runtimeJs).toContain('Game.getActiveMovementBounds()');
         expect(petsJs).toContain('Math.min(5 * Game.fps');
-        expect(petsJs).toContain('now - this.#lastMovedAtMs >= 5000');
+        expect(petsJs).toContain('Math.min(10 * Game.fps');
+        expect(petsJs).toContain('moveToAnotherZone()');
     });
 
     /**
@@ -74,5 +75,19 @@ describe('PixiJS WebGL2 Stage & Camera Zoom Contracts', () => {
         const extTs = readFileSync(join(ROOT, 'src', 'extension.ts'), 'utf8');
         expect(extTs).toContain("'request_pokedex'");
         expect(extTs).toContain('readOnlyAllowed');
+    });
+
+    /**
+     * Validates that Gyms are sized larger than Houses (48x44 vs 32x32)
+     * and that the Gym defender modal supports vertical scrolling & filtering.
+     */
+    it('sizes Gyms larger than Houses and enables Gym defender scrolling and filtering', () => {
+        const runtimeJs = readFileSync(join(ROOT, 'media', 'core', 'runtime.js'), 'utf8');
+        const mainHtml = readFileSync(join(ROOT, 'media', 'main.html'), 'utf8');
+        const mainJs = readFileSync(join(ROOT, 'media', 'main.js'), 'utf8');
+
+        expect(runtimeJs).toContain('size: new Vec2(48, 44)');
+        expect(mainHtml).toContain('id="ballMenuContent" class="menuContent" scrollable');
+        expect(mainJs).toContain('Filter defender...');
     });
 });
