@@ -18,6 +18,9 @@ class AI {
     #neighborVisitCooldown = 0;
     #waterCooldown = 0;
     #groupPlayCooldown = 0;
+    #lastMovedX = null;
+    #lastMovedY = null;
+    #lastMovedAtMs = 0;
     
     get character() { return this.#character; }
     get state() { return this.#state; }
@@ -27,15 +30,15 @@ class AI {
     #idleDurationBase = Math.round(1.2 * Game.fps); //Minimum duration of idle (in frames)
     #idleDurationVariation = Math.round(1.5 * Game.fps); //Variation of duration for idle (in frames)
 
-    get idleDuration() { return this.#idleDurationBase + Util.randomInclusive(this.#idleDurationVariation); }
+    get idleDuration() { return Math.min(5 * Game.fps, this.#idleDurationBase + Util.randomInclusive(this.#idleDurationVariation)); }
 
     //Config (sleep)
     #canSleep = true;
     #isSleeping = false;
-    #sleepDurationBase = 10 * Game.fps;     //Minimum duration of sleep (in frames)
-    #sleepDurationVariation = 5 * Game.fps; //Variation of duration for sleep (in frames)
+    #sleepDurationBase = 4 * Game.fps;     //Minimum duration of sleep (in frames, capped at 5s)
+    #sleepDurationVariation = 1 * Game.fps; //Variation of duration for sleep (in frames)
 
-    get sleepDuration() { return this.#sleepDurationBase + Util.randomInclusive(this.#sleepDurationVariation); }
+    get sleepDuration() { return Math.min(5 * Game.fps, this.#sleepDurationBase + Util.randomInclusive(this.#sleepDurationVariation)); }
 
     //Config (special)
     #specialDuration = 2 * Game.fps;        //Duration of special (in frames)
@@ -223,6 +226,38 @@ class AI {
 
     //State
     update() {
+        // Watchdog: never let farm Pokémon stay stationary for more than 5 seconds
+        // and keep them inside the active virtual fence (or open viewport by default).
+        if (this.character && this.character.active && (typeof Game === 'undefined' || !Game.isArenaMode)) {
+            const now = Date.now();
+            const px = this.character.pos.x;
+            const py = this.character.pos.y;
+            if (this.#lastMovedX === null || this.#lastMovedY === null) {
+                this.#lastMovedX = px;
+                this.#lastMovedY = py;
+                this.#lastMovedAtMs = now;
+            } else if (Math.abs(px - this.#lastMovedX) >= 2 || Math.abs(py - this.#lastMovedY) >= 2) {
+                this.#lastMovedX = px;
+                this.#lastMovedY = py;
+                this.#lastMovedAtMs = now;
+            } else if (!this.character.isDragging && (now - this.#lastMovedAtMs >= 5000)) {
+                this.#lastMovedAtMs = now;
+                this.#isSleeping = false;
+                this.timer.reset();
+                this.moveTowards(this.character.randomPoint);
+                return;
+            }
+
+            if (this.state === AI.IDLE && (
+                px < this.character.minPosX || px > this.character.maxPosX
+                || py < this.character.minPosY || py > this.character.maxPosY
+            )) {
+                this.timer.reset();
+                this.moveTowards(this.character.randomPoint);
+                return;
+            }
+        }
+
         //Run on update for current state
         const onUpdate = this[`onUpdate_${this.state}`];
         if (typeof onUpdate === 'function') { onUpdate.call(this); }
@@ -277,8 +312,8 @@ class AI {
             const idx = Game.pets.indexOf(this.character);
             const angle = (idx >= 0 ? idx : 1) * 1.4;
             const followSpot = new Vec2(
-                Util.clamp(Math.round(Game.leaderPet.pos.x + Math.cos(angle) * 20), 0, this.character.maxPosX),
-                Util.clamp(Math.round(Game.leaderPet.pos.y + Math.sin(angle) * 16), 0, this.character.maxPosY)
+                Util.clamp(Math.round(Game.leaderPet.pos.x + Math.cos(angle) * 20), this.character.minPosX, this.character.maxPosX),
+                Util.clamp(Math.round(Game.leaderPet.pos.y + Math.sin(angle) * 16), this.character.minPosY, this.character.maxPosY)
             );
             this.moveTowards(followSpot);
             return;
@@ -301,8 +336,8 @@ class AI {
                     if (sources.length > 0) {
                         const src = sources[Util.randomExclusive(sources.length)];
                         gatherTarget = new Vec2(
-                            Util.clamp(src.pos.x, 0, this.character.maxPosX),
-                            Util.clamp(src.pos.y + src.size.y, 0, this.character.maxPosY)
+                            Util.clamp(src.pos.x, this.character.minPosX, this.character.maxPosX),
+                            Util.clamp(src.pos.y + src.size.y, this.character.minPosY, this.character.maxPosY)
                         );
                     } else {
                         gatherTarget = this.character.randomPoint;
