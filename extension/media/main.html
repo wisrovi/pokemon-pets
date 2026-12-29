@@ -339,6 +339,19 @@
         <!-- Focus Timer Badge -->
         <button type="button" id="focusTimerBadge" hidden title="Click to stop Focus Timer">⏱ 25:00</button>
 
+        <!-- Boss Raid 2.0 Zero-Distraction Top-Right Micro-Icon (Hover-to-Inspect) -->
+        <div id="bossMicroBadge" hidden aria-label="Boss Raid 2.0 Micro Status">
+            <div class="bossMicroIcon">⚡</div>
+            <div class="bossMicroBars">
+                <div class="bossMicroBarTrack"><div id="bossMicroHpFill" class="bossMicroBarFill bossHp"></div></div>
+                <div class="bossMicroBarTrack"><div id="bossMicroEnergyFill" class="bossMicroBarFill slayerEnergy"></div></div>
+            </div>
+            <div id="bossHoverCard" class="bossHoverCard">
+                <div id="bossHoverTitle" class="bossHoverTitle">Boss Raid 2.0</div>
+                <div id="bossHoverDetail" class="bossHoverDetail">QA Gates active</div>
+            </div>
+        </div>
+
         <!-- Cursor -->
         <div id="cursor"></div>
     </body>
@@ -346,6 +359,7 @@
     <!-- Scripts -->
     <script src="{media}vendor/pixi.min.js"></script>
     <script src="{media}core/base.js"></script>
+    <script src="{media}core/audio-synth.js"></script>
     <script src="{media}core/navigation.js"></script>
     <script src="{media}core/runtime.js"></script>
     <script src="{media}core/farm-fx.js"></script>
