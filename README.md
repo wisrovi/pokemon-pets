@@ -291,6 +291,14 @@ You **do not** need 200 commits to battle. Every coding and quality action passi
 | **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
 | **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
 
+## What's New in `v1.16.0`
+
+- **Stealth Passive Gym PvP League (LAN P2P)**:
+  - **5x Slower Gym Battery (`0.2x`)**: Armed Gyms (`>= 1` defender) charge passively alongside coding activity and display a subtle pixel battery indicator at `100%`.
+  - **Manual Challenge + Optional Auto-Accept**: Challenge ready LAN Gyms on demand (or enter a silent waiting queue without losing charge until a peer ACKs) with `Auto-Accept at 100%` toggle.
+  - **3v3 Relay Combat & Balanced Stakes**: Elemental 3v3 relay battles with Gym level bonuses (`+15%` / `+30%`), **2x Sprite Coins** for winners (persisted in `wpokemon-wallet.json`), and capped gold loot (`10%`, `50G–250G`) + consolation XP (`+5 XP`) for defenders.
+  - **IDE-Camouflage Stealth View**: Low-opacity (`0.38`, `0.92` on hover) bottom-right Gym Arena card with `Ctrl+Alt+H` instant hide.
+
 ## What's New in `v1.15.4`
 
 - **Classic 2D Canvas Always Active (`eco`):** Removed the 2.5D WebGL2 parallax overlay (`PixiStage`) so the garden always renders in the crisp, original 2D Canvas view with zero risk of hiding or altering existing farms.
