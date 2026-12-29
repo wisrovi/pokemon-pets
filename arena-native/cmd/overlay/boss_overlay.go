@@ -53,10 +53,9 @@ func (g *bossInspectGame) Update() error {
 func (g *bossInspectGame) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{0, 0, 0, 0})
 	opA := float32(g.info.Opacity)
-	a := uint8(math.Round(float64(opA) * 255))
 
-	// Ultra-stealth top-right card
-	drawRoundedPill(screen, 2, 2, float32(g.w-4), float32(g.h-4), color.RGBA{15, 23, 42, a}, color.RGBA{168, 85, 247, a}, 0, 0, false)
+	// Ultra-stealth top-right card (premultiplied alpha)
+	drawRoundedPill(screen, 2, 2, float32(g.w-4), float32(g.h-4), rgbaAlpha(15, 23, 42, opA*0.92), rgbaAlpha(168, 85, 247, opA), 0, 0, false)
 
 	// Draw Boss sprite (resting if not fighting, active lunge/sparks if fighting)
 	rowFrames := g.frames[dirDown]
@@ -87,8 +86,8 @@ func (g *bossInspectGame) Draw(screen *ebiten.Image) {
 
 	// Boss HP bar
 	hpPct := math.Max(0, math.Min(100, float64(g.info.HpPct))) / 100.0
-	vector.DrawFilledRect(screen, 14, float32(g.h-34), float32(g.w-28), 6, color.RGBA{30, 41, 59, a}, false)
-	vector.DrawFilledRect(screen, 14, float32(g.h-34), float32(float64(g.w-28)*hpPct), 6, color.RGBA{239, 68, 68, a}, false)
+	vector.DrawFilledRect(screen, 14, float32(g.h-34), float32(g.w-28), 6, rgbaAlpha(30, 41, 59, opA), false)
+	vector.DrawFilledRect(screen, 14, float32(g.h-34), float32(float64(g.w-28)*hpPct), 6, rgbaAlpha(239, 68, 68, opA), false)
 
 	if g.face != nil {
 		stateTxt := "Resting (zZz)"
@@ -100,7 +99,7 @@ func (g *bossInspectGame) Draw(screen *ebiten.Image) {
 		title := fmt.Sprintf("%s · %s", g.info.BossName, stateTxt)
 		op1 := &text.DrawOptions{}
 		op1.GeoM.Translate(12, 8)
-		op1.ColorScale.ScaleWithColor(color.RGBA{248, 250, 252, a})
+		op1.ColorScale.Scale(opA, opA, opA, opA)
 		text.Draw(screen, title, g.face, op1)
 
 		slayersTxt := "Slayers: None"
@@ -109,7 +108,7 @@ func (g *bossInspectGame) Draw(screen *ebiten.Image) {
 		}
 		op2 := &text.DrawOptions{}
 		op2.GeoM.Translate(12, float64(g.h-22))
-		op2.ColorScale.ScaleWithColor(color.RGBA{203, 213, 225, a})
+		op2.ColorScale.Scale(opA*0.85, opA*0.85, opA*0.85, opA)
 		text.Draw(screen, slayersTxt, g.face, op2)
 	}
 }
