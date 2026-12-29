@@ -1183,7 +1183,7 @@ class BossPortalObject extends GameObject {
         this.moveTo(new Vec2(
             Util.clamp(Math.round(raw.x), 0, maxX),
             Util.clamp(Math.round(raw.y), groundMin, maxY),
-        ));
+        ), { ignoreWalls: true });
     }
 
     mouseUp() {
