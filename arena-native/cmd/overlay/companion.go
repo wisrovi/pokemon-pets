@@ -663,30 +663,56 @@ func (g *companionGame) updateFriendVisit() error {
 	return nil
 }
 
+func rgbaAlpha(r, g, b uint8, alpha float32) color.RGBA {
+	if alpha < 0 {
+		alpha = 0
+	}
+	if alpha > 1 {
+		alpha = 1
+	}
+	return color.RGBA{
+		R: uint8(float32(r) * alpha),
+		G: uint8(float32(g) * alpha),
+		B: uint8(float32(b) * alpha),
+		A: uint8(255.0 * alpha),
+	}
+}
+
 func (g *companionGame) drawProp(screen *ebiten.Image, p edgeProp, alpha float32) {
-	a := uint8(math.Round(float64(alpha) * 255))
 	px := float32(p.x)
 	py := float32(p.y)
 	switch p.kind {
 	case propRock:
-		vector.DrawFilledRect(screen, px-7, py-8, 14, 8, color.RGBA{100, 116, 139, a}, false)
-		vector.DrawFilledRect(screen, px-5, py-11, 9, 3, color.RGBA{148, 163, 184, a}, false)
+		vector.DrawFilledCircle(screen, px, py-2, 8, rgbaAlpha(71, 85, 105, alpha*0.45), false)
+		vector.DrawFilledCircle(screen, px-3, py-5, 6, rgbaAlpha(100, 116, 139, alpha), false)
+		vector.DrawFilledCircle(screen, px+3, py-4, 5, rgbaAlpha(100, 116, 139, alpha), false)
+		vector.DrawFilledCircle(screen, px-1, py-7, 5, rgbaAlpha(148, 163, 184, alpha), false)
 	case propLog:
-		vector.DrawFilledRect(screen, px-12, py-7, 24, 7, color.RGBA{120, 53, 15, a}, false)
-		vector.DrawFilledRect(screen, px-10, py-9, 18, 2, color.RGBA{146, 64, 14, a}, false)
+		vector.DrawFilledCircle(screen, px-10, py-4, 4, rgbaAlpha(120, 53, 15, alpha), false)
+		vector.DrawFilledRect(screen, px-10, py-8, 20, 8, rgbaAlpha(120, 53, 15, alpha), false)
+		vector.DrawFilledCircle(screen, px+10, py-4, 4, rgbaAlpha(146, 64, 14, alpha), false)
+		vector.DrawFilledRect(screen, px-8, py-7, 16, 2, rgbaAlpha(180, 83, 9, alpha*0.75), false)
 	case propPuddle:
-		vector.DrawFilledRect(screen, px-13, py-4, 26, 6, color.RGBA{56, 189, 248, uint8(float64(a)*0.65)}, false)
-		vector.DrawFilledRect(screen, px-9, py-3, 14, 2, color.RGBA{186, 230, 253, uint8(float64(a)*0.7)}, false)
+		vector.DrawFilledCircle(screen, px-5, py-3, 7, rgbaAlpha(56, 189, 248, alpha*0.55), false)
+		vector.DrawFilledCircle(screen, px+4, py-3, 6, rgbaAlpha(56, 189, 248, alpha*0.55), false)
+		vector.DrawFilledCircle(screen, px-1, py-3, 5, rgbaAlpha(186, 230, 253, alpha*0.65), false)
 	case propFlowers:
-		sway := float32(math.Sin(float64(g.frame)*0.08)) * 1.0
-		vector.DrawFilledRect(screen, px-6, py-5, 12, 4, color.RGBA{22, 163, 74, a}, false)
-		vector.DrawFilledRect(screen, px-4+sway, py-8, 3, 3, color.RGBA{250, 204, 21, a}, false)
-		vector.DrawFilledRect(screen, px+2+sway, py-9, 3, 3, color.RGBA{244, 114, 182, a}, false)
+		sway := float32(math.Sin(float64(g.frame)*0.08)) * 1.1
+		vector.DrawFilledCircle(screen, px, py-3, 6, rgbaAlpha(22, 163, 74, alpha*0.85), false)
+		vector.DrawFilledCircle(screen, px-4+sway, py-8, 2.5, rgbaAlpha(250, 204, 21, alpha), false)
+		vector.DrawFilledCircle(screen, px+3+sway, py-9, 2.5, rgbaAlpha(244, 114, 182, alpha), false)
+		vector.DrawFilledCircle(screen, px+sway, py-11, 2.2, rgbaAlpha(251, 146, 60, alpha), false)
 	case propBerryBush:
-		vector.DrawFilledRect(screen, px-13, py-14, 26, 14, color.RGBA{21, 128, 61, a}, false)
-		vector.DrawFilledRect(screen, px-10, py-18, 20, 6, color.RGBA{34, 197, 94, a}, false)
+		// Ground shadow + organic leafy canopy
+		vector.DrawFilledCircle(screen, px, py-1, 13, rgbaAlpha(15, 23, 42, alpha*0.30), false)
+		vector.DrawFilledCircle(screen, px-7, py-8, 9, rgbaAlpha(21, 128, 61, alpha), false)
+		vector.DrawFilledCircle(screen, px+7, py-8, 9, rgbaAlpha(21, 128, 61, alpha), false)
+		vector.DrawFilledCircle(screen, px, py-12, 11, rgbaAlpha(22, 163, 74, alpha), false)
+		vector.DrawFilledCircle(screen, px-4, py-14, 7, rgbaAlpha(34, 197, 94, alpha), false)
+		vector.DrawFilledCircle(screen, px+5, py-13, 6, rgbaAlpha(74, 222, 128, alpha*0.85), false)
 		for _, b := range p.berries {
-			vector.DrawFilledRect(screen, px+b[0], py+b[1], 3, 3, color.RGBA{239, 68, 68, a}, false)
+			vector.DrawFilledCircle(screen, px+b[0], py+b[1], 2.0, rgbaAlpha(220, 38, 38, alpha), false)
+			vector.DrawFilledCircle(screen, px+b[0]-0.6, py+b[1]-0.6, 0.8, rgbaAlpha(254, 202, 202, alpha), false)
 		}
 	}
 }
@@ -744,15 +770,14 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	if g.comp.CursorGhostPx > 0 && dist < float64(g.comp.CursorGhostPx) {
 		alpha = 0.08
 	}
-	a := uint8(math.Round(float64(alpha) * 255))
 
 	if g.cloud.active {
-		vector.DrawFilledRect(screen, float32(g.cloud.x), float32(g.barH-24), 70, 12, color.RGBA{15, 23, 42, uint8(float64(a)*0.22)}, false)
+		vector.DrawFilledCircle(screen, float32(g.cloud.x+20), float32(g.barH-18), 16, rgbaAlpha(15, 23, 42, alpha*0.18), false)
+		vector.DrawFilledCircle(screen, float32(g.cloud.x+42), float32(g.barH-18), 14, rgbaAlpha(15, 23, 42, alpha*0.18), false)
 	}
 
 	for _, fp := range g.footprints {
-		fa := uint8(math.Round(float64(alpha) * float64(fp.life) * 140))
-		vector.DrawFilledRect(screen, float32(fp.x), float32(fp.y), 2, 2, color.RGBA{148, 163, 184, fa}, false)
+		vector.DrawFilledCircle(screen, float32(fp.x), float32(fp.y), 1.2, rgbaAlpha(148, 163, 184, alpha*fp.life*0.55), false)
 	}
 
 	for _, p := range g.props {
@@ -762,7 +787,10 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	if g.butterfly.active {
 		bx := float32(g.butterfly.x)
 		by := float32(g.butterfly.y)
-		vector.DrawFilledRect(screen, bx, by, 4, 3, color.RGBA{g.butterfly.col.R, g.butterfly.col.G, g.butterfly.col.B, a}, false)
+		wingSpan := float32(2.0 + math.Abs(math.Sin(float64(g.frame)*0.35))*2.0)
+		bCol := rgbaAlpha(g.butterfly.col.R, g.butterfly.col.G, g.butterfly.col.B, alpha)
+		vector.DrawFilledCircle(screen, bx-1, by, wingSpan, bCol, false)
+		vector.DrawFilledCircle(screen, bx+2, by-1, wingSpan*0.85, bCol, false)
 	}
 
 	if g.friend.active {
@@ -771,8 +799,7 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	if g.npc.active {
 		g.drawSprite(screen, g.npc.frames, g.npc.x, g.npc.y, 0, dirRight, g.npc.x > g.x, g.npc.fleeing, alpha)
 		for _, sp := range g.npc.sparks {
-			sa := uint8(math.Round(float64(alpha) * sp[2] * 255))
-			vector.DrawFilledRect(screen, float32(sp[0]), float32(sp[1]), 4, 4, color.RGBA{250, 204, 21, sa}, false)
+			vector.DrawFilledCircle(screen, float32(sp[0]), float32(sp[1]), 2.5, rgbaAlpha(250, 204, 21, alpha*float32(sp[2])), false)
 		}
 	}
 
@@ -780,7 +807,6 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
 
 	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
-		ba := uint8(math.Round(float64(alpha) * 240))
 		tw, _ := text.Measure(g.bubbleText, g.face, 0)
 		bw := float32(tw) + 22
 		bh := float32(18)
@@ -796,13 +822,13 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		if by < 2 {
 			by = 2
 		}
-		bg := color.RGBA{15, 23, 42, ba}
-		border := color.RGBA{g.bubbleCol.R, g.bubbleCol.G, g.bubbleCol.B, ba}
+		bg := rgbaAlpha(15, 23, 42, alpha*0.92)
+		border := rgbaAlpha(g.bubbleCol.R, g.bubbleCol.G, g.bubbleCol.B, alpha)
 		drawRoundedPill(screen, bx, by, bw, bh, bg, border, bcx, by+bh+4, true)
-		vector.DrawFilledRect(screen, bx+6, by+6, 6, 6, border, false)
+		vector.DrawFilledCircle(screen, bx+9, by+9, 3, border, false)
 		txtOp := &text.DrawOptions{}
 		txtOp.GeoM.Translate(float64(bx+15), float64(by+3))
-		txtOp.ColorScale.ScaleWithColor(color.RGBA{248, 250, 252, ba})
+		txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
 		text.Draw(screen, g.bubbleText, g.face, txtOp)
 	}
 }
