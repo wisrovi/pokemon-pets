@@ -1,5 +1,14 @@
 # Change Log
 
+## [v2.1.0] - Living Transparent Boss, Monday LAN Sync, Commit Tracking Fix & X11 Anti-Flicker
+
+- **Living 100% Transparent Boss Overlay (`arena-native`)**: Removed the dark box/border and capsule end-circles from the Boss Hover-to-Inspect overlay; the Boss now patrols, turns (`dirLeft`/`dirRight`/`dirDown`), breathes, and pulses an aura in battle directly over your transparent desktop.
+- **Monday Weekly Boss Rotation & LAN P2P Sync**: Added deterministic Monday 00:00 UTC rotation across 12 iconic Bosses (`WEEKLY_BOSS_POOL`) and shared `LanBossState` (`/hub/sync` & `/hub/boss/damage`) so all teammates on the same LAN fight the same Boss and share HP progress.
+- **12 Boss Settings (`wpokemon.boss*`)**: Configurable opacity, size (`32–128 px`), screen corner (`top-right`, `top-left`, `bottom-right`, `bottom-left`), species (`auto` or manual), custom name, movement speed, HP/Slayers/Charge/Badge visibility toggles, `bossLanSync`, and `bossBaseHp`.
+- **Local QA & Pomodoro Boss Charge**: Connected local `pytest` (`>80%` coverage / green TDD), `pylint`, `pre-commit`, and Pomodoro completion directly to `bossCharge` (plus automatic LAN Boss damage when deployed).
+- **Reliable Commit & Productivity Tracking**: Fixed commit detection on local branches without a published `upstream`, and ensured commits always count toward productivity & Arena charge even when `commitGold` is `0`.
+- **X11 Terminal Anti-Flicker & Dawn Stone**: Tuned El Sendero overlay to `24 TPS`, disabled vsync, slimmed strip height (`sizePx + 42`) to eliminate terminal flicker, and renamed `Ice Stone` to **Dawn Stone** (preserving `ice_stone` save compatibility).
+
 ## [v2.0.2] - El Sendero (2D Living Desk Companion) & 1-Click Item Equip
 
 - **El Sendero (2D Living Companion in `arena-native`)**: Replaced straight-line 1D pacing with a 2D depth strip (`~108px`), random `(x, y)` waypoints, 4-direction animations (`dirDown` looking at you on pauses/cursor proximity, `dirUp`, lateral profile), fading footprints, and typing-speed attenuation.
