@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as dgram from 'node:dgram';
 import * as http from 'node:http';
 import * as os from 'node:os';
+import type { GymFighterSnapshot, GymPvpBattleResult } from './gym';
 
 export const LAN_MULTICAST_ADDR = '239.255.77.77';
 export const LAN_MULTICAST_PORT = 47821;
@@ -48,6 +49,34 @@ export function getHubCandidates(): string[] {
     return [gw, ...DEFAULT_HUB_CANDIDATES];
 }
 
+export type LanGymStatus = {
+    ready: boolean;
+    waiting: boolean;
+    autoAccept: boolean;
+    busy: boolean;
+    gymName: string;
+    gymLevel: number;
+    defenderCount: number;
+};
+
+export type LanGymChallengeRequest = {
+    battleId: string;
+    challengerInstanceId: string;
+    challengerId: string;
+    challengerName: string;
+    challengerGymName: string;
+    challengerGymLevel: number;
+    challengerTeam: GymFighterSnapshot[];
+    challengerGold: number;
+};
+
+export type LanGymChallengeResponse = {
+    accepted: boolean;
+    busy?: boolean;
+    reason?: string;
+    result?: GymPvpBattleResult;
+};
+
 export type LanPeer = {
     instanceId: string;
     trainerId: string;
@@ -56,6 +85,7 @@ export type LanPeer = {
     host: string;
     port: number;
     raider?: { specie: string; name: string; power: number; sprite?: string; spriteSize?: number } | null;
+    gymStatus?: LanGymStatus | null;
     lastSeenAt: number;
 };
 
@@ -93,6 +123,7 @@ export type LanIdentityProvider = () => {
     trainerId: string;
     displayName: string;
     raider: { specie: string; name: string; power: number } | null;
+    gymStatus?: LanGymStatus | null;
 };
 
 function getPrimaryLanIpv4(): string {
@@ -131,6 +162,7 @@ export class LanP2PService {
         private readonly getIdentity: LanIdentityProvider,
         private readonly onIncomingRaid: (raid: LanIncomingRaid) => Promise<LanRaidOutcome>,
         private readonly onRaidOutcome: (outcome: LanRaidOutcome) => void,
+        private readonly onIncomingGymChallenge?: (req: LanGymChallengeRequest) => Promise<LanGymChallengeResponse>,
     ) {}
 
     public getPort(): number {
@@ -349,6 +381,7 @@ export class LanP2PService {
                         host: parsed.hostname,
                         port: this.listenPort,
                         raider: id.raider,
+                        gymStatus: id.gymStatus ?? null,
                     },
                 }),
             );
@@ -415,6 +448,7 @@ export class LanP2PService {
             host: getPrimaryLanIpv4(),
             port: this.listenPort,
             raider: id.raider,
+            gymStatus: id.gymStatus ?? null,
         });
         const buf = Buffer.from(payload, 'utf8');
         try {
@@ -489,6 +523,7 @@ export class LanP2PService {
                 host,
                 port: Number(msg.port),
                 raider: msg.raider ?? null,
+                gymStatus: msg.gymStatus ?? null,
                 lastSeenAt: nowMs,
             });
         } catch {
@@ -583,6 +618,54 @@ export class LanP2PService {
         }
     }
 
+    /**
+     * Sends a 3v3 Gym PvP challenge to an eligible ready LAN peer (who is either
+     * waiting for a Gym battle or has Auto-Accept enabled and is not busy).
+     */
+    public async sendGymChallengeToPeer(
+        reqPayload: Omit<LanGymChallengeRequest, 'challengerInstanceId' | 'challengerId' | 'challengerName'>,
+        targetInstanceId?: string,
+    ): Promise<{ ok: boolean; targetName?: string; response?: LanGymChallengeResponse; error?: string }> {
+        const allPeers = this.getActivePeers();
+        const eligible = allPeers.filter(p =>
+            p.gymStatus
+            && p.gymStatus.ready
+            && !p.gymStatus.busy
+            && p.gymStatus.defenderCount > 0
+            && (p.gymStatus.waiting || p.gymStatus.autoAccept),
+        );
+        if (eligible.length === 0) {
+            return { ok: false, error: 'Waiting for another Gym to be ready for a challenge.' };
+        }
+        const target = (targetInstanceId ? eligible.find(p => p.instanceId === targetInstanceId || p.trainerId === targetInstanceId) : undefined)
+            ?? eligible[Math.floor(Math.random() * eligible.length)];
+        if (!target.host || target.port <= 0) {
+            return { ok: false, error: 'Target Gym peer has no reachable LAN port.' };
+        }
+        const me = this.getIdentity();
+        const fullReq: LanGymChallengeRequest = {
+            ...reqPayload,
+            challengerInstanceId: this.instanceId,
+            challengerId: me.trainerId,
+            challengerName: me.displayName,
+        };
+        try {
+            const response = await this.postJson<LanGymChallengeResponse>(
+                target.host,
+                target.port,
+                '/gym-challenge',
+                JSON.stringify(fullReq),
+                2500,
+            );
+            if (!response) {
+                return { ok: false, error: 'No response from target Gym peer.' };
+            }
+            return { ok: true, targetName: target.displayName, response };
+        } catch (err) {
+            return { ok: false, error: `LAN Gym peer unreachable: ${String(err)}` };
+        }
+    }
+
     private async handleHttp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
         if (req.method === 'GET' && req.url === '/ping') {
             const id = this.getIdentity();
@@ -595,7 +678,27 @@ export class LanP2PService {
                 teamCode: id.teamCode.trim().toUpperCase(),
                 port: this.listenPort,
                 raider: id.raider,
+                gymStatus: id.gymStatus ?? null,
             }));
+            return;
+        }
+        if (req.method === 'POST' && req.url === '/gym-challenge') {
+            const chunks: Buffer[] = [];
+            for await (const c of req) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); }
+            try {
+                if (!this.onIncomingGymChallenge) {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ accepted: false, reason: 'Gym PvP not supported' }));
+                    return;
+                }
+                const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as LanGymChallengeRequest;
+                const response = await this.onIncomingGymChallenge(payload);
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(response));
+            } catch (err) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ accepted: false, reason: String(err) }));
+            }
             return;
         }
         if (req.method === 'POST' && req.url === '/raid') {
