@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -16,6 +17,23 @@ QualityGateEvent = Literal[
     "pre_commit_pass",
     "tdd_green",
 ]
+
+AgentActionType = Literal[
+    "turn_completed",
+    "code_edit",
+    "test_pass",
+    "commit",
+    "research",
+]
+
+AGENT_ACTION_REWARDS: dict[str, tuple[int, int, int]] = {
+    # action_type: (arena_delta, gym_delta, boss_delta)
+    "turn_completed": (12, 2, 0),
+    "code_edit": (10, 2, 0),
+    "test_pass": (20, 4, 15),
+    "commit": (20, 4, 0),
+    "research": (8, 2, 0),
+}
 
 BOSS_GATE_CHARGE: dict[str, int] = {
     "docker_coverage_80": 25,
@@ -32,9 +50,11 @@ DEFAULT_SNAPSHOT: dict[str, Any] = {
     "bossCharge": 0,
     "weeklyCommits": 0,
     "weeklyCoveragePass": 0,
+    "agentTokensTotal": 0,
     "pomodorosCompleted": 0,
     "realBreaksTaken": 0,
     "recordedGates": [],
+    "pendingEvents": [],
 }
 
 mcp = FastMCP("wpokemon")
@@ -101,12 +121,82 @@ def record_quality_gate(gate: QualityGateEvent, detail: str = "") -> dict[str, A
         }
     )
     snapshot["recordedGates"] = gates[-50:]
+    pending = list(snapshot.get("pendingEvents", []))
+    pending.append(
+        {
+            "id": str(uuid.uuid4()),
+            "type": "quality_gate",
+            "gate": gate,
+            "arenaDelta": 25,
+            "gymDelta": 5,
+            "bossDelta": delta,
+            "commitsDelta": 0,
+            "tokensUsed": 0,
+            "detail": detail[:120] if detail else "",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+    snapshot["pendingEvents"] = pending[-100:]
     write_snapshot(snapshot)
     return {
         "recorded": gate,
         "bossChargeDelta": delta,
         "bossCharge": snapshot["bossCharge"],
         "weeklyCoveragePass": snapshot["weeklyCoveragePass"],
+    }
+
+
+@mcp.tool()
+def record_agent_activity(
+    agent_name: str,
+    action_type: AgentActionType = "turn_completed",
+    tokens_used: int = 0,
+    detail: str = "",
+) -> dict[str, Any]:
+    """Record AI agent work (Antigravity, Claude, Codex, Gemini) to grant wPokemon productivity charges."""
+    if action_type not in AGENT_ACTION_REWARDS:
+        raise ValueError(f"Unsupported agent action_type: {action_type}")
+
+    arena_delta, gym_delta, boss_delta = AGENT_ACTION_REWARDS[action_type]
+    safe_tokens = max(0, int(tokens_used))
+    commits_delta = 1 if action_type == "commit" else 0
+
+    snapshot = read_snapshot()
+    snapshot["arenaCharge"] = min(200, int(snapshot.get("arenaCharge", 0)) + arena_delta)
+    snapshot["gymCharge"] = min(100, int(snapshot.get("gymCharge", 0)) + gym_delta)
+    snapshot["bossCharge"] = min(100, int(snapshot.get("bossCharge", 0)) + boss_delta)
+    snapshot["weeklyCommits"] = int(snapshot.get("weeklyCommits", 0)) + commits_delta
+    snapshot["agentTokensTotal"] = int(snapshot.get("agentTokensTotal", 0)) + safe_tokens
+
+    pending = list(snapshot.get("pendingEvents", []))
+    pending.append(
+        {
+            "id": str(uuid.uuid4()),
+            "type": "agent_activity",
+            "agentName": (agent_name or "ai-agent")[:40],
+            "actionType": action_type,
+            "arenaDelta": arena_delta,
+            "gymDelta": gym_delta,
+            "bossDelta": boss_delta,
+            "commitsDelta": commits_delta,
+            "tokensUsed": safe_tokens,
+            "detail": detail[:120] if detail else "",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+    snapshot["pendingEvents"] = pending[-100:]
+    write_snapshot(snapshot)
+    return {
+        "recorded": True,
+        "agentName": agent_name,
+        "actionType": action_type,
+        "arenaDelta": arena_delta,
+        "gymDelta": gym_delta,
+        "bossDelta": boss_delta,
+        "arenaCharge": snapshot["arenaCharge"],
+        "gymCharge": snapshot["gymCharge"],
+        "bossCharge": snapshot["bossCharge"],
+        "agentTokensTotal": snapshot["agentTokensTotal"],
     }
 
 
