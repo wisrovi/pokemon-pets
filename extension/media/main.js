@@ -200,6 +200,19 @@ function syncHouses(list) {
     if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
 }
 
+function syncPetRoleBadges() {
+    const defenderNames = new Set();
+    for (const g of (Game.gyms || [])) {
+        for (const n of (g.assignedPets || [])) {
+            defenderNames.add(n);
+        }
+    }
+    for (const p of (Game.pets || [])) {
+        if (!p) { continue; }
+        p.isGymDefender = !p.isRaider && !p.isBossSlayer && defenderNames.has(p.name);
+    }
+}
+
 function syncGyms(list) {
     for (const gym of [...Game.gyms]) {
         gym.remove();
@@ -211,6 +224,7 @@ function syncGyms(list) {
             Game.gyms.push(obj);
         }
     }
+    syncPetRoleBadges();
     if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
 }
 
@@ -273,6 +287,9 @@ function applyPreferences(prefs) {
     }
     if (typeof prefs.gameSpeed === 'number' && typeof Game !== 'undefined' && typeof Game.setTimeScale === 'function') {
         Game.setTimeScale(prefs.gameSpeed);
+    }
+    if (typeof prefs.followCursorMode === 'string' && typeof Game !== 'undefined') {
+        Game.followCursorMode = prefs.followCursorMode;
     }
     if (typeof prefs.soundSfx === 'boolean' && typeof SoundFX !== 'undefined' && typeof SoundFX.setEnabled === 'function') {
         SoundFX.setEnabled(prefs.soundSfx);
@@ -2992,6 +3009,8 @@ function handleSpawnMessage(message) {
                 pet.isRaider = false;
                 pet.raiderLabel = '';
             }
+            pet.isBossSlayer = Boolean(message.isBossSlayer);
+            syncPetRoleBadges();
             if (typeof message.x === 'number' && typeof message.y === 'number') {
                 pet.moveTo(new Vec2(message.x, message.y));
             }
@@ -3021,9 +3040,58 @@ function handleSpawnMessage(message) {
                 if (!p) { continue; }
                 p.isRaider = (i === message.petIndex) ? Boolean(message.isRaider) : false;
                 p.raiderLabel = p.isRaider ? '★' : '';
-                if (p.isRaider) { Game.leaderPet = p; }
+                if (p.isRaider) {
+                    p.isBossSlayer = false;
+                    Game.leaderPet = p;
+                }
             }
+            syncPetRoleBadges();
             if (inspectedPetIndex >= 0) { openPetInspectHud(inspectedPetIndex); }
+            break;
+        }
+        case 'boss_slayer_updated': {
+            for (let i = 0; i < Game.pets.length; i++) {
+                const p = Game.pets[i];
+                if (!p) { continue; }
+                if (i === message.petIndex) {
+                    p.isBossSlayer = Boolean(message.isBossSlayer);
+                    if (p.isBossSlayer) {
+                        p.isRaider = false;
+                        p.raiderLabel = '';
+                    }
+                }
+            }
+            syncPetRoleBadges();
+            if (inspectedPetIndex >= 0) { openPetInspectHud(inspectedPetIndex); }
+            break;
+        }
+        case 'boss_raid_state': {
+            window._wpBossState = message;
+            const badge = document.getElementById('bossMicroBadge');
+            const hpFill = document.getElementById('bossMicroHpFill');
+            const enFill = document.getElementById('bossMicroEnergyFill');
+            const titleEl = document.getElementById('bossHoverTitle');
+            const detailEl = document.getElementById('bossHoverDetail');
+            if (badge) {
+                badge.hidden = !message.active;
+            }
+            if (hpFill) {
+                const hp = Math.max(0, Math.min(100, Number(message.hpPct ?? 100)));
+                hpFill.style.width = `${hp}%`;
+            }
+            if (enFill) {
+                const charge = Math.max(0, Math.min(100, Number(message.bossCharge ?? 0)));
+                enFill.style.width = `${charge}%`;
+            }
+            if (titleEl) {
+                titleEl.innerText = `⚡ ${message.bossName ?? 'Mewtwo-X'} (${message.bossCharge ?? 0}% Charge)`;
+            }
+            if (detailEl) {
+                const slayerList = Array.isArray(message.slayers) && message.slayers.length > 0
+                    ? message.slayers.join(', ')
+                    : 'No ⚡ Slayers assigned';
+                detailEl.innerText = `Slayers: ${slayerList}${message.hasPortal ? ' · Portal Active' : ''}`;
+            }
             break;
         }
         case 'team_sync_state':
@@ -3807,7 +3875,14 @@ function handleDefaultMouseUp(pos) {
         //Outside Build Mode, plain decorations never react to clicks - skip
         //them before the expensive pixel-perfect test (a getImageData GPU
         //readback per object; dozens of ground tiles would make clicks crawl)
-        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate && !obj.toyType && !obj.shrineType && !obj.isGreenhousePot && !obj.isSignpost) { continue; }
+        if (obj.isDecoration && !obj.isPlant && !obj.quickAction && !obj.isGate && !obj.toyType && !obj.shrineType && !obj.isGreenhousePot && !obj.isSignpost && !obj.isBossPortal) { continue; }
+        if (obj.isBossPortal && obj.checkMouseUp(pos)) {
+            const st = window._wpBossState || { bossName: 'Mewtwo-X', bossCharge: 0, slayers: [] };
+            const slayersTxt = Array.isArray(st.slayers) && st.slayers.length ? st.slayers.join(', ') : 'None (assign ⚡ on a Pokémon)';
+            Game.showMessage(`⚡ Boss Portal — ${st.bossName}: Charge ${st.bossCharge}% · Slayers: ${slayersTxt}`);
+            consumed = true;
+            break;
+        }
         if (obj.checkMouseUp(pos)) { consumed = true; break; }
     }
     if (!consumed) { Game.setAction(Action.NONE); }
@@ -3863,9 +3938,27 @@ document.body.onmouseup = event => {
     }
 };
 
+let _lastFollowCursorMs = 0;
+
 document.onmousemove = event => {
     //Mouse moved -> Update cursor position (reuse pos object to avoid GC)
     Cursor.moveToXY(event.clientX, event.clientY);
+    if (Game.followCursorMode === 'chase' || Game.followCursorMode === 'ride') {
+        const now = Date.now();
+        if (now - _lastFollowCursorMs >= 180) {
+            _lastFollowCursorMs = now;
+            const follower = Game.leaderPet || (Game.pets || []).find(p => p && p.active && !p.awayRaiding);
+            if (follower && follower.ai && typeof follower.ai.moveTowards === 'function') {
+                const offsetX = Game.followCursorMode === 'ride' ? 12 : 0;
+                const pos = Cursor.posScaled;
+                const target = new Vec2(
+                    Util.clamp(Math.round(pos.x + offsetX - follower.size.x / 2), 0, follower.maxPosX ?? 300),
+                    Util.clamp(Math.round(pos.y - follower.size.y / 2), 0, follower.maxPosY ?? 200),
+                );
+                follower.ai.moveTowards(target, true);
+            }
+        }
+    }
     if (virtualFenceDrawing && virtualFenceStart) {
         const pos = Cursor.posScaled;
         Game.virtualFencePreview = {
@@ -3952,8 +4045,14 @@ function openPetInspectHud(petIndex) {
     if (talkRow) { talkRow.hidden = true; }
     if (leaderBtn) {
         const isLeader = Game.leaderPet === pet || pet.isRaider;
-        leaderBtn.title = isLeader ? 'Leader & Raider Active' : 'Set as Leader & Raider';
+        leaderBtn.title = isLeader ? '★ Arena Leader Active' : 'Set as ★ Arena Leader';
         leaderBtn.style.opacity = isLeader ? '1' : '0.75';
+    }
+    const bossSlayerBtn = document.getElementById('petHudBossSlayerBtn');
+    if (bossSlayerBtn) {
+        const isSlayer = Boolean(pet.isBossSlayer);
+        bossSlayerBtn.title = isSlayer ? '⚡ Boss Slayer Active (click to remove)' : 'Set as ⚡ Boss Slayer (max 3)';
+        bossSlayerBtn.style.opacity = isSlayer ? '1' : '0.75';
     }
     if (forceRaidBtn) { forceRaidBtn.hidden = !uiFlags.enableLocalSpar; }
 
@@ -4161,6 +4260,12 @@ function toggleFocusTimer() {
         const x = Math.round((Game.camera?.x ?? 0) + 110 + Game.gyms.length * 64);
         const y = Math.round((Game.camera?.y ?? 0) + 64);
         vscode.postMessage({ type: 'place_gym', x, y });
+    });
+    on('actionsBossPortalBtn', () => {
+        Menus.close();
+        const x = Math.round((Game.camera?.x ?? 0) + 180);
+        const y = Math.round((Game.camera?.y ?? 0) + 68);
+        vscode.postMessage({ type: 'place_boss_portal', x, y });
     });
     on('actionsTeamBtn', () => {
         Menus.close();
@@ -4414,6 +4519,10 @@ function toggleFocusTimer() {
         }
         vscode.postMessage({ type: 'toggle_raider', petIndex: inspectedPetIndex });
         openPetInspectHud(inspectedPetIndex);
+    });
+    on('petHudBossSlayerBtn', () => {
+        if (inspectedPetIndex < 0) { return; }
+        vscode.postMessage({ type: 'toggle_boss_slayer', petIndex: inspectedPetIndex });
     });
     on('petHudForceRaidBtn', () => {
         vscode.postMessage({ type: 'force_raid' });
