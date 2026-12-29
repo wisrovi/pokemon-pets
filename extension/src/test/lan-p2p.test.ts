@@ -320,4 +320,41 @@ describe('LAN P2P zero-server team raid transport', () => {
             hubHost.stop();
         }
     });
+
+    it('synchronizes the Monday Weekly Boss and shared damage across LAN peers', async () => {
+        const team = 'BOSS-LAN';
+        const hubPort = 47962;
+        const hostPeer = new LanP2PService(
+            () => ({ trainerId: 'host@pc', displayName: 'Host', teamCode: team }),
+            async () => ({ raidId: 'x', defenderInstanceId: 'h', defenderId: 'host@pc', defenderName: 'Host', defenderWon: false, winnerSpriteCoins: 0, log: [] }),
+            () => {},
+        );
+        const clientPeer = new LanP2PService(
+            () => ({ trainerId: 'cli@pc', displayName: 'Client', teamCode: team }),
+            async () => ({ raidId: 'y', defenderInstanceId: 'c', defenderId: 'cli@pc', defenderName: 'Client', defenderWon: false, winnerSpriteCoins: 0, log: [] }),
+            () => {},
+        );
+
+        try {
+            await hostPeer.start(false);
+            await hostPeer.tryStartOrAttachHub(hubPort);
+            await clientPeer.start(false);
+            await clientPeer.tryStartOrAttachHub(hubPort);
+            await clientPeer.syncWithHub();
+
+            const bHost = hostPeer.getSyncedBoss();
+            const bCli = clientPeer.getSyncedBoss();
+            assert.ok(bHost && bCli, 'both LAN peers should receive the weekly Boss');
+            assert.strictEqual(bCli.specie, bHost.specie);
+            assert.strictEqual(bCli.name, bHost.name);
+
+            const updated = await clientPeer.reportLanBossDamage(120, 'Client', 1000);
+            assert.ok(updated);
+            assert.strictEqual(updated.hp, updated.maxHp - 120);
+            assert.strictEqual(updated.lastHitBy, 'Client');
+        } finally {
+            clientPeer.stop();
+            hostPeer.stop();
+        }
+    });
 });
