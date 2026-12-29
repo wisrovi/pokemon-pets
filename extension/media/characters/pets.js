@@ -189,11 +189,12 @@ class AI {
      */
     moveToAnotherZone() {
         if (!this.character) { return; }
+        const pos = this.character.pos;
         let best = this.character.randomPoint;
-        let bestDist = this.character.pos.dist(best);
+        let bestDist = best ? Math.hypot(best.x - pos.x, best.y - pos.y) : 0;
         for (let attempt = 0; attempt < 6 && bestDist < 28; attempt++) {
             const candidate = this.character.randomPoint;
-            const d = this.character.pos.dist(candidate);
+            const d = candidate ? Math.hypot(candidate.x - pos.x, candidate.y - pos.y) : 0;
             if (d > bestDist) {
                 best = candidate;
                 bestDist = d;
