@@ -7,6 +7,8 @@ import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
 import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
+import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
+import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
 
 function getUiFlags() {
     const cfg = vscode.workspace.getConfiguration('wpokemon');
@@ -31,6 +33,7 @@ function getWebviewPreferences() {
         enableSparkles: cfg.get<boolean>('enableSparkles', false),
         enableAmbientCritters: cfg.get<boolean>('enableAmbientCritters', true),
         deepWorkLock: cfg.get<boolean>('deepWorkLock', true),
+        followCursorMode: cfg.get<string>('followCursorMode', 'off'),
     };
 }
 
@@ -4226,18 +4229,9 @@ function sanitizeImportedSave(clipText: string): Save {
     if (Array.isArray(imported.layoutSlots)) {
         sanitized.layoutSlots = imported.layoutSlots.filter((s: any) => typeof s === 'object' && s !== null && typeof s.name === 'string');
     }
-    if (Array.isArray(imported.unlockedExtendedSpecies)) {
-        sanitized.unlockedExtendedSpecies = imported.unlockedExtendedSpecies.filter((s: unknown): s is string => typeof s === 'string');
-    }
-    if (typeof imported.spriteCoins === 'number' && Number.isFinite(imported.spriteCoins)) {
-        sanitized.spriteCoins = Math.max(0, Math.floor(imported.spriteCoins));
-    }
-    if (typeof imported.raidStars === 'number' && Number.isFinite(imported.raidStars)) {
-        sanitized.raidStars = Math.max(0, Math.floor(imported.raidStars));
-    }
-    if (typeof imported.defenseMedals === 'number' && Number.isFinite(imported.defenseMedals)) {
-        sanitized.defenseMedals = Math.max(0, Math.floor(imported.defenseMedals));
-    }
+    // Security: plain-JSON clipboard imports never accept protected currencies or unlocks.
+    // Protected economy fields (spriteCoins, raidStars, defenseMedals, unlockedExtendedSpecies)
+    // can only be transferred via AES-256-GCM authenticated `.wpk` backups.
     if (Array.isArray(imported.plants)) {
         sanitized.plants = imported.plants
             .filter((p: any) => typeof p === 'object' && p !== null && typeof p.plantId === 'string' && PlantTypesMap.has(p.plantId))
@@ -4411,6 +4405,114 @@ async function importPokemonCommand(): Promise<void> {
     bumpProgress('petsSummoned');
     webview.postMessage({ type: 'pet_stats', value: buildPetStats() });
     vscode.window.showInformationMessage(`🎁 ${pet.name} joined your team!`);
+}
+
+async function exportWpkBackupCommand(): Promise<void> {
+    try {
+        const cfg = vscode.workspace.getConfiguration('wpokemon');
+        const trainerId = (cfg.get<string>('trainerId', '') || cfg.get<string>('trainerName', '') || 'local-trainer').trim();
+        const passphrase = await vscode.window.showInputBox({
+            prompt: 'Optional passphrase for cross-machine restore (leave blank to bind to your trainerId)',
+            password: true,
+            ignoreFocusOut: true,
+        });
+        if (passphrase === undefined) { return; }
+
+        const uri = await vscode.window.showSaveDialog({
+            defaultUri: vscode.Uri.file(`wpokemon-backup-${new Date().toISOString().slice(0, 10)}.wpk`),
+            filters: { 'wPokemon Encrypted Vault': ['wpk'] },
+            saveLabel: 'Export Encrypted .wpk Backup',
+        });
+        if (!uri) { return; }
+
+        const encrypted = encryptWpkBackup({
+            save: saveManager.save,
+            wallet: {
+                spriteCoins: saveManager.save.spriteCoins ?? 0,
+                unlockedExtendedSpecies: saveManager.save.unlockedExtendedSpecies ?? [],
+                raidStars: saveManager.save.raidStars ?? 0,
+                defenseMedals: saveManager.save.defenseMedals ?? 0,
+                prismaticBalls: saveManager.save.prismaticBalls ?? 0,
+            },
+            trainerId,
+            passphrase: passphrase || undefined,
+        });
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(encrypted, 'utf8'));
+        vscode.window.showInformationMessage(`Encrypted .wpk backup saved to ${path.basename(uri.fsPath)}!`);
+    } catch (err) {
+        log('Failed to export .wpk backup:', err);
+        vscode.window.showErrorMessage('Failed to export encrypted .wpk backup.');
+    }
+}
+
+async function importWpkBackupCommand(): Promise<void> {
+    const revision = ownershipRevision;
+    const uris = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        filters: { 'wPokemon Encrypted Vault': ['wpk'] },
+        openLabel: 'Import Encrypted .wpk Backup',
+    });
+    if (!uris || uris.length === 0) { return; }
+
+    let raw: string;
+    try {
+        const bytes = await vscode.workspace.fs.readFile(uris[0]);
+        raw = Buffer.from(bytes).toString('utf8');
+    } catch {
+        vscode.window.showErrorMessage('Failed to read .wpk backup file.');
+        return;
+    }
+
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const trainerId = (cfg.get<string>('trainerId', '') || cfg.get<string>('trainerName', '') || 'local-trainer').trim();
+    const passphrase = await vscode.window.showInputBox({
+        prompt: 'Enter backup passphrase (leave blank if exported without passphrase on same trainerId)',
+        password: true,
+        ignoreFocusOut: true,
+    });
+    if (passphrase === undefined) { return; }
+
+    let decrypted;
+    try {
+        decrypted = decryptWpkBackup(raw, {
+            expectedTrainerId: trainerId,
+            passphrase: passphrase || undefined,
+            importedBackupIds: saveManager.save.importedBackupIds,
+        });
+    } catch (err) {
+        log('Failed to decrypt .wpk backup:', err);
+        vscode.window.showErrorMessage(err instanceof Error ? err.message : 'Invalid or tampered .wpk backup.');
+        return;
+    }
+
+    if (!canEditGame() || revision !== ownershipRevision) { return; }
+    let restored: Save;
+    try {
+        restored = sanitizeImportedSave(JSON.stringify(decrypted.save));
+    } catch {
+        vscode.window.showErrorMessage('Corrupted save payload inside .wpk backup.');
+        return;
+    }
+    restored.spriteCoins = Math.max(0, Math.floor(decrypted.wallet.spriteCoins || 0));
+    restored.raidStars = Math.max(0, Math.floor(decrypted.wallet.raidStars || 0));
+    restored.defenseMedals = Math.max(0, Math.floor(decrypted.wallet.defenseMedals || 0));
+    restored.prismaticBalls = Math.max(0, Math.floor(decrypted.wallet.prismaticBalls || 0));
+    restored.unlockedExtendedSpecies = Array.from(new Set(decrypted.wallet.unlockedExtendedSpecies ?? []));
+    restored.importedBackupIds = recordImportedBackupId(saveManager.save.importedBackupIds, decrypted.backupId);
+
+    if (!saveManager.replaceSave(restored)) {
+        vscode.window.showErrorMessage('Failed to apply restored .wpk backup.');
+        return;
+    }
+    syncAutoFeedState();
+    ownershipRevision++;
+    webview.postMessage({ type: 'reset' });
+    initGame();
+    ensureCalendarMonth();
+    evaluateAchievements();
+    postBadgesData();
+    void syncSaveBackup();
+    vscode.window.showInformationMessage('Encrypted .wpk backup restored successfully!');
 }
 
 async function importSaveCommand(): Promise<void> {
@@ -5170,6 +5272,8 @@ export function activate(context: vscode.ExtensionContext): void {
             void syncSaveBackup();
         }),
         vscode.commands.registerCommand('wpokemon.exportSave', exportSaveCommand),
+        vscode.commands.registerCommand('wpokemon.exportWpkBackup', exportWpkBackupCommand),
+        registerGameCommand('wpokemon.importWpkBackup', importWpkBackupCommand),
         vscode.commands.registerCommand('wpokemon.exportGardenPng', () => {
             webview.postMessage({ type: 'request_garden_snapshot' });
         }),
@@ -5177,6 +5281,33 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('wpokemon.exportPokemon', exportPokemonCommand),
         registerGameCommand('wpokemon.importPokemon', importPokemonCommand),
         vscode.commands.registerCommand('wpokemon.showStats', showStatsCommand),
+        vscode.commands.registerCommand('wpokemon.showProductivityReport', async () => {
+            const cfg = vscode.workspace.getConfiguration('wpokemon');
+            const trainerName = (cfg.get<string>('trainerName', '') || 'Developer').trim();
+            const isoWeek = getIsoWeekKey();
+            const metrics = createEmptyWeeklyMetrics(isoWeek);
+            metrics.commits = Math.max(0, Math.floor(saveManager.save.telemetry?.sessionsCount ?? 0));
+            const md = renderWeeklyMarkdownSummary(metrics, trainerName);
+            const choice = await vscode.window.showInformationMessage(
+                `wPokemon ${isoWeek} Productivity Report ready.`,
+                'Copy Markdown Summary',
+                'Export SVG Card',
+            );
+            if (choice === 'Copy Markdown Summary') {
+                await vscode.env.clipboard.writeText(md);
+                vscode.window.showInformationMessage('Weekly Markdown Summary copied to clipboard!');
+            } else if (choice === 'Export SVG Card') {
+                const svg = renderWeeklySvgCard(metrics, trainerName);
+                const uri = await vscode.window.showSaveDialog({
+                    defaultUri: vscode.Uri.file(`wpokemon-report-${isoWeek}.svg`),
+                    filters: { 'SVG Image': ['svg'] },
+                });
+                if (uri) {
+                    await vscode.workspace.fs.writeFile(uri, Buffer.from(svg, 'utf8'));
+                    vscode.window.showInformationMessage(`Saved Productivity Card to ${path.basename(uri.fsPath)}`);
+                }
+            }
+        }),
         vscode.commands.registerCommand('wpokemon.studyStatus', async () => {
             if (!studyManager) { return; }
             const state = studyManager.getRemoteState();
