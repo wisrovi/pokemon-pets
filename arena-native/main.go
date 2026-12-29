@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sync"
 	"syscall"
@@ -29,8 +30,10 @@ var embeddedOverlay []byte
 
 type ArenaServer struct {
 	mu            sync.Mutex
+	port          int
 	activeDuel    *types.DuelPayload
 	companion     *types.EdgeCompanionPayload
+	trailEvents   []types.TrailEvent
 	activeCmd     *exec.Cmd
 	companionCmd  *exec.Cmd
 	duelActive    bool
@@ -240,7 +243,10 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		payload.Edge = "bottom"
 	}
 	a.mu.Lock()
-	if a.companion != nil && *a.companion == payload && a.companionCmd != nil && a.companionCmd.ProcessState == nil {
+	if payload.EventsUrl == "" && a.port > 0 {
+		payload.EventsUrl = fmt.Sprintf("http://127.0.0.1:%d/companion/event", a.port)
+	}
+	if a.companion != nil && reflect.DeepEqual(*a.companion, payload) && a.companionCmd != nil && a.companionCmd.ProcessState == nil {
 		a.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload, "unchanged": true})
@@ -272,6 +278,45 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload})
 }
 
+func (a *ArenaServer) handleCompanionEvent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var ev types.TrailEvent
+	if err := json.NewDecoder(r.Body).Decode(&ev); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if ev.ID == "" {
+		ev.ID = fmt.Sprintf("trail_%d", time.Now().UnixNano())
+	}
+	if ev.Timestamp == "" {
+		ev.Timestamp = time.Now().UTC().Format(time.RFC3339)
+	}
+	a.mu.Lock()
+	a.trailEvents = append(a.trailEvents, ev)
+	if len(a.trailEvents) > 50 {
+		a.trailEvents = a.trailEvents[len(a.trailEvents)-50:]
+	}
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+func (a *ArenaServer) handleCompanionEventsList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	a.mu.Lock()
+	events := append([]types.TrailEvent(nil), a.trailEvents...)
+	a.trailEvents = nil
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"events": events})
+}
+
 func newMux(srv *ArenaServer) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", srv.handleHealth)
@@ -279,6 +324,8 @@ func newMux(srv *ArenaServer) *http.ServeMux {
 	mux.HandleFunc("/duel/start", srv.handleDuelStart)
 	mux.HandleFunc("/duel/hide", srv.handleDuelHide)
 	mux.HandleFunc("/companion/update", srv.handleCompanionUpdate)
+	mux.HandleFunc("/companion/event", srv.handleCompanionEvent)
+	mux.HandleFunc("/companion/events", srv.handleCompanionEventsList)
 	mux.HandleFunc("/shutdown", srv.handleShutdown)
 	return mux
 }
@@ -292,7 +339,7 @@ func main() {
 			*port = p
 		}
 	}
-	srv := &ArenaServer{}
+	srv := &ArenaServer{port: *port}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	httpSrv := &http.Server{Addr: addr, Handler: newMux(srv)}
 	srv.onShutdown = func() {
