@@ -1121,6 +1121,10 @@ class PokemonGymObject extends GameObject {
 
 //Boss Raid Portal object placed in the garden (32x36 px)
 class BossPortalObject extends GameObject {
+    #moving = false;
+    #moveOffset = null;
+    #beforeMovePos = null;
+
     get isBossPortal() { return true; }
 
     constructor(data) {
@@ -1130,10 +1134,56 @@ class BossPortalObject extends GameObject {
             pos: new Vec2(data?.x ?? 180, data?.y ?? 68),
             size: new Vec2(32, 36),
         });
+        if (!Array.isArray(Game.bossPortals)) { Game.bossPortals = []; }
+        Game.bossPortals.push(this);
+    }
+
+    remove() {
+        if (Array.isArray(Game.bossPortals)) {
+            const idx = Game.bossPortals.indexOf(this);
+            if (idx >= 0) { Game.bossPortals.splice(idx, 1); }
+        }
+        super.remove();
     }
 
     isPosInSprite(pos) {
         return this.isPosInBounds(pos);
+    }
+
+    mouseDown(pos) {
+        if (!Game.isAction(Action.DECOR) || DecorMode.action !== DecorMode.ACTION_MOVE) { return false; }
+        this.#moving = true;
+        this.#moveOffset = pos.sub(this.pos);
+        this.#beforeMovePos = this.pos.clone();
+        return true;
+    }
+
+    stopDragging() {
+        if (!this.#moving) { return; }
+        this.#moving = false;
+        this.#moveOffset = null;
+        if (typeof Game.invalidateObstacles === 'function') { Game.invalidateObstacles(); }
+        if (!this.#beforeMovePos || Math.round(this.pos.x) !== Math.round(this.#beforeMovePos.x) || Math.round(this.pos.y) !== Math.round(this.#beforeMovePos.y)) {
+            if (typeof vscode !== 'undefined') {
+                vscode.postMessage({ type: 'move_boss_portal', x: Math.round(this.pos.x), y: Math.round(this.pos.y) });
+            }
+        }
+        this.#beforeMovePos = null;
+    }
+
+    update() {
+        if (!this.#moving || !this.#moveOffset) { return; }
+        const raw = Cursor.posScaled.sub(this.#moveOffset);
+        const bounds = (!Game.isArenaMode && Game.worldSize) ? Game.worldSize : Game.windowSizeScaled;
+        const maxX = Math.max(16, (bounds?.x || 480) - this.size.x);
+        const maxY = Math.max(24, (bounds?.y || 260) - this.size.y);
+        const groundMin = typeof Game.getGroundMinY === 'function'
+            ? Math.max(16, Game.getGroundMinY() - Math.floor(this.size.y * 0.35))
+            : 16;
+        this.moveTo(new Vec2(
+            Util.clamp(Math.round(raw.x), 0, maxX),
+            Util.clamp(Math.round(raw.y), groundMin, maxY),
+        ));
     }
 
     mouseUp() {
