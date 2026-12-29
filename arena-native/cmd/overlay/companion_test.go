@@ -41,4 +41,7 @@ func TestCompanionJumpsRocksAndCollectsBerries(t *testing.T) {
 	if g.pauseFrames == 0 {
 		t.Fatalf("expected brief happy pause after picking up berry")
 	}
+	if g.bubbleText == "" || g.bubbleTimer == 0 {
+		t.Fatalf("expected speech bubble when picking up berry")
+	}
 }
