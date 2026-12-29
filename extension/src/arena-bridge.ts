@@ -465,6 +465,12 @@ export async function sendNativeBossInspect(
         hasPortal: boolean;
         slayers: string[];
         opacity: number;
+        size?: number;
+        corner?: string;
+        speed?: number;
+        showSlayers?: boolean;
+        showHp?: boolean;
+        showCharge?: boolean;
     },
 ): Promise<boolean> {
     const cleanBase = baseUrl.replace(/\/+$/, '');
