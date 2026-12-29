@@ -260,6 +260,21 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## Pokémon Gyms & Stealth Passive Gym PvP League (`v1.16.0`)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wisrovi/pokemon-pets/main/extension/media/gym-pvp-demo.gif" alt="wPokemon Stealth Passive Gym PvP League Demo" width="680" />
+</p>
+
+Build up to **2 Pokémon Gyms** (`500G` each, `250G` demolish refund), assign up to **3 defenders** (`Slot 1 → 2 → 3`), upgrade them (`Lv.2: 400G / +15% power`, `Lv.3: 800G / +30% power`), and drag/reposition them freely in **Build Mode**.
+
+- **Offline NPC Defense**: Challenge NPC trainers (`25G × Level` gold, `12 × Level XP` per defender, `+50G` + Medal every 3 wins).
+- **5× Slower Gym PvP Battery (`0.2×`)**: Armed Gyms (`>= 1` defender) charge passively alongside coding activity (in owner windows) and display a subtle pixel battery indicator at `100%`.
+- **Manual Challenge + Optional Auto-Accept**: Click **`⚔ Retar Gym PvP`** when charged to challenge a ready LAN teammate, or enter a silent waiting queue (`⏳ Waiting...`) without losing battery until an opponent ACKs. Enable **`Auto-Accept at 100%`** to respond passively while coding; busy peers automatically reply `BUSY` so no screen is ever flooded.
+- **3v3 Elemental Relay & Balanced Stakes**: Defenders battle in order (`1 → 2 → 3`) with elemental effectiveness and Gym level bonuses. Winners earn **2× Sprite Coins** (`2 / 4 / 6` by opponent Gym level, vaulted in **`wpokemon-wallet.json`**) + capped Gold loot (`10%`, `50G–250G`) + Prestige + Defense Medal; losers only yield capped Gold (never Sprite Coins) and gain `+5 XP` consolation.
+- **IDE-Camouflage Stealth View & Native 60 FPS Binary**: Plays in a discrete bottom-right card (`opacity: 0.38`, `0.92` on hover, `Ctrl+Alt+H` instant hide) without stealing editor focus—and when the optional **Native Arena Binary** is active, upgrades desktop Arena battles to **60 FPS transparent overlays** with elemental VFX and HP bars.
+- **Narrated Video**: [wPokemon v1.16.0 Gym & Native Arena Demo (MP4)](https://wpokemon.wisrovi.dev/media/wpokemon_v1_16_gym_marketing.mp4)
+
 ## What's New in `v1.16.0`
 
 - **Stealth Passive Gym PvP League (LAN P2P)**:
