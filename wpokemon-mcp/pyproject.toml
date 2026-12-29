@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wpokemon"
-version = "2.0.0"
+version = "2.0.1"
 description = "FastMCP server for wPokemon — query passive developer productivity ranks, Pomodoro flow metrics, and record QA quality gates for Boss Raid 2.0."
 readme = "README.md"
 requires-python = ">=3.10"
