@@ -10,6 +10,7 @@ import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } 
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
 import { assignExclusiveRole } from './boss-raid';
+import { consumePendingMcpEvents, syncExtensionToMcpState } from './mcp-bridge';
 
 function getUiFlags() {
     const cfg = vscode.workspace.getConfiguration('wpokemon');
@@ -720,6 +721,7 @@ function initGame(): void {
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     postGymChargeState();
     postBossRaidState();
+    syncFromMcpBridge();
     void syncDesktopCompanion();
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
@@ -3333,6 +3335,7 @@ function handleToggleRaider(message: any): void {
         petName: target.name,
     });
     postBossRaidState();
+    syncFromMcpBridge();
     void syncDesktopCompanion();
     webview.postMessage({
         type: 'show_message',
@@ -3358,6 +3361,41 @@ async function syncDesktopCompanion(): Promise<void> {
         cursorGhostPx: 60,
         stealthDoor: 'none',
     });
+}
+
+function syncFromMcpBridge(): void {
+    if (!canEditGame()) { return; }
+    const res = consumePendingMcpEvents(saveManager.save.consumedMcpEventIds);
+    let dirty = false;
+    if (res.consumedEvents.length > 0) {
+        saveManager.save.consumedMcpEventIds = res.nextConsumedIds;
+        if (res.arenaDelta > 0) {
+            saveManager.save.arenaCharge = Math.min(200, (saveManager.save.arenaCharge ?? 0) + res.arenaDelta);
+            arenaCharge?.recordEvent('ai', Date.now(), Math.max(1, res.arenaDelta / 25));
+        }
+        if (res.gymDelta > 0) {
+            saveManager.save.gymCharge = Math.min(100, (saveManager.save.gymCharge ?? 0) + res.gymDelta);
+        }
+        if (res.bossDelta > 0) {
+            saveManager.save.bossCharge = Math.min(100, (saveManager.save.bossCharge ?? 0) + res.bossDelta);
+        }
+        dirty = true;
+        saveManager.scheduleSave();
+        postGymChargeState();
+        postBossRaidState();
+    }
+    syncExtensionToMcpState({
+        arenaCharge: saveManager.save.arenaCharge ?? 0,
+        gymCharge: saveManager.save.gymCharge ?? 0,
+        bossCharge: saveManager.save.bossCharge ?? 0,
+    });
+    if (dirty && res.consumedEvents.length > 0) {
+        const last = res.consumedEvents[res.consumedEvents.length - 1];
+        webview.postMessage({
+            type: 'show_message',
+            text: `🤖 ${last.agentName ?? 'Agent'} +${res.arenaDelta} Arena / +${res.bossDelta} Boss Charge!`,
+        });
+    }
 }
 
 async function ensureAutoCloudConfig(teamCodeOverride?: string): Promise<void> {
@@ -5244,6 +5282,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     const nativeArenaPollTimer = setInterval(() => {
         if (typeof webview?.isWebviewVisible === 'function' && webview.isWebviewVisible()) { refreshNativeArenaStatus(); }
+        syncFromMcpBridge();
     }, 15_000);
     if (!studyManager) {
         void triggerNativeArenaAutoStart();
