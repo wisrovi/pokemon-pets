@@ -5,43 +5,63 @@ import (
 	"wpokemon-arena/types"
 )
 
-func TestCompanionJumpsRocksAndCollectsBerries(t *testing.T) {
+func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	g := newCompanionGame(types.EdgeCompanionPayload{
 		Enabled: true,
 		Specie:  "pikachu",
+		PetName: "Pikachu",
 		Size:    36,
 		Speed:   2.0,
 		Opacity: 0.5,
-	}, 1280, 66)
+		Friends: []types.CompanionFriend{{Name: "Alice", Specie: "eevee"}},
+	}, 1280, 108)
 
-	// Place a rock directly ahead and verify jump triggers
+	// 1. Jumps over nearby rock
 	g.x = 100
-	g.props = []edgeProp{{kind: propRock, x: 132, ttlFrames: 300}}
+	g.targetX = 200
+	g.targetY = g.y
+	g.props = []edgeProp{{kind: propRock, x: 132, y: g.y + 28, ttlFrames: 300}}
 	for i := 0; i < 6; i++ {
 		_ = g.Update()
 	}
 	if g.jumpTimer == 0 {
 		t.Fatalf("expected companion to jump over nearby rock")
 	}
-	if g.currentJumpOffsetY() >= 0 {
-		t.Fatalf("expected negative vertical jump arc, got %v", g.currentJumpOffsetY())
-	}
 
-	// Place a berry ahead and verify companion collects it and pauses happily
+	// 2. Eats 8-15 berries one by one from green bush
 	g.jumpTimer = 0
 	g.pauseFrames = 0
-	g.x = 200
-	g.props = []edgeProp{{kind: propBerry, x: 224, ttlFrames: 300}}
-	for i := 0; i < 8; i++ {
-		_ = g.Update()
+	g.perchFrames = 0
+	g.x = 300
+	g.targetX = 310
+	g.targetY = g.y
+	berries := make([][2]float32, 9)
+	g.props = []edgeProp{{kind: propBerryBush, x: 310, y: g.y + 28, ttlFrames: 3600, totalBerry: 9, berries: berries}}
+	_ = g.Update()
+	if g.eatingIdx != 0 {
+		t.Fatalf("expected companion to start eating from berry bush, eatingIdx=%d", g.eatingIdx)
 	}
-	if len(g.props) != 0 {
-		t.Fatalf("expected berry to be collected, remaining props: %d", len(g.props))
+	g.eatCooldown = 0
+	_ = g.Update()
+	if len(g.props[0].berries) != 8 {
+		t.Fatalf("expected 1 berry eaten (8 left), got %d", len(g.props[0].berries))
 	}
-	if g.pauseFrames == 0 {
-		t.Fatalf("expected brief happy pause after picking up berry")
+	if g.eatCooldown < 180 || g.eatCooldown > 480 {
+		t.Fatalf("expected next berry cooldown in 3..8s (180..480 frames), got %d", g.eatCooldown)
 	}
-	if g.bubbleText == "" || g.bubbleTimer == 0 {
-		t.Fatalf("expected speech bubble when picking up berry")
+
+	// 3. NPC encounter finishes after 10-15s
+	g.eatingIdx = -1
+	g.props = nil
+	g.startNpcEncounter()
+	if !g.npc.active || g.npc.framesLeft < 600 || g.npc.framesLeft > 900 {
+		t.Fatalf("expected NPC encounter duration 10..15s (600..900 frames), got %d", g.npc.framesLeft)
+	}
+
+	// 4. Friendly visit greets for 4s (240 frames)
+	g.npc.active = false
+	g.startFriendVisit()
+	if !g.friend.active || g.friend.greetFrames != 240 {
+		t.Fatalf("expected friend visit greetFrames=240 (4s), got %d", g.friend.greetFrames)
 	}
 }
