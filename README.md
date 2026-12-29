@@ -276,7 +276,14 @@ pip install wpokemon
 }
 ```
 
-Exposed tools: `get_productivity_status()`, `record_quality_gate(gate, detail="")`, and `get_pomodoro_summary()`.
+Exposed tools: `get_productivity_status()`, `record_quality_gate(gate, detail="")`, `record_agent_activity(...)`, and `get_pomodoro_summary()`.
+
+## Boss Raid 2.0 — Passive Quality-Driven Boss Battles
+
+- **Mandatory `⚡ Boss Portal` (`5,000G`):** Build the Portal in your garden (`Actions → ⚡ Build Boss Portal`) to unlock Boss Slayer deployment.
+- **3 Exclusive Roles (`★` / `🛡` / `⚡`):** Assign up to 3 `⚡ Boss Slayers` separately from your `★ Arena Leader` and `🛡 Gym Defenders`.
+- **Quality-Only Charging:** Routine saves/commits do **not** charge the Boss. Only Docker coverage `> 80%` (`+25%`), TDD green (`+25%`), `pylint >= 9.3` (`+20%`), `pre-commit` (`+20%`), and Smart Pomodoros (`+15%`) charge and sustain the Boss Raid passively in the background.
+- **Hover-to-Inspect Native Overlay:** Hover the top-right `⚡` micro-badge to view your Boss Slayers and see the Boss resting (`zZz`) or fighting live via `arena-native` at ultra-low configurable opacity (`wpokemon.bossOverlayOpacity`, default `0.18`); unhovering hides it at once.
 
 ## Extended Pokédex, Visual Shop & `⭐ Extras`
 
