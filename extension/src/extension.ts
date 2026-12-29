@@ -2360,6 +2360,18 @@ function handleMoveHouse(message: any): void {
     saveManager.scheduleSave();
 }
 
+function handleMoveGym(message: any): void {
+    const id = typeof message.id === 'string' ? message.id : '';
+    const gym = saveManager.save.gyms.find(g => g.id === id);
+    if (!gym) { return; }
+    const nx = Number(message.x);
+    const ny = Number(message.y);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) { return; }
+    gym.x = Math.max(0, Math.round(nx));
+    gym.y = Math.max(0, Math.round(ny));
+    saveManager.scheduleSave();
+}
+
 function handleRemoveHouse(message: any): void {
     const id = typeof message.id === 'string' ? message.id : '';
     const idx = saveManager.save.houses.findIndex(h => h.id === id);
@@ -3473,6 +3485,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     assign_gym_pet: handleAssignGymPet,
     gym_challenge: handleGymChallenge,
     upgrade_gym: handleUpgradeGym,
+    move_gym: handleMoveGym,
     remove_gym: handleRemoveGym,
     toggle_raider: handleToggleRaider,
     force_raid: (msg?: any) => {
