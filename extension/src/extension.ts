@@ -3356,9 +3356,11 @@ async function syncDesktopCompanion(): Promise<void> {
         enabled: enabled && Boolean(leader),
         petName: leader?.name ?? 'Pikachu',
         specie: leader?.specie ?? 'pikachu',
-        edge: 'bottom',
-        opacity: 0.25,
-        cursorGhostPx: 60,
+        edge: cfg.get<'bottom' | 'top'>('desktopCompanionEdge', 'bottom'),
+        opacity: Math.max(0.05, Math.min(1.0, Number(cfg.get<number>('desktopCompanionOpacity', 0.45)))),
+        size: Math.max(24, Math.min(96, Math.round(Number(cfg.get<number>('desktopCompanionSize', 36))))),
+        speed: Math.max(0.4, Math.min(3.0, Number(cfg.get<number>('desktopCompanionSpeed', 1.2)))),
+        cursorGhostPx: Math.max(0, Math.min(150, Math.round(Number(cfg.get<number>('desktopCompanionCursorGhostPx', 60))))),
         stealthDoor: 'none',
     });
 }
@@ -4784,6 +4786,14 @@ function handleConfigurationChange(event: vscode.ConfigurationChangeEvent): void
     }
     if (event.affectsConfiguration('wpokemon.filter')) {
         webview.postMessage({ type: 'filter', value: config.get('filter') });
+    }
+    if (event.affectsConfiguration('wpokemon.desktopCompanion')
+        || event.affectsConfiguration('wpokemon.desktopCompanionEdge')
+        || event.affectsConfiguration('wpokemon.desktopCompanionOpacity')
+        || event.affectsConfiguration('wpokemon.desktopCompanionSize')
+        || event.affectsConfiguration('wpokemon.desktopCompanionSpeed')
+        || event.affectsConfiguration('wpokemon.desktopCompanionCursorGhostPx')) {
+        void syncDesktopCompanion();
     }
     if (event.affectsConfiguration('wpokemon.wild')) {
         webview.postMessage({ type: 'wild_pokemons', value: config.get('wild') });
