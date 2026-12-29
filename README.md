@@ -278,12 +278,14 @@ pip install wpokemon
 
 Exposed tools: `get_productivity_status()`, `record_quality_gate(gate, detail="")`, `record_agent_activity(...)`, and `get_pomodoro_summary()`.
 
-## Boss Raid 2.0 — Passive Quality-Driven Boss Battles
+## Boss Raid 2.0 — Passive Quality-Driven Boss Battles (`v2.1.0`)
 
 - **Mandatory `⚡ Boss Portal` (`5,000G`):** Build the Portal in your garden (`Actions → ⚡ Build Boss Portal`) to unlock Boss Slayer deployment.
 - **3 Exclusive Roles (`★` / `🛡` / `⚡`):** Assign up to 3 `⚡ Boss Slayers` separately from your `★ Arena Leader` and `🛡 Gym Defenders`.
-- **Quality-Only Charging:** Routine saves/commits do **not** charge the Boss. Only Docker coverage `> 80%` (`+25%`), TDD green (`+25%`), `pylint >= 9.3` (`+20%`), `pre-commit` (`+20%`), and Smart Pomodoros (`+15%`) charge and sustain the Boss Raid passively in the background.
-- **Hover-to-Inspect Native Overlay:** Hover the top-right `⚡` micro-badge to view your Boss Slayers and see the Boss resting (`zZz`) or fighting live via `arena-native` at ultra-low configurable opacity (`wpokemon.bossOverlayOpacity`, default `0.18`); unhovering hides it at once.
+- **Monday Weekly Rotation & LAN P2P Sync:** Every Monday (00:00 UTC), a new Boss is deterministically chosen from 12 iconic Bosses (`Mewtwo-X`, `Rayquaza-X`, `Giratina-O`, `Lugia-Shadow`, `Arceus-Prime`, etc.) and synchronized (`LanBossState` HP + Last Hit) across all teammates on the same LAN.
+- **Quality-Only Charging:** Routine saves/commits do **not** charge the Boss. Only Docker/local `pytest` coverage `> 80%` (`+25%`), TDD green (`+25%`), `pylint >= 9.3` (`+20%`), `pre-commit` (`+20%`), Smart Pomodoros (`+15%`), and verified FastMCP AI agent gates charge the Boss Raid.
+- **100% Transparent Living Native Overlay & 12 `wpokemon.boss*` Settings:** Hover the top-right `⚡` micro-badge to watch the living Boss patrol, turn, and pulse its aura via `arena-native` with zero background box—customizable via `bossOverlayOpacity`, `bossOverlaySize` (`32–128`), `bossOverlayCorner`, `bossOverlaySpecies` (`auto`/manual), `bossOverlayName`, `bossOverlaySpeed`, `bossOverlayShowHp`, `bossOverlayShowSlayers`, `bossOverlayShowCharge`, `bossOverlayShowBadge`, `bossLanSync`, and `bossBaseHp`.
+- **X11 Anti-Flicker & Dawn Stone (`v2.1.0`):** El Sendero runs at `24 TPS` with vsync disabled (`sizePx + 42` strip) to prevent terminal flicker, commits on local branches without `upstream` (and with `commitGold: 0`) now count reliably, and `Ice Stone` is renamed to **Dawn Stone** (keeping `ice_stone` save compatibility).
 
 ## Extended Pokédex, Visual Shop & `⭐ Extras`
 
