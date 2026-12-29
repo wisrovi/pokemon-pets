@@ -2079,6 +2079,12 @@ func runOverlayMode() error {
 }
 
 func main() {
+	if os.Getenv("WPOKEMON_OVERLAY_MODE") == "companion" {
+		if err := runCompanionMode(); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if err := runOverlayMode(); err != nil {
 		os.Exit(1)
 	}
