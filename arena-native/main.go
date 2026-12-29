@@ -32,6 +32,7 @@ type ArenaServer struct {
 	activeDuel    *types.DuelPayload
 	companion     *types.EdgeCompanionPayload
 	activeCmd     *exec.Cmd
+	companionCmd  *exec.Cmd
 	duelActive    bool
 	duelGen       uint64
 	duelsReceived int
@@ -84,6 +85,10 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 		_ = a.activeCmd.Process.Kill()
 		a.activeCmd = nil
 	}
+	if a.companionCmd != nil && a.companionCmd.Process != nil {
+		_ = a.companionCmd.Process.Kill()
+		a.companionCmd = nil
+	}
 	a.duelGen++
 	gen := a.duelGen
 	a.duelsReceived++
@@ -121,6 +126,10 @@ func (a *ArenaServer) handleDuelHide(w http.ResponseWriter, r *http.Request) {
 	if a.activeCmd != nil && a.activeCmd.Process != nil {
 		_ = a.activeCmd.Process.Kill()
 		a.activeCmd = nil
+	}
+	if a.companionCmd != nil && a.companionCmd.Process != nil {
+		_ = a.companionCmd.Process.Kill()
+		a.companionCmd = nil
 	}
 	a.duelActive = false
 	a.activeDuel = nil
@@ -183,6 +192,10 @@ func (a *ArenaServer) shutdown() {
 		_ = a.activeCmd.Process.Kill()
 		a.activeCmd = nil
 	}
+	if a.companionCmd != nil && a.companionCmd.Process != nil {
+		_ = a.companionCmd.Process.Kill()
+		a.companionCmd = nil
+	}
 	a.duelActive = false
 	a.activeDuel = nil
 }
@@ -228,6 +241,25 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 	}
 	a.mu.Lock()
 	a.companion = &payload
+	if a.companionCmd != nil && a.companionCmd.Process != nil {
+		_ = a.companionCmd.Process.Kill()
+		a.companionCmd = nil
+	}
+	if payload.Enabled {
+		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
+		if hasGui {
+			if binPath := ensureOverlayBinary(); binPath != "" {
+				if raw, err := json.Marshal(payload); err == nil {
+					cmd := exec.Command(binPath)
+					cmd.Env = append(os.Environ(), "WPOKEMON_OVERLAY_MODE=companion")
+					cmd.Stdin = bytes.NewReader(raw)
+					if err := cmd.Start(); err == nil {
+						a.companionCmd = cmd
+					}
+				}
+			}
+		}
+	}
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload})
