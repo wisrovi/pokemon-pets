@@ -308,7 +308,41 @@
                 "wpokemon.desktopCompanion": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Opt-in ultra-discreet Desktop Edge Companion rail (click-through, 0.25 opacity, cursor-ghosting, deep-work auto-hide) via arena-native."
+                    "description": "Opt-in ultra-discreet Desktop Edge Companion rail (click-through, configurable opacity/size/speed, cursor-ghosting) via arena-native."
+                },
+                "wpokemon.desktopCompanionEdge": {
+                    "type": "string",
+                    "enum": ["bottom", "top"],
+                    "default": "bottom",
+                    "description": "Screen edge where the Desktop Edge Companion walks."
+                },
+                "wpokemon.desktopCompanionOpacity": {
+                    "type": "number",
+                    "default": 0.45,
+                    "minimum": 0.05,
+                    "maximum": 1.0,
+                    "description": "Opacity of the Desktop Edge Companion (0.05 = nearly invisible, 1.0 = opaque)."
+                },
+                "wpokemon.desktopCompanionSize": {
+                    "type": "integer",
+                    "default": 36,
+                    "minimum": 24,
+                    "maximum": 96,
+                    "description": "Sprite height in pixels for the Desktop Edge Companion (24-96)."
+                },
+                "wpokemon.desktopCompanionSpeed": {
+                    "type": "number",
+                    "default": 1.2,
+                    "minimum": 0.4,
+                    "maximum": 3.0,
+                    "description": "Walking speed in pixels per frame for the Desktop Edge Companion."
+                },
+                "wpokemon.desktopCompanionCursorGhostPx": {
+                    "type": "integer",
+                    "default": 60,
+                    "minimum": 0,
+                    "maximum": 150,
+                    "description": "Radius in pixels around the mouse cursor where the Desktop Edge Companion fades to 0.08 opacity (0 disables)."
                 },
                 "wpokemon.pomodoroPreset": {
                     "type": "string",
