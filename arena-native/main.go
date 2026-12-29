@@ -240,6 +240,12 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		payload.Edge = "bottom"
 	}
 	a.mu.Lock()
+	if a.companion != nil && *a.companion == payload && a.companionCmd != nil && a.companionCmd.ProcessState == nil {
+		a.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload, "unchanged": true})
+		return
+	}
 	a.companion = &payload
 	if a.companionCmd != nil && a.companionCmd.Process != nil {
 		_ = a.companionCmd.Process.Kill()
@@ -255,6 +261,7 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 					cmd.Stdin = bytes.NewReader(raw)
 					if err := cmd.Start(); err == nil {
 						a.companionCmd = cmd
+						go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
 					}
 				}
 			}
