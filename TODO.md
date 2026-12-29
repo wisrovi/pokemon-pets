@@ -65,3 +65,18 @@
 ### Phase 4 — Passive Resilience (`sprite-cache.ts`, `study-manager.ts`)
 - [x] **Automatic LRU cap in `SpriteCache`**: Bound cached extended PNGs on disk automatically without manual cleanup.
 - [x] **Offline daily metrics compaction**: Consolidate queued daily study telemetry cleanly across offline sessions.
+
+## v2.1.0 — Living Transparent Boss, Monday LAN Sync & Commit Reliability (Done)
+- [x] **El Sendero X11 Anti-Flicker (`arena-native/cmd/overlay/companion.go`)**: Tune to `24 TPS`, disable vsync, and slim strip height (`sizePx + 42`) to stop terminal flicker.
+- [x] **100% Transparent Living Boss Overlay (`arena-native/cmd/overlay/boss_overlay.go`)**: Remove capsule end-circles and dark card rectangle; Boss patrols, turns (`dirLeft`/`dirRight`/`dirDown`), breathes, and pulses an aura in battle.
+- [x] **Deterministic Monday Boss Rotation & LAN P2P Sync (`boss-raid.ts`, `lan-p2p.ts`)**: Rotate among 12 weekly Bosses every Monday 00:00 UTC and sync `LanBossState` (`/hub/sync` & `/hub/boss/damage`).
+- [x] **12 Boss Settings (`wpokemon.boss*`) & Dawn Stone**: Opacity, size (`32–128`), corner, species (`auto`/manual), custom name, speed, HP/Slayers/Charge/Badge toggles, `bossLanSync`, `bossBaseHp`, and `Dawn Stone` rename.
+- [x] **Local QA & Pomodoro Boss Charge + Upstream-less Commit Fix (`extension.ts`)**: Wire local `pytest`/`pylint`/`pre-commit`/Pomodoro to `bossCharge` and detect commits on local branches without `upstream` (even when `commitGold === 0`).
+
+## v2.2.0 — Cooperative Boss Raid, Live Slayers Overlay & Multi-Repo Flow (Planned)
+- [ ] **Auto-Deploy Boss Assault at 100% Charge**: Automatically trigger a Boss Slayer assault wave when `bossCharge === 100%`, `Boss Portal` is built, and ≥1 `Boss Slayer` is assigned; dispatch shared damage to LAN + reward Sprite Coins, XP, and weekly trophy on defeat.
+- [ ] **Progressive Enrage Mode (`Lv.2`, `Lv.3`...)**: When defeated within the same week, respawn the weekly Boss at higher level with `+25%` HP and boosted Sprite Coin rewards.
+- [ ] **Interactive `⚡ Boss Portal` Dashboard**: Clicking the Portal in the garden opens a compact modal with live LAN Boss HP, `defeatedCount`, `lastHitBy`, team MVP, assigned Slayers, and an offline loot claim button.
+- [ ] **Mini Boss Slayers in Native Overlay (`arena-native`)**: During `Fighting` state, render assigned Boss Slayers lunging with floating damage numbers alongside the Boss at configured opacity.
+- [ ] **Real LAN Teammate Visits & Pomodoro Indicator in El Sendero**: Use live `lanP2P.getActivePeers()` species & trainer names for the `15%` friendly visit, show subtle Pomodoro countdown at matching opacity, and add `Stealth Focus` meeting-mode toggle to hide all native overlays.
+- [ ] **Multi-Repo Git Deduplication & Hybrid Cloud+LAN Boss Sync**: Deduplicate `watchGitActivity()` by `repoRoot` with repo name tags in toasts/reports, and unify weekly Boss HP between LAN P2P and Cloudflare Worker (`team_bosses`).
