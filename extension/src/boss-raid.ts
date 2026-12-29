@@ -2,6 +2,59 @@ import { Pet, PokemonGym, getCombatStats } from './models';
 
 export type PetCombatRole = 'arena_leader' | 'gym_defender' | 'boss_slayer' | 'none';
 
+export interface WeeklyBossTemplate {
+    specie: string;
+    name: string;
+    element: string;
+    maxHp: number;
+}
+
+export const WEEKLY_BOSS_POOL: WeeklyBossTemplate[] = [
+    { specie: 'mewtwo', name: 'Mewtwo-X', element: 'psychic', maxHp: 1000 },
+    { specie: 'rayquaza', name: 'Rayquaza-X', element: 'dragon', maxHp: 1100 },
+    { specie: 'giratina', name: 'Giratina-O', element: 'ghost', maxHp: 1150 },
+    { specie: 'lugia', name: 'Lugia-Shadow', element: 'psychic', maxHp: 1050 },
+    { specie: 'arceus', name: 'Arceus-Prime', element: 'normal', maxHp: 1200 },
+    { specie: 'darkrai', name: 'Darkrai-Eclipse', element: 'dark', maxHp: 1000 },
+    { specie: 'dialga', name: 'Dialga-Chrono', element: 'steel', maxHp: 1150 },
+    { specie: 'groudon', name: 'Groudon-Primal', element: 'fire', maxHp: 1100 },
+    { specie: 'kyogre', name: 'Kyogre-Primal', element: 'water', maxHp: 1100 },
+    { specie: 'deoxys', name: 'Deoxys-Atk', element: 'psychic', maxHp: 950 },
+    { specie: 'charizard', name: 'Charizard-Mega', element: 'fire', maxHp: 950 },
+    { specie: 'dragonite', name: 'Dragonite-Titan', element: 'dragon', maxHp: 1000 },
+];
+
+/**
+ * Returns the ISO Monday date key (`YYYY-MM-DD` of the current week's Monday in UTC),
+ * so every Monday at 00:00 UTC a new weekly Boss rotation begins.
+ */
+export function getMondayWeekKey(nowMs = Date.now()): string {
+    const d = new Date(nowMs);
+    const day = d.getUTCDay(); // 0 = Sun, 1 = Mon, ...
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMonday));
+    return monday.toISOString().slice(0, 10);
+}
+
+/**
+ * Deterministically selects a weekly Boss for the given Monday week key and LAN/team seed.
+ * All peers on the same LAN/team compute the exact same Boss every Monday.
+ */
+export function getWeeklyBossForDate(
+    nowMs = Date.now(),
+    teamSeed = 'LAN',
+): WeeklyBossTemplate & { weekKey: string } {
+    const weekKey = getMondayWeekKey(nowMs);
+    const key = `${weekKey}:${(teamSeed || 'LAN').trim().toUpperCase()}`;
+    let hash = 2166136261;
+    for (let i = 0; i < key.length; i++) {
+        hash ^= key.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    const idx = Math.abs(hash) % WEEKLY_BOSS_POOL.length;
+    return { weekKey, ...WEEKLY_BOSS_POOL[idx] };
+}
+
 export type BossQualityGate =
     | 'docker_coverage_80'
     | 'tdd_green'
