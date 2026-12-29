@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"image/color"
 	"io"
@@ -10,7 +11,9 @@ import (
 	"wpokemon-arena/types"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"golang.org/x/image/font/gofont/gobold"
 )
 
 type edgePropKind int
@@ -39,6 +42,10 @@ type companionGame struct {
 	pauseFrames int
 	props       []edgeProp
 	nextPropIn  int
+	bubbleText  string
+	bubbleTimer int
+	bubbleCol   color.RGBA
+	face        *text.GoTextFace
 	frames      [4][]*ebiten.Image
 }
 
@@ -63,6 +70,15 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		dir:        comp.Speed,
 		jumpDur:    36,
 		nextPropIn: 140,
+		bubbleCol:  color.RGBA{250, 204, 21, 255},
+	}
+	if src, err := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF)); err == nil {
+		g.face = &text.GoTextFace{Source: src, Size: 10}
+	}
+	if comp.PomodoroBubble != "" {
+		g.setBubble(comp.PomodoroBubble, color.RGBA{56, 189, 248, 255}, 240)
+	} else {
+		g.setBubble("Ready!", color.RGBA{250, 204, 21, 255}, 120)
 	}
 	spritePath := resolveOrDownloadSprite(comp.Specie, comp.Specie, "", "")
 	if spritePath != "" {
@@ -101,8 +117,19 @@ func (g *companionGame) currentJumpOffsetY() float64 {
 	return -22.0 * math.Sin(progress*math.Pi)
 }
 
+var companionPhrases = []string{"Focus!", "Nice code!", "Keep going!", "Ready!", "Hi!"}
+
+func (g *companionGame) setBubble(txt string, iconCol color.RGBA, frames int) {
+	g.bubbleText = txt
+	g.bubbleCol = iconCol
+	g.bubbleTimer = frames
+}
+
 func (g *companionGame) Update() error {
 	g.frame++
+	if g.bubbleTimer > 0 {
+		g.bubbleTimer--
+	}
 
 	if g.nextPropIn > 0 {
 		g.nextPropIn--
@@ -127,8 +154,15 @@ func (g *companionGame) Update() error {
 			g.x = 16
 			g.dir = math.Abs(g.dir)
 		}
-		if g.jumpTimer == 0 && rand.Intn(600) == 0 {
-			g.pauseFrames = 35 + rand.Intn(35)
+		if g.jumpTimer == 0 && rand.Intn(500) == 0 {
+			g.pauseFrames = 45 + rand.Intn(40)
+			if g.bubbleTimer == 0 {
+				msg := companionPhrases[rand.Intn(len(companionPhrases))]
+				if g.comp.PomodoroBubble != "" && rand.Intn(2) == 0 {
+					msg = g.comp.PomodoroBubble
+				}
+				g.setBubble(msg, color.RGBA{250, 204, 21, 255}, 140)
+			}
 		}
 	}
 
@@ -143,12 +177,14 @@ func (g *companionGame) Update() error {
 		dist := math.Abs(centerX - p.x)
 		if p.kind == propBerry {
 			if dist < 16 {
-				g.pauseFrames = 22
+				g.pauseFrames = 26
 				g.jumpTimer = 14
+				g.setBubble("Yum! +1", color.RGBA{244, 63, 94, 255}, 95)
 				continue
 			}
 		} else if dist < 36 && g.jumpTimer == 0 {
 			g.jumpTimer = g.jumpDur
+			g.setBubble("Hop!", color.RGBA{56, 189, 248, 255}, 55)
 		}
 		kept = append(kept, p)
 	}
@@ -220,6 +256,34 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	}
 	op.ColorScale.Scale(alpha, alpha, alpha, alpha)
 	screen.DrawImage(sub, op)
+
+	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
+		a := uint8(math.Round(float64(alpha) * 240))
+		tw, _ := text.Measure(g.bubbleText, g.face, 0)
+		bw := float32(tw) + 22
+		bh := float32(18)
+		cx := float32(g.x + targetW*0.5)
+		bx := cx - bw/2
+		if bx < 4 {
+			bx = 4
+		}
+		if bx+bw > float32(g.scrW-4) {
+			bx = float32(g.scrW) - bw - 4
+		}
+		by := float32(float64(g.barH)-targetH-4+g.currentJumpOffsetY()) - bh - 6
+		if by < 2 {
+			by = 2
+		}
+		bg := color.RGBA{15, 23, 42, a}
+		border := color.RGBA{g.bubbleCol.R, g.bubbleCol.G, g.bubbleCol.B, a}
+		drawRoundedPill(screen, bx, by, bw, bh, bg, border, cx, by+bh+4, true)
+		// Small pixel icon inside left side of speech bubble
+		vector.DrawFilledRect(screen, bx+6, by+6, 6, 6, border, false)
+		txtOp := &text.DrawOptions{}
+		txtOp.GeoM.Translate(float64(bx+15), float64(by+3))
+		txtOp.ColorScale.ScaleWithColor(color.RGBA{248, 250, 252, a})
+		text.Draw(screen, g.bubbleText, g.face, txtOp)
+	}
 }
 
 func (g *companionGame) Layout(_, _ int) (int, int) {
@@ -250,7 +314,7 @@ func runCompanionMode() error {
 	if sizePx < 24 || sizePx > 96 {
 		sizePx = 36
 	}
-	barH := sizePx + 30
+	barH := sizePx + 52
 	yPos := sh - barH
 	if comp.Edge == "top" {
 		yPos = 0
