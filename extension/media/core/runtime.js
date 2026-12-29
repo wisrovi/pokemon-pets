@@ -2167,9 +2167,9 @@ class Game {
             //Not active
             if (!obj.active) { continue; }
 
-            //Check if in decor mode and object is not decor/house/gym
-            if (inDecorMode && !obj.isDecoration && !obj.isHouse && !obj.isGym) { continue; }
-            if (this.isArenaMode && (obj.isDecoration || obj.isPlant || obj.isHouse || obj.isGym || obj.name === 'PokemonEgg' || obj.name === 'CapturedPokeball' || obj.name === 'GardenWeed')) { continue; }
+            //Check if in decor mode and object is not decor/house/gym/bossPortal
+            if (inDecorMode && !obj.isDecoration && !obj.isHouse && !obj.isGym && !obj.isBossPortal) { continue; }
+            if (this.isArenaMode && (obj.isDecoration || obj.isPlant || obj.isHouse || obj.isGym || obj.isBossPortal || obj.name === 'PokemonEgg' || obj.name === 'CapturedPokeball' || obj.name === 'GardenWeed')) { continue; }
 
             //Draw object
             obj.draw(this.contextBuffer);
