@@ -950,6 +950,8 @@ class PokemonCharacter extends Character {
     #chatBubbleText = '';
     #chatBubbleTimer = 0;
     raiderLabel = '';
+    isGymDefender = false;
+    isBossSlayer = false;
     combatHpPct = null;
     flowBuffUntilMs = 0;
     restedBuff = false;
@@ -1214,19 +1216,26 @@ class PokemonCharacter extends Character {
 
         const hasHpBar = typeof this.combatHpPct === 'number';
         const hasChat = this.#chatBubbleTimer > 0 && Boolean(this.#chatBubbleText);
-        if (this.raiderLabel) {
+        const roleBadge = this.isRaider
+            ? { label: '★', bg: 'rgba(15, 23, 42, 0.90)', border: '#facc15', text: '#facc15' }
+            : this.isBossSlayer
+                ? { label: '⚡', bg: 'rgba(15, 23, 42, 0.90)', border: '#a855f7', text: '#e879f9' }
+                : this.isGymDefender
+                    ? { label: '🛡', bg: 'rgba(15, 23, 42, 0.90)', border: '#38bdf8', text: '#38bdf8' }
+                    : (this.raiderLabel ? { label: this.raiderLabel, bg: 'rgba(15, 23, 42, 0.90)', border: '#facc15', text: '#facc15' } : null);
+        if (roleBadge) {
             ctx.save();
             ctx.font = '7px monospace';
             const padX = 3;
-            const tw = Math.min(110, Math.ceil(ctx.measureText(this.raiderLabel).width) + padX * 2);
+            const tw = Math.min(110, Math.ceil(ctx.measureText(roleBadge.label).width) + padX * 2);
             const bx = Math.max(1, Math.round(this.pos.x + this.size.x / 2 - tw / 2));
             const by = Math.max(1, Math.round(this.pos.y - (hasHpBar ? 19 : 13)));
-            ctx.fillStyle = 'rgba(180, 35, 35, 0.88)';
+            ctx.fillStyle = roleBadge.bg;
             ctx.fillRect(bx, by, tw, 11);
-            ctx.strokeStyle = '#2c3e50';
+            ctx.strokeStyle = roleBadge.border;
             ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 10);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(this.raiderLabel, bx + padX, by + 8, tw - padX * 2);
+            ctx.fillStyle = roleBadge.text;
+            ctx.fillText(roleBadge.label, bx + padX, by + 8, tw - padX * 2);
             ctx.restore();
         }
         if (hasChat) {
