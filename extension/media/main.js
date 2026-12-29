@@ -3809,11 +3809,20 @@ function handleDecorMouseUp(pos) {
     }
     switch (DecorMode.action) {
         case DecorMode.ACTION_MOVE:
+            for (const p of (Game.bossPortals || [])) { if (p && typeof p.stopDragging === 'function') { p.stopDragging(); } }
             for (const g of Game.gyms) { if (g && typeof g.stopDragging === 'function') { g.stopDragging(); } }
             for (const h of Game.houses) { if (h && typeof h.stopDragging === 'function') { h.stopDragging(); } }
             for (const decoration of Game.decoration) { decoration.stopDragging(); }
             break;
         case DecorMode.ACTION_SELL:
+            for (let i = (Game.bossPortals || []).length - 1; i >= 0; i--) {
+                const p = Game.bossPortals[i];
+                if (p && p.isPosInBounds(pos)) {
+                    p.remove();
+                    vscode.postMessage({ type: 'remove_boss_portal' });
+                    return;
+                }
+            }
             for (let i = Game.gyms.length - 1; i >= 0; i--) {
                 const g = Game.gyms[i];
                 if (g && g.isPosInBounds(pos)) {
