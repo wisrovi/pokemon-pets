@@ -1126,6 +1126,7 @@ class BossPortalObject extends GameObject {
     #beforeMovePos = null;
 
     get isBossPortal() { return true; }
+    get moving() { return this.#moving; }
 
     constructor(data) {
         super({
