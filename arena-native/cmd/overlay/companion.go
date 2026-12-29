@@ -168,7 +168,7 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 
 func trailYBounds(barH, sizePx int) (float64, float64) {
 	maxY := float64(barH) - float64(sizePx) - 4
-	minY := math.Max(18, maxY-36)
+	minY := math.Max(20, maxY-18)
 	if minY > maxY {
 		minY = maxY
 	}
@@ -861,13 +861,15 @@ func runCompanionMode() error {
 	if sizePx < 24 || sizePx > 96 {
 		sizePx = 36
 	}
-	barH := sizePx + 72
+	barH := sizePx + 42
 	yPos := sh - barH
 	if comp.Edge == "top" {
 		yPos = 0
 	}
 
 	game := newCompanionGame(comp, sw, barH)
+	ebiten.SetTPS(24)
+	ebiten.SetVsyncEnabled(false)
 	ebiten.SetWindowSize(sw, barH)
 	ebiten.SetWindowTitle("wPokemon El Sendero")
 	ebiten.SetWindowDecorated(false)
