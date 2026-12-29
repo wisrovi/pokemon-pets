@@ -116,7 +116,7 @@
         #bgApp = null;
         #fxApp = null;
         #enabled = false;
-        #quality = 'high';
+        #quality = 'eco';
         #initStarted = false;
         #time = 0;
 
@@ -158,16 +158,17 @@
         get enabled() { return this.#enabled; }
         get quality() { return this.#quality; }
 
-        setQuality(q) {
-            this.#quality = q === 'eco' ? 'eco' : 'high';
+        setQuality(_q) {
+            this.#quality = 'eco';
             const bgEl = document.getElementById('pixiBgCanvas');
             const fxEl = document.getElementById('pixiFxCanvas');
-            const show = this.#enabled && this.#quality === 'high';
-            if (bgEl) { bgEl.style.display = show ? 'block' : 'none'; }
-            if (fxEl) { fxEl.style.display = show ? 'block' : 'none'; }
+            if (bgEl) { bgEl.style.display = 'none'; }
+            if (fxEl) { fxEl.style.display = 'none'; }
         }
 
         async init() {
+            this.setQuality('eco');
+            return;
             if (this.#initStarted) { return; }
             this.#initStarted = true;
             if (typeof PIXI === 'undefined') { return; }
