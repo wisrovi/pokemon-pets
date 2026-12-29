@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"image"
 	"image/color"
 	"io"
 	"math"
@@ -40,10 +39,7 @@ type companionGame struct {
 	pauseFrames int
 	props       []edgeProp
 	nextPropIn  int
-	sheet       *ebiten.Image
-	cols        int
-	cellW       int
-	cellH       int
+	frames      [4][]*ebiten.Image
 }
 
 func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companionGame {
@@ -65,28 +61,12 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		barH:       barH,
 		x:          40,
 		dir:        comp.Speed,
-		jumpDur:    26,
+		jumpDur:    36,
 		nextPropIn: 140,
-		cols:       3,
-		cellW:      32,
-		cellH:      32,
 	}
 	spritePath := resolveOrDownloadSprite(comp.Specie, comp.Specie, "", "")
 	if spritePath != "" {
-		if f, err := os.Open(spritePath); err == nil {
-			defer f.Close()
-			if img, _, err := image.Decode(f); err == nil {
-				g.sheet = ebiten.NewImageFromImage(img)
-				b := g.sheet.Bounds()
-				if b.Dy() >= 48 && b.Dy()%4 == 0 {
-					g.cellH = b.Dy() / 4
-					g.cols = detectWalkSheetCols(img, b.Dx(), b.Dy(), g.cellH)
-					if g.cols > 0 {
-						g.cellW = b.Dx() / g.cols
-					}
-				}
-			}
-		}
+		g.frames = loadAllDirFrames(spritePath)
 	}
 	return g
 }
@@ -118,7 +98,7 @@ func (g *companionGame) currentJumpOffsetY() float64 {
 		return 0
 	}
 	progress := 1.0 - float64(g.jumpTimer)/float64(g.jumpDur)
-	return -18.0 * math.Sin(progress*math.Pi)
+	return -22.0 * math.Sin(progress*math.Pi)
 }
 
 func (g *companionGame) Update() error {
@@ -167,7 +147,7 @@ func (g *companionGame) Update() error {
 				g.jumpTimer = 14
 				continue
 			}
-		} else if dist < 24 && g.jumpTimer == 0 {
+		} else if dist < 36 && g.jumpTimer == 0 {
 			g.jumpTimer = g.jumpDur
 		}
 		kept = append(kept, p)
@@ -210,26 +190,34 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		g.drawProp(screen, p, alpha)
 	}
 
-	if g.sheet == nil {
-		return
+	rowFrames := g.frames[dirRight]
+	if len(rowFrames) == 0 {
+		rowFrames = g.frames[dirDown]
 	}
-	row := dirRight
-	if g.dir < 0 {
-		row = dirLeft
+	if len(rowFrames) == 0 {
+		return
 	}
 	col := 0
 	if g.pauseFrames == 0 {
-		col = (g.frame / 10) % max(1, g.cols)
+		col = (g.frame / 10) % len(rowFrames)
 	}
-	sx := col * g.cellW
-	sy := row * g.cellH
-	sub := g.sheet.SubImage(image.Rect(sx, sy, sx+g.cellW, sy+g.cellH)).(*ebiten.Image)
-
+	sub := rowFrames[col]
+	if sub == nil {
+		return
+	}
+	fw := sub.Bounds().Dx()
+	fh := sub.Bounds().Dy()
 	op := &ebiten.DrawImageOptions{}
 	targetH := float64(g.comp.Size)
-	scale := targetH / float64(max(1, g.cellH))
-	op.GeoM.Scale(scale, scale)
-	op.GeoM.Translate(g.x, float64(g.barH)-targetH-4+g.currentJumpOffsetY())
+	scale := targetH / float64(max(1, fh))
+	targetW := float64(fw) * scale
+	if g.dir < 0 {
+		op.GeoM.Scale(-scale, scale)
+		op.GeoM.Translate(g.x+targetW, float64(g.barH)-targetH-4+g.currentJumpOffsetY())
+	} else {
+		op.GeoM.Scale(scale, scale)
+		op.GeoM.Translate(g.x, float64(g.barH)-targetH-4+g.currentJumpOffsetY())
+	}
 	op.ColorScale.Scale(alpha, alpha, alpha, alpha)
 	screen.DrawImage(sub, op)
 }
