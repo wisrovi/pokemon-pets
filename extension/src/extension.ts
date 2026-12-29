@@ -5,7 +5,7 @@ import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NA
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
@@ -720,6 +720,7 @@ function initGame(): void {
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
     postGymChargeState();
     postBossRaidState();
+    void syncDesktopCompanion();
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
     refreshNativeArenaStatus();
@@ -3258,6 +3259,28 @@ function handlePlaceBossPortal(message: any): void {
     webview.postMessage({ type: 'show_message', text: '⚡ Boss Portal built! Hover or click it to inspect live Boss Raids.' });
 }
 
+function handleMoveBossPortal(message: any): void {
+    const portal = saveManager.save.decoration.find(d => d.name === 'boss_portal');
+    if (!portal) { return; }
+    if (isFiniteNumber(message.x) && isFiniteNumber(message.y)) {
+        portal.x = Math.max(0, Math.round(message.x));
+        portal.y = Math.max(0, Math.round(message.y));
+        saveManager.scheduleSave();
+    }
+}
+
+function handleRemoveBossPortal(): void {
+    const idx = saveManager.save.decoration.findIndex(d => d.name === 'boss_portal');
+    if (idx < 0) { return; }
+    saveManager.save.decoration.splice(idx, 1);
+    const refund = Math.floor(BOSS_PORTAL_COST / 2);
+    saveManager.updateMoney(saveManager.save.money + refund);
+    saveManager.scheduleSave();
+    webview.postMessage({ type: 'money', value: saveManager.save.money });
+    postBossRaidState();
+    webview.postMessage({ type: 'show_message', text: `⚡ Boss Portal demolished (+${refund}G refund).` });
+}
+
 function handleToggleBossSlayer(message: any): void {
     const petIndex = message.petIndex;
     if (!isFiniteNumber(petIndex) || petIndex < 0 || petIndex >= saveManager.save.pets.length) { return; }
@@ -3310,9 +3333,30 @@ function handleToggleRaider(message: any): void {
         petName: target.name,
     });
     postBossRaidState();
+    void syncDesktopCompanion();
     webview.postMessage({
         type: 'show_message',
         text: nextState ? `★ ${target.name} is now your Arena Leader!` : `${target.name} is no longer Arena Leader.`,
+    });
+}
+
+async function syncDesktopCompanion(): Promise<void> {
+    const cfg = vscode.workspace.getConfiguration('wpokemon');
+    const enabled = cfg.get<boolean>('desktopCompanion', false);
+    const nativeUrl = getNativeArenaUrl();
+    if (!nativeUrl) { return; }
+    const leader = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+    if (enabled) {
+        await triggerNativeArenaAutoStart();
+    }
+    await sendNativeCompanionUpdate(nativeUrl, {
+        enabled: enabled && Boolean(leader),
+        petName: leader?.name ?? 'Pikachu',
+        specie: leader?.specie ?? 'pikachu',
+        edge: 'bottom',
+        opacity: 0.25,
+        cursorGhostPx: 60,
+        stealthDoor: 'none',
     });
 }
 
@@ -3788,6 +3832,8 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     remove_house: handleRemoveHouse,
     place_gym: handlePlaceGym,
     place_boss_portal: handlePlaceBossPortal,
+    move_boss_portal: handleMoveBossPortal,
+    remove_boss_portal: handleRemoveBossPortal,
     toggle_boss_slayer: handleToggleBossSlayer,
     assign_gym_pet: handleAssignGymPet,
     gym_challenge: handleGymChallenge,
@@ -5364,6 +5410,17 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('wpokemon.exportPokemon', exportPokemonCommand),
         registerGameCommand('wpokemon.importPokemon', importPokemonCommand),
         vscode.commands.registerCommand('wpokemon.showStats', showStatsCommand),
+        vscode.commands.registerCommand('wpokemon.toggleDesktopCompanion', async () => {
+            const cfg = vscode.workspace.getConfiguration('wpokemon');
+            const next = !cfg.get<boolean>('desktopCompanion', false);
+            await cfg.update('desktopCompanion', next, vscode.ConfigurationTarget.Global);
+            await syncDesktopCompanion();
+            vscode.window.showInformationMessage(
+                next
+                    ? 'Desktop Edge Companion enabled — your Leader Pokémon is now walking discreetly along the bottom edge.'
+                    : 'Desktop Edge Companion disabled.',
+            );
+        }),
         vscode.commands.registerCommand('wpokemon.showProductivityReport', async () => {
             const cfg = vscode.workspace.getConfiguration('wpokemon');
             const trainerName = (cfg.get<string>('trainerName', '') || 'Developer').trim();
