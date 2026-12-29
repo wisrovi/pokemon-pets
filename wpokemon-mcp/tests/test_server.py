@@ -11,6 +11,7 @@ from wpokemon.server import (
     get_pomodoro_summary,
     get_productivity_status,
     mcp,
+    record_agent_activity,
     record_quality_gate,
 )
 
@@ -82,3 +83,21 @@ def test_get_pomodoro_summary_reads_saved_counters(tmp_path: Path, monkeypatch: 
     assert summary["pomodorosCompleted"] == 4
     assert summary["realBreaksTaken"] == 4
     assert summary["bossCharge"] == 45
+
+
+def test_record_agent_activity_enqueues_event_and_updates_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify agent activity tool awards Arena/Gym/Boss charges, tracks tokens, and enqueues pendingEvents."""
+    state_file = tmp_path / "state.json"
+    monkeypatch.setenv("WPOKEMON_MCP_STATE_PATH", str(state_file))
+
+    res = record_agent_activity("Antigravity", "test_pass", tokens_used=1500, detail="All Docker tests passed")
+    assert res["recorded"] is True
+    assert res["arenaDelta"] == 20
+    assert res["gymDelta"] == 4
+    assert res["bossDelta"] == 15
+    assert res["agentTokensTotal"] == 1500
+
+    persisted = json.loads(state_file.read_text(encoding="utf-8"))
+    assert len(persisted["pendingEvents"]) == 1
+    assert persisted["pendingEvents"][0]["agentName"] == "Antigravity"
+
