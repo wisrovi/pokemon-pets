@@ -781,5 +781,84 @@ describe('SaveManager', () => {
             expect(manager.save.virtualFence).toBeNull();
         });
     });
+
+    /**
+     * Validates that wpokemon-wallet.json persists Sprite Coins, unlocked
+     * extended species, raidStars, and defenseMedals independently from save.json,
+     * restoring them if save.json is replaced by a legacy save.
+     */
+    describe('independent wpokemon-wallet.json protection', () => {
+        it('restores spriteCoins and unlockedExtendedSpecies from wpokemon-wallet.json when save.json lacks them', () => {
+            const legacySave = completeSave({
+                spriteCoins: 0,
+                unlockedExtendedSpecies: [],
+                raidStars: 0,
+                defenseMedals: 0,
+            });
+            const walletData = {
+                spriteCoins: 42,
+                unlockedExtendedSpecies: ['mewtwo', 'chi_yu'],
+                raidStars: 7,
+                defenseMedals: 3,
+            };
+
+            vi.mocked(fs.existsSync).mockImplementation((p: fs.PathLike) => {
+                const s = String(p);
+                return s.endsWith('save.json') || s.endsWith('wpokemon-wallet.json');
+            });
+            vi.mocked(fs.readFileSync).mockImplementation((p: fs.PathOrFileDescriptor) => {
+                const s = String(p);
+                if (s.endsWith('wpokemon-wallet.json')) { return JSON.stringify(walletData); }
+                return JSON.stringify(legacySave);
+            });
+            const written: Record<string, string> = {};
+            vi.mocked(fs.writeFileSync).mockImplementation((p: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView) => {
+                written[String(p)] = String(data);
+            });
+
+            manager.loadGame();
+
+            expect(manager.save.spriteCoins).toBe(42);
+            expect(manager.save.unlockedExtendedSpecies).toEqual(['mewtwo', 'chi_yu']);
+            expect(manager.save.raidStars).toBe(7);
+            expect(manager.save.defenseMedals).toBe(3);
+            expect(Object.keys(written).some(k => k.includes('save.json'))).toBe(true);
+        });
+
+        it('updates wpokemon-wallet.json when Sprite Coins are legitimately spent', () => {
+            const initialSave = completeSave({
+                spriteCoins: 50,
+                unlockedExtendedSpecies: ['mewtwo'],
+            });
+            const files: Record<string, string> = {
+                [manager.getSavePath()]: JSON.stringify(initialSave),
+                [manager.getWalletPath()]: JSON.stringify({
+                    spriteCoins: 50,
+                    unlockedExtendedSpecies: ['mewtwo'],
+                    raidStars: 0,
+                    defenseMedals: 0,
+                }),
+            };
+            vi.mocked(fs.existsSync).mockImplementation((p: fs.PathLike) => String(p) in files);
+            vi.mocked(fs.readFileSync).mockImplementation((p: fs.PathOrFileDescriptor) => files[String(p)] ?? '');
+            vi.mocked(fs.writeFileSync).mockImplementation((p: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView) => {
+                files[String(p)] = String(data);
+            });
+            vi.mocked(fs.renameSync).mockImplementation((oldP: fs.PathLike, newP: fs.PathLike) => {
+                const from = String(oldP);
+                const to = String(newP);
+                if (from in files) { files[to] = files[from]; }
+            });
+
+            manager.loadGame();
+            manager.save.spriteCoins = 30;
+            manager.save.unlockedExtendedSpecies.push('eternatus');
+            manager.saveGame();
+
+            const savedWallet = JSON.parse(files[manager.getWalletPath()]);
+            expect(savedWallet.spriteCoins).toBe(30);
+            expect(savedWallet.unlockedExtendedSpecies).toEqual(['mewtwo', 'eternatus']);
+        });
+    });
     });
 });
