@@ -349,6 +349,12 @@ class DecorMode {
         for (const house of Game.houses) {
             if (house.moving) { house.stopDragging(); }
         }
+        for (const gym of Game.gyms) {
+            if (gym && typeof gym.stopDragging === 'function') { gym.stopDragging(); }
+        }
+        for (const portal of (Game.bossPortals || [])) {
+            if (portal && typeof portal.stopDragging === 'function') { portal.stopDragging(); }
+        }
         this.#action = action;
     }
 
@@ -387,8 +393,8 @@ class DecorMode {
 
         //Toggle
         if (show) {
-            //Allow entering Build Mode if the garden has decorations, houses, or gyms
-            if (Game.decoration.isEmpty() && Game.houses.isEmpty() && Game.gyms.isEmpty()) {
+            //Allow entering Build Mode if the garden has decorations, houses, gyms, or boss portals
+            if (Game.decoration.isEmpty() && Game.houses.isEmpty() && Game.gyms.isEmpty() && (!Game.bossPortals || Game.bossPortals.length === 0)) {
                 Game.showMessage('Buy decoration first', true);
                 return;
             }
@@ -410,6 +416,12 @@ class DecorMode {
             }
             for (const house of Game.houses) {
                 if (house.moving) { house.stopDragging(); }
+            }
+            for (const gym of Game.gyms) {
+                if (gym && typeof gym.stopDragging === 'function') { gym.stopDragging(); }
+            }
+            for (const portal of (Game.bossPortals || [])) {
+                if (portal && typeof portal.stopDragging === 'function') { portal.stopDragging(); }
             }
 
             //Exit decor mode
