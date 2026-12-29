@@ -1,5 +1,5 @@
 import type { RarityTier } from './arena-charge';
-import { getMaxHp, getMaxStamina, type Pet } from './models';
+import { getMaxHp, getMaxStamina, type GoldExchangeState, type Pet } from './models';
 
 export interface ExtendedFormEntry {
     id: number;
@@ -147,5 +147,110 @@ export function resolveExtendedUnlockOrSummon(params: {
         species,
         baseForm,
         pet,
+    };
+}
+
+export const GOLD_EXCHANGE_PRICES = [10_000, 25_000, 50_000, 100_000, 150_000] as const;
+export const GOLD_EXCHANGE_DAILY_LIMIT = GOLD_EXCHANGE_PRICES.length;
+export const GOLD_EXCHANGE_NEWCOMER_DISCOUNT_LIMIT = 3;
+export const GOLD_EXCHANGE_NEWCOMER_RATE = 0.2; // 80% discount on first 3 lifetime purchases
+
+export interface GoldExchangeQuote {
+    dailyCount: number;
+    dailyLimit: number;
+    lifetimeCount: number;
+    discountRemaining: number;
+    basePrice: number;
+    finalPrice: number;
+    limitReached: boolean;
+}
+
+/**
+ * Computes the next Gold -> 1 Sprite Coin exchange price for today.
+ * Applies an 80% newcomer discount on the player's first 3 lifetime purchases.
+ */
+export function getGoldExchangeQuote(
+    state: GoldExchangeState | undefined,
+    todayKey: string,
+): GoldExchangeQuote {
+    const sameDay = state?.date === todayKey;
+    const dailyCount = sameDay ? Math.max(0, Math.min(GOLD_EXCHANGE_DAILY_LIMIT, Math.floor(state?.dailyCount ?? 0))) : 0;
+    const lifetimeCount = Math.max(0, Math.floor(state?.lifetimeCount ?? 0));
+    const limitReached = dailyCount >= GOLD_EXCHANGE_DAILY_LIMIT;
+    const basePrice = limitReached ? GOLD_EXCHANGE_PRICES[GOLD_EXCHANGE_DAILY_LIMIT - 1] : GOLD_EXCHANGE_PRICES[dailyCount];
+    const discountRemaining = Math.max(0, GOLD_EXCHANGE_NEWCOMER_DISCOUNT_LIMIT - lifetimeCount);
+    const finalPrice = discountRemaining > 0
+        ? Math.max(1, Math.round(basePrice * GOLD_EXCHANGE_NEWCOMER_RATE))
+        : basePrice;
+
+    return {
+        dailyCount,
+        dailyLimit: GOLD_EXCHANGE_DAILY_LIMIT,
+        lifetimeCount,
+        discountRemaining,
+        basePrice,
+        finalPrice,
+        limitReached,
+    };
+}
+
+/**
+ * Executes a Gold -> 1 Sprite Coin exchange if under the daily limit and the player
+ * has enough Gold, returning the updated state and new balances.
+ */
+export function executeGoldToSpriteCoinExchange(params: {
+    currentGold: number;
+    currentSpriteCoins: number;
+    state: GoldExchangeState | undefined;
+    todayKey: string;
+}): {
+    ok: boolean;
+    reason?: 'daily_limit' | 'insufficient_gold';
+    spentGold: number;
+    newGold: number;
+    newSpriteCoins: number;
+    nextState: GoldExchangeState;
+    quote: GoldExchangeQuote;
+} {
+    const quote = getGoldExchangeQuote(params.state, params.todayKey);
+    const safeGold = Math.max(0, Math.floor(params.currentGold));
+    const safeCoins = Math.max(0, Math.floor(params.currentSpriteCoins));
+
+    if (quote.limitReached) {
+        return {
+            ok: false,
+            reason: 'daily_limit',
+            spentGold: 0,
+            newGold: safeGold,
+            newSpriteCoins: safeCoins,
+            nextState: { date: params.todayKey, dailyCount: quote.dailyCount, lifetimeCount: quote.lifetimeCount },
+            quote,
+        };
+    }
+    if (safeGold < quote.finalPrice) {
+        return {
+            ok: false,
+            reason: 'insufficient_gold',
+            spentGold: 0,
+            newGold: safeGold,
+            newSpriteCoins: safeCoins,
+            nextState: { date: params.todayKey, dailyCount: quote.dailyCount, lifetimeCount: quote.lifetimeCount },
+            quote,
+        };
+    }
+
+    const nextState: GoldExchangeState = {
+        date: params.todayKey,
+        dailyCount: quote.dailyCount + 1,
+        lifetimeCount: quote.lifetimeCount + 1,
+    };
+    const nextQuote = getGoldExchangeQuote(nextState, params.todayKey);
+    return {
+        ok: true,
+        spentGold: quote.finalPrice,
+        newGold: safeGold - quote.finalPrice,
+        newSpriteCoins: safeCoins + 1,
+        nextState,
+        quote: nextQuote,
     };
 }
