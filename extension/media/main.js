@@ -739,8 +739,48 @@ function openGymMenu(gymObj) {
     const info = document.createElement('div');
     info.classList.add('ballModalInfo');
     info.style.marginBottom = '6px';
-    info.innerText = `Prestige: ${gymObj.prestige} · Wins: ${gymObj.wins} · Medals: ${gymObj.medals} 🏅\nDefenders (${gymObj.assignedPets.length}/3): ${gymObj.assignedPets.join(', ') || 'None'}`;
+    const gcs = Game.gymChargeState || { percent: 0, ready: false, waiting: false, autoAccept: false, history: [] };
+    const chargeTxt = gcs.waiting
+        ? '⏳ Waiting for another Gym to be ready...'
+        : (gcs.ready ? '🔋 Battery 100% — Ready for PvP (2× 💎)!' : `🔋 PvP Battery: ${gcs.percent ?? 0}%`);
+    info.innerText = `Prestige: ${gymObj.prestige} · Wins: ${gymObj.wins} · Medals: ${gymObj.medals} 🏅\nDefenders (${gymObj.assignedPets.length}/3): ${gymObj.assignedPets.join(', ') || 'None'}\n${chargeTxt}`;
     content.appendChild(info);
+
+    if (gymObj.assignedPets.length > 0) {
+        if (gcs.waiting) {
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.classList.add('menuButton');
+            cancelBtn.innerText = '✕ Cancel Gym Wait';
+            cancelBtn.onclick = () => {
+                Menus.close();
+                vscode.postMessage({ type: 'gym_cancel_wait' });
+            };
+            content.appendChild(cancelBtn);
+        } else {
+            const pvpBtn = document.createElement('button');
+            pvpBtn.type = 'button';
+            pvpBtn.classList.add('menuButton');
+            pvpBtn.innerText = gcs.ready
+                ? '⚔ Retar Gym PvP (Ready · 2× 💎)'
+                : `⚔ Retar Gym PvP (${gcs.percent ?? 0}% / 100%)`;
+            pvpBtn.onclick = () => {
+                Menus.close();
+                vscode.postMessage({ type: 'gym_challenge_pvp', gymId: gymObj.gymId });
+            };
+            content.appendChild(pvpBtn);
+        }
+
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.classList.add('menuButton');
+        autoBtn.innerText = gcs.autoAccept ? '🛡️ Auto-Accept at 100%: ON' : '🛡️ Auto-Accept at 100%: OFF';
+        autoBtn.onclick = () => {
+            Menus.close();
+            vscode.postMessage({ type: 'gym_toggle_auto_accept', enabled: !gcs.autoAccept });
+        };
+        content.appendChild(autoBtn);
+    }
 
     if (uiFlags.enableLocalSpar) {
         const battleBtn = document.createElement('button');
@@ -787,6 +827,17 @@ function openGymMenu(gymObj) {
         content.appendChild(btn);
     }
 
+    if (Array.isArray(gcs.history) && gcs.history.length > 0) {
+        const histHeader = document.createElement('div');
+        histHeader.classList.add('ballModalInfo');
+        histHeader.style.marginTop = '6px';
+        const lines = gcs.history.slice(0, 5).map(h =>
+            `${h.won ? '🏆' : '🛡️'} vs ${h.opponent}: ${h.won ? `+${h.spriteCoinsDelta}💎` : `${h.goldDelta}G`}`
+        );
+        histHeader.innerText = `Recent Gym PvP:\n${lines.join('\n')}`;
+        content.appendChild(histHeader);
+    }
+
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.classList.add('menuButton');
@@ -798,6 +849,59 @@ function openGymMenu(gymObj) {
     content.appendChild(removeBtn);
 
     Menus.toggle('ballMenu', true);
+}
+
+function showStealthGymArenaBattle(message) {
+    const result = message?.result;
+    if (!result || !Array.isArray(result.rounds)) { return; }
+    document.querySelectorAll('.gymStealthArenaCard').forEach(el => el.remove());
+
+    const card = document.createElement('div');
+    card.className = 'gymStealthArenaCard';
+    const rounds = result.rounds;
+    let idx = 0;
+
+    const renderRound = () => {
+        const r = rounds[idx] || rounds[rounds.length - 1];
+        const done = idx >= rounds.length;
+        const headerTxt = `[gym-sync] ${result.challengerOwner} (Lv.${result.challengerGymLevel}) vs ${result.defenderOwner} (Lv.${result.defenderGymLevel})`;
+        const cName = r ? `${r.challengerFighter.name} (${r.challengerHpPct}%)` : '-';
+        const dName = r ? `${r.defenderFighter.name} (${r.defenderHpPct}%)` : '-';
+        const iWon = result.winnerSide === message.mySide;
+        const footerTxt = done
+            ? (iWon
+                ? `Result: WIN · +${message.spriteCoinsDelta ?? result.winnerSpriteCoins} 💎${message.goldDelta > 0 ? ` +${message.goldDelta}G` : ''}`
+                : `Result: LOSS · ${message.goldDelta ?? 0}G · +${result.loserXpPerDefender} XP`)
+            : `Round ${r.round}/${rounds.length}: 🔴 ${cName} vs 🔴 ${dName}`;
+        card.innerHTML = `
+            <div class="gymStealthHeader">${headerTxt}</div>
+            <div class="gymStealthStage">
+                <div class="gymStealthSide">
+                    <span class="gymStealthBuilding">🏛️</span>
+                    <span class="gymStealthOwner">${result.challengerGymName}</span>
+                </div>
+                <div class="gymStealthBall">${done ? (result.winnerSide === 'challenger' ? '🏆' : '⚔️') : '🔴'}</div>
+                <div class="gymStealthSide">
+                    <span class="gymStealthBuilding">🏛️</span>
+                    <span class="gymStealthOwner">${result.defenderGymName}</span>
+                </div>
+            </div>
+            <div class="gymStealthFooter">${footerTxt}</div>
+        `;
+    };
+
+    renderRound();
+    document.body.appendChild(card);
+
+    const timer = setInterval(() => {
+        idx += 1;
+        if (!card.isConnected) { clearInterval(timer); return; }
+        renderRound();
+        if (idx >= rounds.length) {
+            clearInterval(timer);
+            setTimeout(() => { card.remove(); }, 2800);
+        }
+    }, 2200);
 }
 
 function openHouseMenu(houseObj) {
@@ -869,6 +973,17 @@ function openHouseMenu(houseObj) {
             vscode.postMessage({ type: 'upgrade_house', id: houseObj.houseId });
         };
         content.appendChild(upgBtn);
+    }
+
+    if (Array.isArray(gcs.history) && gcs.history.length > 0) {
+        const histHeader = document.createElement('div');
+        histHeader.classList.add('ballModalInfo');
+        histHeader.style.marginTop = '6px';
+        const lines = gcs.history.slice(0, 5).map(h =>
+            `${h.won ? '🏆' : '🛡️'} vs ${h.opponent}: ${h.won ? `+${h.spriteCoinsDelta}💎` : `${h.goldDelta}G`}`
+        );
+        histHeader.innerText = `Recent Gym PvP:\n${lines.join('\n')}`;
+        content.appendChild(histHeader);
     }
 
     const removeBtn = document.createElement('button');
@@ -1336,7 +1451,18 @@ function renderPokedex(preserveScroll) {
                     };
                     heldSlot.appendChild(itemIcon);
 
-                    const removeBtn = document.createElement('button');
+                    if (Array.isArray(gcs.history) && gcs.history.length > 0) {
+        const histHeader = document.createElement('div');
+        histHeader.classList.add('ballModalInfo');
+        histHeader.style.marginTop = '6px';
+        const lines = gcs.history.slice(0, 5).map(h =>
+            `${h.won ? '🏆' : '🛡️'} vs ${h.opponent}: ${h.won ? `+${h.spriteCoinsDelta}💎` : `${h.goldDelta}G`}`
+        );
+        histHeader.innerText = `Recent Gym PvP:\n${lines.join('\n')}`;
+        content.appendChild(histHeader);
+    }
+
+    const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.classList.add('pokedexRemoveStoneBtn');
                     removeBtn.innerText = 'Remove';
@@ -2877,6 +3003,19 @@ function handleSpawnMessage(message) {
         case 'incoming_raider':
             if (!Game.isArenaMode) { spawnIncomingRaider(message); }
             break;
+        case 'gym_charge_state':
+            Game.gymChargeState = {
+                charge: Number(message.charge ?? 0),
+                percent: Number(message.percent ?? 0),
+                ready: Boolean(message.ready),
+                waiting: Boolean(message.waiting),
+                autoAccept: Boolean(message.autoAccept),
+                history: Array.isArray(message.history) ? message.history : [],
+            };
+            break;
+        case 'gym_pvp_battle':
+            showStealthGymArenaBattle(message);
+            break;
         case 'view_mode':
             if (message.mode === 'terminal_arena') {
                 document.body.classList.add('terminal-arena');
@@ -2936,6 +3075,7 @@ function handleSpawnMessage(message) {
         case 'hide_farm_duel':
             window._wpDuelActive = false;
             farmDuelActive = false;
+            document.querySelectorAll('.gymStealthArenaCard').forEach(el => el.remove());
             if (typeof ProjectileSystem !== 'undefined' && typeof ProjectileSystem.clear === 'function') {
                 ProjectileSystem.clear();
             }
