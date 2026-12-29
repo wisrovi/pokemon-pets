@@ -260,6 +260,14 @@ This extension is designed to be **lightweight** and won't slow down your editor
 | **Background timers** | A single 60-second interval handles all periodic tasks (day/night, plant growth, stamina drain). No work is done when there are no pets or plants. |
 | **Disk I/O** | Save file writes are debounced - only written when data actually changes, not on every tick. |
 
+## What's New in `v1.16.0`
+
+- **Stealth Passive Gym PvP League (LAN P2P)**:
+  - **5x Slower Gym Battery (`0.2x`)**: Armed Gyms (`>= 1` defender) charge passively alongside coding activity and display a subtle pixel battery indicator at `100%`.
+  - **Manual Challenge + Optional Auto-Accept**: Challenge ready LAN Gyms on demand (or enter a silent waiting queue without losing charge until a peer ACKs) with `Auto-Accept at 100%` toggle.
+  - **3v3 Relay Combat & Balanced Stakes**: Elemental 3v3 relay battles with Gym level bonuses (`+15%` / `+30%`), **2x Sprite Coins** for winners (persisted in `wpokemon-wallet.json`), and capped gold loot (`10%`, `50G–250G`) + consolation XP (`+5 XP`) for defenders.
+  - **IDE-Camouflage Stealth View**: Low-opacity (`0.38`, `0.92` on hover) bottom-right Gym Arena card with `Ctrl+Alt+H` instant hide.
+
 ## What's New in `v1.15.4`
 
 - **Classic 2D Canvas Always Active (`eco`):** Removed the 2.5D WebGL2 parallax overlay (`PixiStage`) so the garden always renders in the crisp, original 2D Canvas view with zero risk of hiding or altering existing farms.
