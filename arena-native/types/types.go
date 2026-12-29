@@ -79,3 +79,15 @@ type EdgeCompanionPayload struct {
 	Friends        []CompanionFriend `json:"friends,omitempty"`
 	EventsUrl      string            `json:"eventsUrl,omitempty"`
 }
+
+type BossInspectPayload struct {
+	Show       bool     `json:"show"`
+	BossName   string   `json:"bossName"`
+	BossSpecie string   `json:"bossSpecie"`
+	HpPct      int      `json:"hpPct"`
+	BossCharge int      `json:"bossCharge"`
+	Fighting   bool     `json:"fighting"`
+	HasPortal  bool     `json:"hasPortal"`
+	Slayers    []string `json:"slayers,omitempty"`
+	Opacity    float64  `json:"opacity,omitempty"`
+}
