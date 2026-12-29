@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, PRISMATIC_BALL_SPRITE_COIN_COST, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature, resolveEpicShinyCapture } from './models';
-import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, getGymUpgradeCost, simulateGymChallenge } from './gym';
+import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
 import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, ensureNativeArenaRunning, hideNativeArena, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
@@ -114,7 +114,7 @@ import {
 import { log, setLogSink } from './log';
 import { WindowSession } from './window-session';
 import { StudyManager } from './study-manager';
-import { AntiBurnoutRestTracker, ArenaChargeTracker, getArenaChargeThreshold, getRarityVictoryBonus, type ChargeEventType, type RarityTier } from './arena-charge';
+import { AntiBurnoutRestTracker, ArenaChargeTracker, GymChargeTracker, getArenaChargeThreshold, getRarityVictoryBonus, type ChargeEventType, type RarityTier } from './arena-charge';
 import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
@@ -150,6 +150,10 @@ let autoFeedEnabled = false;
 let gameSession: WindowSession | undefined;
 let studyManager: StudyManager | undefined;
 let arenaCharge: ArenaChargeTracker | undefined;
+let gymCharge: GymChargeTracker | undefined;
+let gymWaitingForMatch = false;
+let gymBusyUntilMs = 0;
+const settledGymBattles = new Set<string>();
 let spriteCache: SpriteCache | undefined;
 let cachedExtensionUri: vscode.Uri | undefined;
 let extendedCatalogCache: ExtendedSpeciesEntry[] | null = null;
@@ -466,6 +470,13 @@ function chargeArenaAndMaybeDuel(eventType: ChargeEventType, multiplier = 1): vo
     const added = arenaCharge.recordEvent(eventType, Date.now(), multiplier);
     if (added > 0) {
         saveManager.save.arenaCharge = arenaCharge.getCharge();
+        if (gymCharge && getPrimaryArmedGym()) {
+            const gymAdded = gymCharge.addFromArenaDelta(added, true);
+            if (gymAdded > 0) {
+                saveManager.save.gymCharge = gymCharge.getCharge();
+                postGymChargeState();
+            }
+        }
         saveManager.scheduleSave();
     }
     const rarity = getActiveRaiderRarity();
@@ -705,6 +716,7 @@ function initGame(): void {
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
+    postGymChargeState();
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
     refreshNativeArenaStatus();
@@ -1717,6 +1729,7 @@ function handlePetsPlayed(message: any): void {
         webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
+    postGymChargeState();
         webview.postMessage({ type: 'show_message', text: `🥚 ${petA.name} & ${petB.name} found a Pokémon Egg!` });
     }
 }
@@ -1757,6 +1770,7 @@ function handleBuyMysteryEgg(): void {
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
+    postGymChargeState();
     webview.postMessage({ type: 'show_message', text: '🥚 Bought a Mystery Egg! Click it to warm & hatch it!' });
 }
 
@@ -1800,6 +1814,7 @@ function handleWarmEgg(message: any): void {
         webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
+    postGymChargeState();
         return;
     }
 
@@ -1856,6 +1871,7 @@ function handleWarmEgg(message: any): void {
     webview.postMessage({ type: 'eggs', value: readWpokemonSetting('enableEggs', false) ? saveManager.save.eggs : [] });
     webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
     webview.postMessage({ type: 'prismatic_balls', value: saveManager.save.prismaticBalls ?? 0 });
+    postGymChargeState();
 }
 
 let lastSparMs = 0;
@@ -2556,10 +2572,221 @@ function handleRemoveGym(message: any): void {
     if (idx < 0) { return; }
     const [removed] = saveManager.save.gyms.splice(idx, 1);
     saveManager.updateMoney(saveManager.save.money + GYM_DEMOLISH_REFUND);
+    if (!getPrimaryArmedGym()) { gymWaitingForMatch = false; }
     saveManager.scheduleSave();
     webview.postMessage({ type: 'money', value: saveManager.save.money, reward: GYM_DEMOLISH_REFUND });
     webview.postMessage({ type: 'gyms', value: saveManager.save.gyms });
+    postGymChargeState();
     webview.postMessage({ type: 'show_message', text: `Demolished ${removed.name} (+${GYM_DEMOLISH_REFUND}G refund).` });
+}
+
+function getPrimaryArmedGym(): PokemonGym | undefined {
+    if (!saveManager) { return undefined; }
+    return saveManager.save.gyms.find(g => Array.isArray(g.assignedPets) && g.assignedPets.length > 0);
+}
+
+function getLocalGymStatus(): import('./lan-p2p').LanGymStatus | null {
+    if (!saveManager || !canEditGame()) { return null; }
+    const gym = getPrimaryArmedGym();
+    if (!gym) { return null; }
+    return {
+        ready: Boolean(gymCharge?.isReady()),
+        waiting: gymWaitingForMatch,
+        autoAccept: Boolean(saveManager.save.gymAutoAccept),
+        busy: Date.now() < gymBusyUntilMs,
+        gymName: gym.name,
+        gymLevel: gym.level,
+        defenderCount: gym.assignedPets.length,
+    };
+}
+
+function postGymChargeState(): void {
+    if (!webview || !saveManager) { return; }
+    webview.postMessage({
+        type: 'gym_charge_state',
+        charge: gymCharge?.getCharge() ?? 0,
+        percent: gymCharge?.getPercent() ?? 0,
+        ready: Boolean(gymCharge?.isReady()),
+        waiting: gymWaitingForMatch,
+        autoAccept: Boolean(saveManager.save.gymAutoAccept),
+        history: saveManager.save.gymHistory ?? [],
+    });
+}
+
+function applyGymPvpOutcome(result: GymPvpBattleResult, mySide: 'challenger' | 'defender'): void {
+    if (!saveManager || settledGymBattles.has(result.battleId)) { return; }
+    settledGymBattles.add(result.battleId);
+    if (settledGymBattles.size > 64) {
+        const first = settledGymBattles.values().next().value;
+        if (first) { settledGymBattles.delete(first); }
+    }
+
+    const iWon = result.winnerSide === mySide;
+    const myGym = getPrimaryArmedGym();
+    const opponentName = mySide === 'challenger' ? result.defenderOwner : result.challengerOwner;
+
+    if (myGym) {
+        for (const petName of myGym.assignedPets) {
+            const pet = saveManager.save.pets.find(p => p.name === petName);
+            if (pet) {
+                grantPetXp(pet, iWon ? result.winnerXpPerDefender : result.loserXpPerDefender);
+            }
+        }
+        if (iWon) {
+            myGym.wins += 1;
+            myGym.prestige += result.prestigeDelta;
+            if (myGym.wins % 3 === 0) { myGym.medals += 1; }
+        }
+    }
+
+    let spriteCoinsDelta = 0;
+    let goldDelta = 0;
+    if (iWon) {
+        spriteCoinsDelta = result.winnerSpriteCoins;
+        goldDelta = result.goldLoot;
+        saveManager.save.spriteCoins = (saveManager.save.spriteCoins ?? 0) + spriteCoinsDelta;
+        saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
+        saveManager.updateMoney(saveManager.save.money + goldDelta);
+    } else {
+        const actualLoss = Math.min(saveManager.save.money, result.goldLoot);
+        goldDelta = -actualLoss;
+        saveManager.updateMoney(Math.max(0, saveManager.save.money - actualLoss));
+    }
+
+    const entry = {
+        battleId: result.battleId,
+        opponent: opponentName,
+        won: iWon,
+        spriteCoinsDelta,
+        goldDelta,
+        timestamp: new Date().toISOString(),
+    };
+    saveManager.save.gymHistory = [entry, ...(saveManager.save.gymHistory ?? [])].slice(0, 5);
+    saveManager.save.gymCharge = gymCharge?.getCharge() ?? 0;
+    saveManager.saveGame();
+
+    webview.postMessage({ type: 'money', value: saveManager.save.money });
+    webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins ?? 0 });
+    webview.postMessage({ type: 'gyms', value: saveManager.save.gyms });
+    postGymChargeState();
+    webview.postMessage({
+        type: 'gym_pvp_battle',
+        result,
+        mySide,
+        spriteCoinsDelta,
+        goldDelta,
+    });
+    const summary = iWon
+        ? `🏛️ Gym Victory vs ${opponentName}! +${spriteCoinsDelta} 💎${goldDelta > 0 ? ` +${goldDelta}G` : ''}`
+        : `🛡️ Gym Defeat vs ${opponentName} (${goldDelta}G, +${result.loserXpPerDefender} XP)`;
+    webview.postMessage({ type: 'show_message', text: summary });
+}
+
+async function handleIncomingLanGymChallenge(
+    req: import('./lan-p2p').LanGymChallengeRequest,
+): Promise<import('./lan-p2p').LanGymChallengeResponse> {
+    if (!canEditGame() || !saveManager) {
+        return { accepted: false, reason: 'Target window is read-only' };
+    }
+    if (Date.now() < gymBusyUntilMs) {
+        return { accepted: false, busy: true, reason: 'Gym is currently in another battle' };
+    }
+    const myGym = getPrimaryArmedGym();
+    if (!myGym || !gymCharge?.isReady()) {
+        return { accepted: false, reason: 'Target Gym is not charged (100%)' };
+    }
+    if (!gymWaitingForMatch && !saveManager.save.gymAutoAccept) {
+        return { accepted: false, reason: 'Target Gym requires manual challenge' };
+    }
+    const myTeam = buildGymFighterTeam(myGym, saveManager.save.pets);
+    if (myTeam.length === 0 || req.challengerTeam.length === 0) {
+        return { accepted: false, reason: 'Both Gyms need >= 1 defender' };
+    }
+
+    const vsCfg = vscode.workspace.getConfiguration('wpokemon');
+    const defaults = getDefaultCloudIdentity();
+    const myName = (vsCfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName;
+
+    gymCharge.consume();
+    gymWaitingForMatch = false;
+    gymBusyUntilMs = Date.now() + 12_000;
+
+    const result = simulateGymPvpBattle({
+        battleId: req.battleId,
+        challengerOwner: req.challengerName,
+        defenderOwner: myName,
+        challengerGymName: req.challengerGymName,
+        defenderGymName: myGym.name,
+        challengerGymLevel: req.challengerGymLevel,
+        defenderGymLevel: myGym.level,
+        challengerTeam: req.challengerTeam,
+        defenderTeam: myTeam,
+        challengerGold: req.challengerGold,
+        defenderGold: saveManager.save.money,
+    });
+    applyGymPvpOutcome(result, 'defender');
+    return { accepted: true, result };
+}
+
+async function handleGymChallengePvp(message: any): Promise<void> {
+    if (!canEditGame() || !saveManager) { return; }
+    const gymId = typeof message?.gymId === 'string' ? message.gymId : '';
+    const myGym = saveManager.save.gyms.find(g => g.id === gymId) ?? getPrimaryArmedGym();
+    if (!myGym || myGym.assignedPets.length === 0) {
+        webview.postMessage({ type: 'show_message', text: 'Assign at least 1 defender to your Gym first!' });
+        return;
+    }
+    if (!gymCharge?.isReady()) {
+        webview.postMessage({ type: 'show_message', text: `Gym battery at ${gymCharge?.getPercent() ?? 0}% (needs 100%).` });
+        return;
+    }
+    if (Date.now() < gymBusyUntilMs) {
+        webview.postMessage({ type: 'show_message', text: 'Gym battle already in progress.' });
+        return;
+    }
+    const myTeam = buildGymFighterTeam(myGym, saveManager.save.pets);
+    const battleId = `gym_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    if (!lanP2P || getSyncBackend() !== 'lan') {
+        gymWaitingForMatch = true;
+        postGymChargeState();
+        webview.postMessage({ type: 'show_message', text: '⏳ Waiting for another Gym to be ready (enable LAN Sync to battle teammates).' });
+        return;
+    }
+
+    const res = await lanP2P.sendGymChallengeToPeer({
+        battleId,
+        challengerGymName: myGym.name,
+        challengerGymLevel: myGym.level,
+        challengerTeam: myTeam,
+        challengerGold: saveManager.save.money,
+    });
+    if (res.ok && res.response?.accepted && res.response.result) {
+        gymCharge.consume();
+        gymWaitingForMatch = false;
+        gymBusyUntilMs = Date.now() + 12_000;
+        applyGymPvpOutcome(res.response.result, 'challenger');
+        return;
+    }
+    gymWaitingForMatch = true;
+    postGymChargeState();
+    webview.postMessage({
+        type: 'show_message',
+        text: res.response?.busy
+            ? '⏳ Target Gym is busy — waiting for another Gym to be ready...'
+            : '⏳ Waiting for another Gym to be ready for the challenge...',
+    });
+}
+
+function handleGymToggleAutoAccept(message: any): void {
+    if (!canEditGame() || !saveManager) { return; }
+    saveManager.save.gymAutoAccept = Boolean(message?.enabled ?? !saveManager.save.gymAutoAccept);
+    saveManager.scheduleSave();
+    postGymChargeState();
+}
+
+function handleGymCancelWait(): void {
+    gymWaitingForMatch = false;
+    postGymChargeState();
 }
 
 function getSyncBackend(): 'lan' | 'cloudflare' | 'off' {
@@ -3484,6 +3711,9 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     place_gym: handlePlaceGym,
     assign_gym_pet: handleAssignGymPet,
     gym_challenge: handleGymChallenge,
+    gym_challenge_pvp: (msg?: any) => { void handleGymChallengePvp(msg); },
+    gym_toggle_auto_accept: handleGymToggleAutoAccept,
+    gym_cancel_wait: () => handleGymCancelWait(),
     upgrade_gym: handleUpgradeGym,
     move_gym: handleMoveGym,
     remove_gym: handleRemoveGym,
@@ -4439,6 +4669,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 trainerId: (vsCfg.get<string>('trainerId', '') ?? '').trim() || defaults.trainerId,
                 displayName: (vsCfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName,
                 raider: getActiveRaiderPayload(),
+                gymStatus: getLocalGymStatus(),
             };
         },
         async (raid: LanIncomingRaid): Promise<LanRaidOutcome> => {
@@ -4629,6 +4860,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 summary: receiptSummary,
             });
         },
+        handleIncomingLanGymChallenge,
     );
     if (getSyncBackend() === 'lan') {
         void lanP2P.start(true);
@@ -4645,6 +4877,7 @@ export function activate(context: vscode.ExtensionContext): void {
     webview = new WebViewProvider(context);
     studyManager = new StudyManager(context.globalState);
     arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
+    gymCharge = new GymChargeTracker(saveManager.save.gymCharge ?? 0);
     spriteCache = new SpriteCache(context.globalStorageUri.fsPath);
     getExtendedCatalog(context.extensionUri);
     // Non-blocking startup config refresh (stale-while-revalidate)
@@ -4874,6 +5107,7 @@ export function activate(context: vscode.ExtensionContext): void {
             void context.globalState?.update('wpokemon.legacyImported', true);
             ownershipRevision++;
             arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
+    gymCharge = new GymChargeTracker(saveManager.save.gymCharge ?? 0);
             webview.postMessage({ type: 'reset' });
             syncAutoFeedState();
             initGame();
@@ -4900,6 +5134,7 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             ownershipRevision++;
             arenaCharge = new ArenaChargeTracker(saveManager.save.arenaCharge);
+    gymCharge = new GymChargeTracker(saveManager.save.gymCharge ?? 0);
             webview.postMessage({ type: 'reset' });
             syncAutoFeedState();
             initGame();
