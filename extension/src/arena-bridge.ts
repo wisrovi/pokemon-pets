@@ -362,31 +362,41 @@ export function ensureNativeArenaRunning(opts: EnsureNativeArenaOptions): Promis
 
             if (needsDownload && opts.autoDownload) {
                 const dlFn = opts.downloadFn ?? downloadBinaryBytes;
-                const bytes = await dlFn(info.downloadUrl);
-                if (!isValidExecutablePayload(bytes, platform, opts.minBinaryBytes ?? 1_000_000)) {
+                try {
+                    const bytes = await dlFn(info.downloadUrl);
+                    if (!isValidExecutablePayload(bytes, platform, opts.minBinaryBytes ?? 1_000_000)) {
+                        if (!fs.existsSync(info.binaryPath)) {
+                            return { status: 'failed', reason: 'invalid-binary-payload' };
+                        }
+                        opts.logFn?.('Native Arena update returned invalid payload; keeping existing local binary.');
+                    } else {
+                        fs.mkdirSync(info.installDir, { recursive: true });
+                        const tmpPath = `${info.binaryPath}.${process.pid}.${Date.now()}.tmp`;
+                        try {
+                            fs.writeFileSync(tmpPath, bytes);
+                            if (platform !== 'win32') {
+                                fs.chmodSync(tmpPath, 0o755);
+                            }
+                            fs.renameSync(tmpPath, info.binaryPath);
+                            if (expectedVer) {
+                                try { fs.writeFileSync(versionFile, expectedVer); } catch { /* ignore */ }
+                            }
+                        } catch (err) {
+                            try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+                            if (!fs.existsSync(info.binaryPath)) { throw err; }
+                        }
+                    }
+                } catch (err) {
                     if (!fs.existsSync(info.binaryPath)) {
-                        return { status: 'failed', reason: 'invalid-binary-payload' };
+                        throw err;
                     }
-                } else {
-                    fs.mkdirSync(info.installDir, { recursive: true });
-                    const tmpPath = `${info.binaryPath}.${process.pid}.${Date.now()}.tmp`;
-                    try {
-                        fs.writeFileSync(tmpPath, bytes);
-                        if (platform !== 'win32') {
-                            fs.chmodSync(tmpPath, 0o755);
-                        }
-                        fs.renameSync(tmpPath, info.binaryPath);
-                        if (expectedVer) {
-                            try { fs.writeFileSync(versionFile, expectedVer); } catch { /* ignore */ }
-                        }
-                    } catch (err) {
-                        try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
-                        if (!fs.existsSync(info.binaryPath)) { throw err; }
-                    }
+                    const msg = err instanceof Error ? err.message : String(err);
+                    opts.logFn?.(`Native Arena update download failed (${msg}); using existing local binary.`);
                 }
             } else if (!fs.existsSync(info.binaryPath)) {
                 return { status: 'skipped', reason: 'binary-missing-autodownload-off' };
-            } else if (platform !== 'win32') {
+            }
+            if (platform !== 'win32' && fs.existsSync(info.binaryPath)) {
                 try { fs.chmodSync(info.binaryPath, 0o755); } catch { /* ignore */ }
             }
 
