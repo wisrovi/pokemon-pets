@@ -1451,18 +1451,7 @@ function renderPokedex(preserveScroll) {
                     };
                     heldSlot.appendChild(itemIcon);
 
-                    if (Array.isArray(gcs.history) && gcs.history.length > 0) {
-        const histHeader = document.createElement('div');
-        histHeader.classList.add('ballModalInfo');
-        histHeader.style.marginTop = '6px';
-        const lines = gcs.history.slice(0, 5).map(h =>
-            `${h.won ? '🏆' : '🛡️'} vs ${h.opponent}: ${h.won ? `+${h.spriteCoinsDelta}💎` : `${h.goldDelta}G`}`
-        );
-        histHeader.innerText = `Recent Gym PvP:\n${lines.join('\n')}`;
-        content.appendChild(histHeader);
-    }
-
-    const removeBtn = document.createElement('button');
+                    const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.classList.add('pokedexRemoveStoneBtn');
                     removeBtn.innerText = 'Remove';
@@ -2173,6 +2162,36 @@ function renderExtendedShop() {
     const pageItems = filtered.slice(start, start + extShopState.pageSize);
 
     grid.innerHTML = '';
+    if (extShopState.goldExchange) {
+        const ge = extShopState.goldExchange;
+        const exRow = document.createElement('div');
+        exRow.className = 'extShopCard';
+        exRow.style.gridColumn = '1 / -1';
+        exRow.style.display = 'flex';
+        exRow.style.flexDirection = 'row';
+        exRow.style.alignItems = 'center';
+        exRow.style.justifyContent = 'space-between';
+        exRow.style.gap = '6px';
+        exRow.style.padding = '6px 8px';
+
+        const infoDiv = document.createElement('div');
+        infoDiv.style.fontSize = '9px';
+        infoDiv.style.lineHeight = '1.3';
+        const discTxt = ge.discountRemaining > 0 ? ` · -80% Newcomer (${ge.discountRemaining} left)` : '';
+        infoDiv.textContent = `💱 Gold → 1 💎 · Daily ${ge.dailyCount}/${ge.dailyLimit}${discTxt}`;
+        exRow.appendChild(infoDiv);
+
+        const exBtn = document.createElement('button');
+        exBtn.type = 'button';
+        exBtn.className = 'extShopActionBtn';
+        exBtn.style.width = 'auto';
+        exBtn.style.padding = '4px 8px';
+        exBtn.disabled = Boolean(ge.limitReached);
+        exBtn.textContent = ge.limitReached ? 'Daily Limit (5/5)' : `Exchange ${Number(ge.finalPrice).toLocaleString()}G`;
+        exBtn.onclick = () => { vscode.postMessage({ type: 'exchange_gold_for_coin' }); };
+        exRow.appendChild(exBtn);
+        grid.appendChild(exRow);
+    }
     if (pageItems.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'extShopCardMeta';
@@ -3137,6 +3156,7 @@ function handleSpawnMessage(message) {
             extShopState.spriteCoins = Math.max(0, Math.floor(Number(message.spriteCoins ?? 0)));
             extShopState.petCount = Math.max(0, Math.floor(Number(message.petCount ?? 0)));
             extShopState.maxPokemon = Math.max(1, Math.floor(Number(message.maxPokemon ?? 6)));
+            extShopState.goldExchange = message.goldExchange ?? null;
             populateExtendedShopFilters();
             renderExtendedShop();
             break;
