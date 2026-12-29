@@ -35,10 +35,10 @@ class AI {
     //Config (sleep)
     #canSleep = true;
     #isSleeping = false;
-    #sleepDurationBase = 4 * Game.fps;     //Minimum duration of sleep (in frames, capped at 5s)
-    #sleepDurationVariation = 1 * Game.fps; //Variation of duration for sleep (in frames)
+    #sleepDurationBase = 6 * Game.fps;     //Minimum duration of sleep (in frames, capped at 10s)
+    #sleepDurationVariation = 4 * Game.fps; //Variation of duration for sleep (in frames)
 
-    get sleepDuration() { return Math.min(5 * Game.fps, this.#sleepDurationBase + Util.randomInclusive(this.#sleepDurationVariation)); }
+    get sleepDuration() { return Math.min(10 * Game.fps, this.#sleepDurationBase + Util.randomInclusive(this.#sleepDurationVariation)); }
 
     //Config (special)
     #specialDuration = 2 * Game.fps;        //Duration of special (in frames)
@@ -179,8 +179,27 @@ class AI {
     }
 
     moveTowardsRandom() {
-        //Move towards random point (allowPartial ensures pets still walk smoothly in fenced/large gardens)
-        this._navigateTo(this.character.randomPoint, true);
+        //Move towards a different zone of the farm (at least 28px away when possible)
+        this.moveToAnotherZone();
+    }
+
+    /**
+     * Picks a walkable destination in another zone of the farm (preferring >= 28px away)
+     * and navigates with allowPartial=true so Pokémon never freeze as statues.
+     */
+    moveToAnotherZone() {
+        if (!this.character) { return; }
+        let best = this.character.randomPoint;
+        let bestDist = this.character.pos.dist(best);
+        for (let attempt = 0; attempt < 6 && bestDist < 28; attempt++) {
+            const candidate = this.character.randomPoint;
+            const d = this.character.pos.dist(candidate);
+            if (d > bestDist) {
+                best = candidate;
+                bestDist = d;
+            }
+        }
+        this._navigateTo(best, true);
     }
 
     //Single-step movement (moveBy mutates in place - no Vec2 per AI tick)
@@ -226,12 +245,13 @@ class AI {
 
     //State
     update() {
-        // Watchdog: never let farm Pokémon stay stationary for more than 5 seconds
-        // and keep them inside the active virtual fence (or open viewport by default).
+        // Watchdog: never let farm Pokémon become statues.
+        // Resting/sleeping is capped at 10s; normal idle is capped at 5s.
         if (this.character && this.character.active && (typeof Game === 'undefined' || !Game.isArenaMode)) {
             const now = Date.now();
             const px = this.character.pos.x;
             const py = this.character.pos.y;
+            const maxStillMs = this.#isSleeping ? 10000 : 5000;
             if (this.#lastMovedX === null || this.#lastMovedY === null) {
                 this.#lastMovedX = px;
                 this.#lastMovedY = py;
@@ -240,11 +260,11 @@ class AI {
                 this.#lastMovedX = px;
                 this.#lastMovedY = py;
                 this.#lastMovedAtMs = now;
-            } else if (!this.character.isDragging && (now - this.#lastMovedAtMs >= 5000)) {
+            } else if (!this.character.isDragging && (now - this.#lastMovedAtMs >= maxStillMs)) {
                 this.#lastMovedAtMs = now;
                 this.#isSleeping = false;
                 this.timer.reset();
-                this.moveTowards(this.character.randomPoint);
+                this.moveToAnotherZone();
                 return;
             }
 
@@ -253,7 +273,7 @@ class AI {
                 || py < this.character.minPosY || py > this.character.maxPosY
             )) {
                 this.timer.reset();
-                this.moveTowards(this.character.randomPoint);
+                this.moveToAnotherZone();
                 return;
             }
         }
