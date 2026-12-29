@@ -275,6 +275,13 @@ Build up to **2 Pokémon Gyms** (`500G` each, `250G` demolish refund), assign up
 - **IDE-Camouflage Stealth View & Native 60 FPS Binary**: Plays in a discrete bottom-right card (`opacity: 0.38`, `0.92` on hover, `Ctrl+Alt+H` instant hide) without stealing editor focus—and when the optional **Native Arena Binary** is active, upgrades desktop Arena battles to **60 FPS transparent overlays** with elemental VFX and HP bars.
 - **Narrated Video**: [wPokemon v1.16.0 Gym & Native Arena Demo (MP4)](https://wpokemon.wisrovi.dev/media/wpokemon_v1_16_gym_marketing.mp4)
 
+## What's New in `v2.1.0`
+
+- **100% Transparent Living Boss & 12 `wpokemon.boss*` Settings**: Removed the Boss overlay background box and capsule circles; the Boss now patrols, turns, breathes, and pulses its aura directly over your desktop with configurable opacity, size (`32–128`), corner, species (`auto`/manual), name, speed, and HUD toggles.
+- **Monday Weekly Boss Rotation & LAN P2P Sync**: A new weekly Boss rotates every Monday (00:00 UTC) across 12 Bosses and syncs HP & Last Hit across teammates on the same LAN.
+- **Local QA & Pomodoro Boss Charge + Upstream-less Commit Tracking**: Local `pytest`, `pylint`, `pre-commit`, and Pomodoros directly charge `bossCharge`, and commits on local branches without a published `upstream` (even with `commitGold: 0`) now count reliably.
+- **El Sendero X11 Anti-Flicker & Dawn Stone**: Tuned El Sendero to `24 TPS` without vsync to eliminate terminal flicker, and renamed `Ice Stone` to **Dawn Stone** (preserving `ice_stone` save compatibility).
+
 ## What's New in `v2.0.0`
 
 - **3 Exclusive Combat Roles (`★` / `🛡` / `⚡`)**: Assign each Pokémon an exclusive role (`★` Gold Arena Leader, `🛡` Sky-Blue Gym Defender, or `⚡` Violet Boss Slayer Vanguard up to 3).
