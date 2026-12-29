@@ -294,6 +294,7 @@ export class Save {
     public gymHistory: GymBattleHistoryEntry[] = [];
     public goldExchange?: GoldExchangeState;
     public importedBackupIds?: string[];
+    public consumedMcpEventIds?: string[];
     public virtualFence: VirtualFenceRect | null = null;
     public decoration: Decoration[] = [];
     public layoutSlots: (GardenLayoutSlot | null)[] = [null, null, null];
