@@ -118,7 +118,7 @@ import { AntiBurnoutRestTracker, ArenaChargeTracker, GymChargeTracker, getArenaC
 import { QualityGatesObserver } from './quality-gates';
 import { SpriteCache } from './sprite-cache';
 import { registerExtendedTypes } from './elemental';
-import { buildUnlockedExtrasList, resolveExtendedUnlockOrSummon, sortExtendedCatalogByRarity, type ExtendedSpeciesEntry } from './extended-shop';
+import { buildUnlockedExtrasList, executeGoldToSpriteCoinExchange, getGoldExchangeQuote, resolveExtendedUnlockOrSummon, sortExtendedCatalogByRarity, type ExtendedSpeciesEntry } from './extended-shop';
 
 let config = vscode.workspace.getConfiguration('wpokemon');
 let webview: WebViewProvider;
@@ -270,11 +270,11 @@ function getRewardsConfig(): CodingRewardsConfig {
     const cfg = vscode.workspace.getConfiguration('wpokemon.rewards');
     return {
         enabled: cfg.get<boolean>('enabled', true),
-        saveGold: cfg.get<number>('saveGold', 2),
+        saveGold: cfg.get<number>('saveGold', 0),
         savesPerFriendship: cfg.get<number>('savesPerFriendship', 10),
         saveCooldownSeconds: cfg.get<number>('saveCooldownSeconds', 120),
-        commitGold: cfg.get<number>('commitGold', 100),
-        pushGold: cfg.get<number>('pushGold', 200),
+        commitGold: cfg.get<number>('commitGold', 0),
+        pushGold: cfg.get<number>('pushGold', 0),
         pushCandy: cfg.get<number>('pushCandy', 1),
         pushFriendship: cfg.get<number>('pushFriendship', 5),
     };
@@ -541,8 +541,6 @@ function evaluateAiMilestonesAndAutoDuel(): void {
     studyManager?.recordAiTokens(aiEval.estimatedTokens);
     if (aiEval.dailyCoinsReward > 0) {
         void extensionGlobalState.update('wpokemon.aiFocusDay', aiEval.todayKey);
-        saveManager.updateMoney(saveManager.save.money + aiEval.dailyCoinsReward);
-        webview.postMessage({ type: 'money', value: saveManager.save.money });
     }
     const cfg = vscode.workspace.getConfiguration('wpokemon');
     const tokenThreshold = Number(cfg.get<number>('autoDuelAiTokensThreshold', 50000));
@@ -595,8 +593,8 @@ function handleGitBranchSwitchDetected(branchName: string): void {
     const cfg = getRewardsConfig();
     const reward = rewardsTracker.onGitBranchSwitch(saveManager.save.pets.length, cfg);
     if (!reward) { return; }
-    applyReward(reward);
-    vscode.window.showInformationMessage(`🌿 Switched to branch '${branchName}'! +${reward.gold} gold.`);
+    applyReward({ ...reward, gold: 0 });
+    vscode.window.showInformationMessage(`🌿 Switched to branch '${branchName}'!`);
 }
 
 /** Grants the git-push reward and shows a toast naming the candy recipient. */
@@ -2904,8 +2902,6 @@ async function resolveIncomingRaid(raid: IncomingRaid): Promise<void> {
     if (defenderWon) {
         saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
         awardVictorySpriteCoins();
-        saveManager.updateMoney(saveManager.save.money + 35);
-        webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 35 });
     }
     saveManager.scheduleSave();
     webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
@@ -3010,8 +3006,6 @@ async function syncCloudTick(force = false): Promise<void> {
                 if (won) {
                     saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
                     awardVictorySpriteCoins();
-                    saveManager.updateMoney(saveManager.save.money + 40);
-                    webview.postMessage({ type: 'money', value: saveManager.save.money, reward: 40 });
                 }
                 saveManager.scheduleSave();
                 webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
@@ -3761,6 +3755,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     unequip_item: handleUnequipItem,
     request_extended_catalog: () => { sendExtendedCatalogSnapshot(); },
     unlock_or_summon_extended: (msg: any) => handleUnlockOrSummonExtended(msg),
+    exchange_gold_for_coin: () => handleExchangeGoldForCoin(),
     set_virtual_fence: (msg: any) => {
         if (!msg?.fence) {
             saveManager.save.virtualFence = null;
@@ -3788,7 +3783,18 @@ async function handleWebviewMessage(message: any): Promise<void> {
     if (!canEditGame() && (userActionTypes.has(msgType) || (msgType === 'force_raid' && typeof message?.targetId === 'string'))) {
         gameSession?.setFocused(true);
     }
-    if (!canEditGame() && msgType !== 'init' && msgType !== 'request_team_sync') {
+    const readOnlyAllowed = new Set([
+        'init',
+        'request_team_sync',
+        'request_pokedex',
+        'request_pokedex_silent',
+        'request_badges',
+        'request_trainer_card',
+        'request_extended_catalog',
+        'request_layouts',
+        'request_daily_deals',
+    ]);
+    if (!canEditGame() && !readOnlyAllowed.has(msgType)) {
         if (userActionTypes.has(msgType)) {
             void vscode.window.showInformationMessage('wPokemon is switching to this window — click again in a moment.');
         }
@@ -3912,6 +3918,7 @@ async function addPetCommand(): Promise<void> {
 function sendExtendedCatalogSnapshot(): void {
     if (!webview) { return; }
     const catalog = getExtendedCatalog();
+    const todayKey = new Date().toISOString().slice(0, 10);
     webview.postMessage({
         type: 'extended_catalog',
         species: catalog,
@@ -3919,7 +3926,38 @@ function sendExtendedCatalogSnapshot(): void {
         spriteCoins: saveManager.save.spriteCoins ?? 0,
         petCount: saveManager.save.pets.length,
         maxPokemon: saveManager.maxPokemon,
+        goldExchange: getGoldExchangeQuote(saveManager.save.goldExchange, todayKey),
     });
+}
+
+function handleExchangeGoldForCoin(): void {
+    if (!saveManager || !canEditGame()) { return; }
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const res = executeGoldToSpriteCoinExchange({
+        currentGold: saveManager.save.money,
+        currentSpriteCoins: saveManager.save.spriteCoins ?? 0,
+        state: saveManager.save.goldExchange,
+        todayKey,
+    });
+    if (!res.ok) {
+        const msg = res.reason === 'daily_limit'
+            ? `Daily Gold → 💎 limit reached (${res.quote.dailyLimit}/day). Come back tomorrow!`
+            : `Need ${res.quote.finalPrice.toLocaleString()}G to exchange for 1 💎 Sprite Coin!`;
+        webview?.postMessage({ type: 'show_message', text: msg });
+        return;
+    }
+    saveManager.save.goldExchange = res.nextState;
+    saveManager.save.spriteCoins = res.newSpriteCoins;
+    saveManager.updateMoney(res.newGold);
+    saveManager.saveGame();
+    webview?.postMessage({ type: 'money', value: saveManager.save.money, reward: -res.spentGold });
+    webview?.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+    const discTag = res.quote.discountRemaining > 0 ? ` (-80% Newcomer: ${res.quote.discountRemaining} left)` : '';
+    webview?.postMessage({
+        type: 'show_message',
+        text: `💱 Exchanged ${res.spentGold.toLocaleString()}G → +1 💎 Sprite Coin! (${res.nextState.dailyCount}/${res.quote.dailyLimit} today)${discTag}`,
+    });
+    sendExtendedCatalogSnapshot();
 }
 
 async function executeExtendedUnlockOrSummon(specieName: string, customName?: string): Promise<boolean> {
@@ -4698,21 +4736,15 @@ export function activate(context: vscode.ExtensionContext): void {
                 defenderLevelUp = xpRes.leveledUp;
                 defenderNewLevel = xpRes.newLevel;
             }
-            const RAID_WAGER_COINS = 500;
-            const winnerReward = RAID_WAGER_COINS + combat.underdogBonus;
             const battleDurationMs = getArenaBattleDurationMs();
             let defenderSpriteCoins = 0;
             if (combat.defenderWon) {
                 arenaWinStreak++;
                 saveManager.save.defenseMedals = (saveManager.save.defenseMedals ?? 0) + 1;
                 defenderSpriteCoins = awardVictorySpriteCoins(0, false);
-                saveManager.updateMoney(saveManager.save.money + winnerReward);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: winnerReward });
             } else {
                 arenaWinStreak = 0;
                 defenderSpriteCoins = awardDefeatSpriteCoins(false);
-                saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
             saveManager.scheduleSave();
             webview.postMessage({ type: 'pokedex_silent', pets: saveManager.save.pets });
@@ -4722,8 +4754,8 @@ export function activate(context: vscode.ExtensionContext): void {
             const defFormMatch = findPokemonForm(defenderSpecie);
             const defConsolation = defenderSpriteCoins > 0 ? ` · +${defenderSpriteCoins} 💎` : '';
             const summary = combat.defenderWon
-                ? `🏆 ${defenderName} defeated ${raid.attackerName}'s ${raid.raiderName} (+${winnerReward}$ · +${defenderSpriteCoins} 💎)!`
-                : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName} (-${RAID_WAGER_COINS}$${defConsolation})!`;
+                ? `🏆 ${defenderName} defeated ${raid.attackerName}'s ${raid.raiderName} (+${defenderSpriteCoins} 💎)!`
+                : `⚔ ${raid.attackerName}'s ${raid.raiderName} defeated ${defenderName}${defConsolation}!`;
 
             showActiveDuelControls(battleDurationMs);
             void routeDuel({
@@ -4751,7 +4783,7 @@ export function activate(context: vscode.ExtensionContext): void {
                     defenderEffectiveness: combat.defenderEffectiveness,
                     rounds: combat.rounds,
                     weather: combat.weather,
-                    wagerCoins: winnerReward,
+                    wagerCoins: 0,
                     defenderCodingBuff,
                     defenderStreak: arenaWinStreak,
                     summary,
@@ -4774,7 +4806,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 defenderSpecie,
                 defenderSprite: defNorm.sprite ?? defFormMatch?.sprite ?? defenderSpecie.toLowerCase().replaceAll(' ', '_'),
                 defenderSpriteSize: defNorm.spriteSize ?? defFormMatch?.spriteSize ?? 32,
-                wagerCoins: winnerReward,
+                wagerCoins: 0,
                 winnerSpriteCoins: defenderSpriteCoins,
                 combat,
                 summary,
@@ -4792,25 +4824,19 @@ export function activate(context: vscode.ExtensionContext): void {
                 leveledUp = xpRes.leveledUp;
                 newLevel = xpRes.newLevel;
             }
-            const RAID_WAGER_COINS = 500;
-            const authoritativeWager = Math.max(RAID_WAGER_COINS, outcome.wagerCoins ?? (RAID_WAGER_COINS + (outcome.combat?.underdogBonus ?? 0)));
             let attackerSpriteCoins = 0;
             if (won) {
                 arenaWinStreak++;
                 saveManager.save.raidStars = (saveManager.save.raidStars ?? 0) + 1;
                 attackerSpriteCoins = awardVictorySpriteCoins(0, false);
-                saveManager.updateMoney(saveManager.save.money + authoritativeWager);
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: authoritativeWager });
             } else {
                 arenaWinStreak = 0;
                 attackerSpriteCoins = awardDefeatSpriteCoins(false);
-                saveManager.updateMoney(Math.max(0, saveManager.save.money - RAID_WAGER_COINS));
-                webview.postMessage({ type: 'money', value: saveManager.save.money, reward: -RAID_WAGER_COINS });
             }
             const loserConsolation = !won && attackerSpriteCoins > 0 ? ` · +${attackerSpriteCoins} 💎` : '';
             const receiptSummary = won
-                ? `🏆 Won vs ${outcome.defenderName}! +${authoritativeWager}$ · +${attackerSpriteCoins} 💎 Sprite Coins`
-                : `⚔ Lost vs ${outcome.defenderName} (-${RAID_WAGER_COINS}$${loserConsolation}${outcome.winnerSpriteCoins ? ` · Winner +${outcome.winnerSpriteCoins} 💎` : ''})`;
+                ? `🏆 Won vs ${outcome.defenderName}! +${attackerSpriteCoins} 💎 Sprite Coins`
+                : `⚔ Lost vs ${outcome.defenderName}${loserConsolation}${outcome.winnerSpriteCoins ? ` · Winner +${outcome.winnerSpriteCoins} 💎` : ''}`;
             if (outcome.combat && !notifiedResolvedRaidIds.has(`duel:${outcome.raidId}`) && raiderPet) {
                 trackBoundedId(notifiedResolvedRaidIds, `duel:${outcome.raidId}`);
                 const atkNorm = normalizePet(raiderPet);
@@ -4841,7 +4867,7 @@ export function activate(context: vscode.ExtensionContext): void {
                         defenderEffectiveness: outcome.combat.defenderEffectiveness,
                         rounds: outcome.combat.rounds,
                         weather: outcome.combat.weather,
-                        wagerCoins: authoritativeWager,
+                        wagerCoins: 0,
                         attackerStreak: arenaWinStreak,
                         summary: receiptSummary,
                     },
@@ -5275,10 +5301,10 @@ export function activate(context: vscode.ExtensionContext): void {
             chargeArenaAndMaybeDuel('task');
             const reward = rewardsTracker.onTaskSuccess(saveManager.save.pets.length, getRewardsConfig());
             if (reward) {
-                applyReward(reward);
+                applyReward({ ...reward, gold: 0 });
                 cloudSync?.queueActivity({ testsPassed: 1 });
                 if (!isInFlowNow) {
-                    webview.postMessage({ type: 'show_message', text: `✅ Task passed! +${reward.gold}$` });
+                    webview.postMessage({ type: 'show_message', text: '✅ Task passed! (+Arena Charge)' });
                 }
             }
         })] : []),
@@ -5328,9 +5354,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (reward) {
                     studyManager?.recordErrorCleared();
                     chargeArenaAndMaybeDuel('errors');
-                    applyReward(reward);
+                    applyReward({ ...reward, gold: 0 });
                     cloudSync?.queueActivity({ bugFixes: 1 });
-                    webview.postMessage({ type: 'show_message', text: `✨ All errors fixed! +${reward.gold}$` });
+                    webview.postMessage({ type: 'show_message', text: '✨ All errors fixed! (+Arena Charge)' });
                 }
             });
         })()] : []),
