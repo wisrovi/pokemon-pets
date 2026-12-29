@@ -291,6 +291,14 @@ You **do not** need 200 commits to battle. Every coding and quality action passi
 | **✨ `Shiny`** *(base/common/uncommon/rare)* | `+0.12x` extra | `+0.20x` extra | `+5%` extra | **`+2` 💎** extra | **`+1` 💎** *(50%)* | `-5` charge |
 | **👑 `Epic Shiny Legendary`** | **`1.60x`** | **`2.25x`** | **`+15%`** | **`+8` 💎** | **`+2` 💎** | **`90`** |
 
+## What's New in `v1.15.4`
+
+- **Classic 2D Canvas Always Active (`eco`):** Removed the 2.5D WebGL2 parallax overlay (`PixiStage`) so the garden always renders in the crisp, original 2D Canvas view with zero risk of hiding or altering existing farms.
+
+## What's New in `v1.15.3`
+
+- **Virtual Fence Crash Fix:** Fixed `TypeError: Navigation.collides is not a function` in `runtime.js` (now uses `Navigation.collidesAt`), restoring pet spawning, AI roaming, and rendering when a Virtual Fence is active.
+
 ## What's New in `v1.15.2`
 
 - **Native Desktop Arena Crisp Slicing & Shiny:** Ported alpha-boundary column detection (`detectWalkSheetCols`), aspect-preserving `FilterNearest` scaling, and `attackerShiny`/`defenderShiny` forwarding to `arena-native` and Farm fallback duels.
