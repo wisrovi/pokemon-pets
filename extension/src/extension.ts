@@ -3362,7 +3362,47 @@ async function syncDesktopCompanion(): Promise<void> {
         speed: Math.max(0.4, Math.min(3.0, Number(cfg.get<number>('desktopCompanionSpeed', 1.2)))),
         cursorGhostPx: Math.max(0, Math.min(150, Math.round(Number(cfg.get<number>('desktopCompanionCursorGhostPx', 60))))),
         stealthDoor: 'none',
+        deepWork: Boolean(leader && (leader.friendship ?? 0) >= 120),
+        hasCodeErrors: vscode.languages.getDiagnostics().some(([, diags]) => diags.some(d => d.severity === vscode.DiagnosticSeverity.Error)),
+        friends: (lanP2P?.getActivePeers?.() ?? [])
+            .filter(p => Boolean(p.raider?.specie))
+            .slice(0, 6)
+            .map(p => ({ name: p.displayName || p.trainerId, specie: String(p.raider?.specie || 'pikachu').toLowerCase() })),
     });
+}
+
+async function pollTrailEventsFromNative(): Promise<void> {
+    if (!canEditGame()) { return; }
+    const nativeUrl = getNativeArenaUrl();
+    if (!nativeUrl) { return; }
+    try {
+        const res = await fetch(`${nativeUrl.replace(/\/+$/, '')}/companion/events`);
+        if (!res.ok) { return; }
+        const data = await res.json() as { events?: Array<{ kind?: string; detail?: string; goldDelta?: number; xpDelta?: number }> };
+        const events = Array.isArray(data?.events) ? data.events : [];
+        if (events.length === 0) { return; }
+        let goldGain = 0;
+        let xpGain = 0;
+        for (const ev of events) {
+            goldGain += Math.min(25, Math.max(0, Math.floor(Number(ev.goldDelta) || 0)));
+            xpGain += Math.min(20, Math.max(0, Math.floor(Number(ev.xpDelta) || 0)));
+        }
+        if (goldGain > 0) {
+            saveManager.updateMoney(saveManager.save.money + goldGain);
+            webview.postMessage({ type: 'money', value: saveManager.save.money });
+        }
+        const leader = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+        if (leader && xpGain > 0) {
+            grantPetXpWithItem(leader, xpGain);
+        }
+        const lastDetail = events[events.length - 1]?.detail;
+        if (lastDetail) {
+            webview.postMessage({ type: 'show_message', text: `🐾 ${lastDetail}` });
+        }
+        saveManager.scheduleSave();
+    } catch {
+        // Native server not running
+    }
 }
 
 function syncFromMcpBridge(): void {
@@ -3807,6 +3847,19 @@ function handleUpgradeHouse(message: any): void {
     webview.postMessage({ type: 'show_message', text: `${house.ownerName}'s house upgraded to Lv.${house.level}! (+5 ♥)` });
 }
 
+function handleEquipItemDirect(message: any): void {
+    const petIndex = message.petIndex;
+    const itemId = typeof message.itemId === 'string' ? message.itemId : '';
+    const consumable = ConsumablesMap.get(itemId);
+    if (!consumable || (consumable.category !== 'stone' && consumable.category !== 'held')) { return; }
+    const currentCount = saveManager.save.inventory[consumable.id] ?? 0;
+    if (currentCount <= 0) {
+        webview.postMessage({ type: 'show_message', text: `You don't own any ${consumable.name}!` });
+        return;
+    }
+    handleUseStone(consumable, petIndex, currentCount);
+}
+
 function handleUnequipItem(message: any): void {
     if (!isValidIndex(message.index) || message.index >= saveManager.save.pets.length) { return; }
     const uPet = saveManager.save.pets[message.index];
@@ -3925,6 +3978,7 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
     request_trainer_card: () => handleRequestTrainerCard(),
     claim_calendar_day: handleClaimCalendarDay,
     unequip_item: handleUnequipItem,
+    equip_item_direct: handleEquipItemDirect,
     request_extended_catalog: () => { sendExtendedCatalogSnapshot(); },
     unlock_or_summon_extended: (msg: any) => handleUnlockOrSummonExtended(msg),
     exchange_gold_for_coin: () => handleExchangeGoldForCoin(),
@@ -5293,6 +5347,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const nativeArenaPollTimer = setInterval(() => {
         if (typeof webview?.isWebviewVisible === 'function' && webview.isWebviewVisible()) { refreshNativeArenaStatus(); }
         syncFromMcpBridge();
+        void pollTrailEventsFromNative();
     }, 15_000);
     if (!studyManager) {
         void triggerNativeArenaAutoStart();
