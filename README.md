@@ -306,6 +306,12 @@ Build up to **2 Pokémon Gyms** (`500G` each, `250G` demolish refund), assign up
 - **IDE-Camouflage Stealth View & Native 60 FPS Binary**: Plays in a discrete bottom-right card (`opacity: 0.38`, `0.92` on hover, `Ctrl+Alt+H` instant hide) without stealing editor focus—and when the optional **Native Arena Binary** is active, upgrades desktop Arena battles to **60 FPS transparent overlays** with elemental VFX and HP bars.
 - **Narrated Video**: [wPokemon v1.16.0 Gym & Native Arena Demo (MP4)](https://wpokemon.wisrovi.dev/media/wpokemon_v1_16_gym_marketing.mp4)
 
+## What's New in `v1.16.2`
+
+- **Pokédex & Read-Only Window Fix**: Pokédex, Badges, Trainer Card, Layouts, and Extended Shop now open and display data cleanly even in secondary (`readOnly`) VS Code windows.
+- **Two-Currency Economy Rebalance (Zero Double-Dipping)**: Coding events that charge the Arena/Gym battery (`save`, `commit`, `push`, `task`, `errors`, `ai`, `pylint`, `coverage`, `pre-commit`, `clean_refactor`) and 1v1 Arena duels now award **`0G`** (focusing strictly on **Arena/Gym Charge → `💎 Sprite Coins`**), while Gold (`G`) comes from **farm berry harvesting, daily streaks, Wild Meowth, NPC Gyms (`10G × level`), and Gym PvP loot**.
+- **Tiered Gold → Sprite Coin Exchange (Extended Shop)**: Exchange excess Gold for up to **5 `💎 Sprite Coins` per day** (`10K / 25K / 50K / 100K / 150K` Gold), with an **80% newcomer discount** (`2K / 5K / 10K`) on your first **3** lifetime exchanges.
+
 ## What's New in `v1.16.0`
 
 - **Stealth Passive Gym PvP League (LAN P2P)**:
