@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+	"wpokemon-arena/types"
 )
 
 func TestCompanionUpdateEndpoint(t *testing.T) {
@@ -29,5 +31,16 @@ func TestCompanionUpdateEndpoint(t *testing.T) {
 	}
 	if srv.companion == nil || srv.companion.Opacity != 0.25 || srv.companion.CursorGhostPx != 60 {
 		t.Fatalf("expected default stealth opacity=0.25 and cursorGhostPx=60, got %+v", srv.companion)
+	}
+}
+
+func TestStopStaleOverlaysIfIdle(t *testing.T) {
+	srv := &ArenaServer{
+		lastClientActivity: time.Now().Add(-5 * time.Minute),
+		companion:          &types.EdgeCompanionPayload{Enabled: true, PetName: "Pikachu", Specie: "pikachu"},
+	}
+	_ = srv.stopStaleOverlaysIfIdle(3 * time.Minute)
+	if srv.companion.Enabled {
+		t.Fatalf("expected companion.Enabled to become false when client activity is stale")
 	}
 }
