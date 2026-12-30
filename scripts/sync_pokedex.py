@@ -123,12 +123,12 @@ def download_missing_starters() -> int:
 
 def compute_rarity(is_legendary: bool, is_mythical: bool, capture_rate: int) -> Tuple[str, int]:
     if is_legendary or is_mythical:
-        return "legendary", 80
+        return "legendary", 200
     if capture_rate <= 45:
-        return "rare", 40
+        return "rare", 100
     if capture_rate <= 120:
-        return "uncommon", 20
-    return "common", 10
+        return "uncommon", 50
+    return "common", 25
 
 
 def format_name(identifier: str) -> str:
