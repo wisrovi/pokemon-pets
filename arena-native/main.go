@@ -41,10 +41,40 @@ type ArenaServer struct {
 	duelActive       bool
 	duelGen          uint64
 	companionGen     uint64
-	duelsReceived    int
-	lastSummary      string
-	lastOverlayError string
-	onShutdown       func()
+	duelsReceived      int
+	lastSummary        string
+	lastOverlayError   string
+	lastClientActivity time.Time
+	onShutdown         func()
+}
+
+func (a *ArenaServer) touchClientActivity() {
+	a.mu.Lock()
+	a.lastClientActivity = time.Now()
+	a.mu.Unlock()
+}
+
+func (a *ArenaServer) stopStaleOverlaysIfIdle(maxIdle time.Duration) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.lastClientActivity.IsZero() || time.Since(a.lastClientActivity) <= maxIdle {
+		return false
+	}
+	stopped := false
+	if a.companionCmd != nil && a.companionCmd.Process != nil {
+		_ = a.companionCmd.Process.Kill()
+		a.companionCmd = nil
+		stopped = true
+	}
+	if a.companion != nil && a.companion.Enabled {
+		a.companion.Enabled = false
+	}
+	if a.bossCmd != nil && a.bossCmd.Process != nil {
+		_ = a.bossCmd.Process.Kill()
+		a.bossCmd = nil
+		stopped = true
+	}
+	return stopped
 }
 
 func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +83,7 @@ func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mu.Lock()
+	a.lastClientActivity = time.Now()
 	companionAlive := a.companionCmd != nil && a.companionCmd.Process != nil && a.companionCmd.ProcessState == nil
 	lastErr := a.lastOverlayError
 	a.mu.Unlock()
@@ -350,6 +381,7 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		payload.Edge = "bottom"
 	}
 	a.mu.Lock()
+	a.lastClientActivity = time.Now()
 	if payload.EventsUrl == "" && a.port > 0 {
 		payload.EventsUrl = fmt.Sprintf("http://127.0.0.1:%d/companion/event", a.port)
 	}
@@ -411,6 +443,7 @@ func (a *ArenaServer) handleCompanionEventsList(w http.ResponseWriter, r *http.R
 		return
 	}
 	a.mu.Lock()
+	a.lastClientActivity = time.Now()
 	events := append([]types.TrailEvent(nil), a.trailEvents...)
 	a.trailEvents = nil
 	a.mu.Unlock()
@@ -486,9 +519,16 @@ func main() {
 			*port = p
 		}
 	}
-	srv := &ArenaServer{port: *port}
+	srv := &ArenaServer{port: *port, lastClientActivity: time.Now()}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	httpSrv := &http.Server{Addr: addr, Handler: newMux(srv)}
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			srv.stopStaleOverlaysIfIdle(3 * time.Minute)
+		}
+	}()
 	srv.onShutdown = func() {
 		srv.shutdown()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
