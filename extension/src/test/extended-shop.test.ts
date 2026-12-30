@@ -20,7 +20,7 @@ const SAMPLE_CATALOG: ExtendedSpeciesEntry[] = [
         name: 'Psyduck',
         generation: 1,
         rarityTier: 'uncommon',
-        spriteCoinCost: 20,
+        spriteCoinCost: 50,
         types: ['water'],
         forms: [{ id: 54, pmdId: '0054', name: 'Psyduck', sprite: 'psyduck', spriteSize: 32, candyCost: 0 }],
     },
@@ -29,7 +29,7 @@ const SAMPLE_CATALOG: ExtendedSpeciesEntry[] = [
         name: 'Rayquaza',
         generation: 3,
         rarityTier: 'legendary',
-        spriteCoinCost: 80,
+        spriteCoinCost: 200,
         types: ['dragon', 'flying'],
         forms: [{ id: 384, pmdId: '0384', name: 'Rayquaza', sprite: 'rayquaza', spriteSize: 48, candyCost: 0 }],
     },
@@ -52,8 +52,8 @@ describe('extended-shop', () => {
 
         expect(res.ok).toBe(true);
         expect(res.newlyUnlocked).toBe(true);
-        expect(res.spentCoins).toBe(20);
-        expect(res.newSpriteCoins).toBe(481);
+        expect(res.spentCoins).toBe(50);
+        expect(res.newSpriteCoins).toBe(451);
         expect(res.pet?.specie).toBe('Psyduck');
         expect(res.pet?.sprite).toBe('psyduck');
         expect(res.pet?.spriteSize).toBe(32);
@@ -139,10 +139,10 @@ describe('extended-shop', () => {
      */
     it('sorts extended catalog by rarity tier ascending then id', () => {
         const mixed: ExtendedSpeciesEntry[] = [
-            { ...SAMPLE_CATALOG[1], id: 384, name: 'Rayquaza', rarityTier: 'legendary', spriteCoinCost: 80 },
-            { ...SAMPLE_CATALOG[0], id: 10, name: 'Caterpie', rarityTier: 'rare', spriteCoinCost: 40 },
-            { ...SAMPLE_CATALOG[0], id: 19, name: 'Rattata', rarityTier: 'common', spriteCoinCost: 10 },
-            { ...SAMPLE_CATALOG[0], id: 21, name: 'Spearow', rarityTier: 'uncommon', spriteCoinCost: 20 },
+            { ...SAMPLE_CATALOG[1], id: 384, name: 'Rayquaza', rarityTier: 'legendary', spriteCoinCost: 200 },
+            { ...SAMPLE_CATALOG[0], id: 10, name: 'Caterpie', rarityTier: 'rare', spriteCoinCost: 100 },
+            { ...SAMPLE_CATALOG[0], id: 19, name: 'Rattata', rarityTier: 'common', spriteCoinCost: 25 },
+            { ...SAMPLE_CATALOG[0], id: 21, name: 'Spearow', rarityTier: 'uncommon', spriteCoinCost: 50 },
         ];
         const sorted = sortExtendedCatalogByRarity(mixed);
         expect(sorted.map(s => s.rarityTier)).toEqual(['common', 'uncommon', 'rare', 'legendary']);
