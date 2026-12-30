@@ -5,7 +5,35 @@ import * as https from 'node:https';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-export const NATIVE_ARENA_EXPECTED_VERSION = '2.1.3';
+export const NATIVE_ARENA_EXPECTED_VERSION = '2.2.0';
+
+let cachedCloudflareArenaVersion: { version?: string; fetchedAt: number } = { fetchedAt: 0 };
+
+/**
+ * Fetches the latest published Native Arena binary version from Cloudflare Worker `/health`
+ * with a 10-minute in-memory cache so the Smart LED can detect updates immediately.
+ */
+export async function fetchCloudflareArenaVersion(
+    workerBaseUrl = 'https://wpokemon-team-worker.wisrovi-rodriguez.workers.dev',
+    timeoutMs = 1500,
+): Promise<string | undefined> {
+    const now = Date.now();
+    if (cachedCloudflareArenaVersion.fetchedAt > 0 && now - cachedCloudflareArenaVersion.fetchedAt < 10 * 60_000) {
+        return cachedCloudflareArenaVersion.version;
+    }
+    try {
+        const res = await fetch(`${workerBaseUrl.replace(/\/+$/, '')}/health`, {
+            signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!res.ok) { return cachedCloudflareArenaVersion.version; }
+        const data = await res.json() as { arenaVersion?: string };
+        const ver = typeof data?.arenaVersion === 'string' && data.arenaVersion ? data.arenaVersion : undefined;
+        cachedCloudflareArenaVersion = { version: ver, fetchedAt: now };
+        return ver;
+    } catch {
+        return cachedCloudflareArenaVersion.version;
+    }
+}
 
 export interface NativeArenaInstallInfo {
     binaryName: string;
@@ -463,6 +491,7 @@ export async function sendNativeCompanionUpdate(
         deepWork?: boolean;
         typingActive?: boolean;
         hasCodeErrors?: boolean;
+        aura?: string;
         friends?: Array<{ name: string; specie: string }>;
     },
 ): Promise<boolean> {
