@@ -16,7 +16,7 @@ export interface WorkerEnv {
     STUDY_ADMIN_KEY?: string;
 }
 
-export const LATEST_ARENA_VERSION = '2.2.0';
+export const LATEST_ARENA_VERSION = '2.2.1';
 
 const BOSS_ROSTER = [
     { specie: 'mewtwo', name: 'Mewtwo Shadow', maxHp: 500 },
