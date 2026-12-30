@@ -94,11 +94,14 @@ type companionGame struct {
 	frame       int
 	jumpTimer   int
 	jumpDur     int
-	pauseFrames int
-	eatCooldown int
-	eatingIdx   int
-	perchFrames int
-	bushCount   int
+	pauseFrames        int
+	eatCooldown        int
+	eatingIdx          int
+	perchFrames        int
+	idleFrames         int
+	sleeping           bool
+	errorReactCooldown int
+	bushCount          int
 	props       []edgeProp
 	footprints  []trailFootprint
 	butterfly   trailButterfly
@@ -113,6 +116,7 @@ type companionGame struct {
 	bubbleCol   color.RGBA
 	face        *text.GoTextFace
 	frames      [4][]*ebiten.Image
+	prevFocus   uintptr
 }
 
 var companionPhrases = []string{"Focus!", "Nice code!", "Keep going!", "Ready!", "Hi!"}
@@ -313,11 +317,17 @@ func (g *companionGame) currentJumpOffsetY() float64 {
 
 func (g *companionGame) Update() error {
 	g.frame++
+	if g.frame == 1 || g.frame == 2 || g.frame == 4 {
+		enforceNoFocus(g.prevFocus, "wPokemon El Sendero")
+	}
 	if g.bubbleTimer > 0 {
 		g.bubbleTimer--
 	}
 	if g.jumpTimer > 0 {
 		g.jumpTimer--
+	}
+	if g.errorReactCooldown > 0 {
+		g.errorReactCooldown--
 	}
 
 	// Fade footprints
@@ -391,7 +401,32 @@ func (g *companionGame) Update() error {
 
 	// Active berry-bush eating (1 berry every 3-8s)
 	if g.eatingIdx >= 0 && g.eatingIdx < len(g.props) && g.props[g.eatingIdx].kind == propBerryBush {
+		g.idleFrames = 0
+		g.sleeping = false
 		return g.updateBerryEating()
+	}
+
+	// Idle sleep ("Zzz") when inactive for ~75s; wakes immediately on typing or events
+	if g.comp.TypingActive {
+		g.idleFrames = 0
+		g.sleeping = false
+	} else {
+		g.idleFrames++
+		if g.idleFrames >= 1800 {
+			g.sleeping = true
+			g.facing = dirDown
+			g.flipLeft = false
+			if g.bubbleTimer == 0 && (g.frame%160 == 0) {
+				g.setBubble("Zzz", color.RGBA{148, 163, 184, 255}, 90)
+			}
+			return nil
+		}
+	}
+
+	// Subtle coding-error reaction (rate-limited ~60s)
+	if g.comp.HasCodeErrors && g.errorReactCooldown == 0 && g.bubbleTimer == 0 && rand.Intn(480) == 0 {
+		g.setBubble("Check!", color.RGBA{248, 113, 113, 255}, 90)
+		g.errorReactCooldown = 1440
 	}
 
 	// Regular 2D wandering with random waypoints
@@ -794,7 +829,14 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	}
 
 	if g.friend.active {
-		g.drawSprite(screen, g.friend.frames, g.friend.x, g.friend.y, 0, dirDown, false, !g.friend.leaving && g.friend.greetFrames == 240, alpha)
+		friendW := g.drawSprite(screen, g.friend.frames, g.friend.x, g.friend.y, 0, dirDown, false, !g.friend.leaving && g.friend.greetFrames == 240, alpha)
+		g.drawVisitorNameplate(screen, g.friend.name, g.friend.x, g.friend.y, friendW, alpha)
+		if g.friend.gifted {
+			gx := float32((g.x+g.friend.x)*0.5 + friendW*0.5)
+			gy := float32(g.y+float64(g.comp.Size)*0.65) - float32(math.Abs(math.Sin(float64(g.frame)*0.22))*4.0)
+			vector.DrawFilledCircle(screen, gx, gy, 3.2, rgbaAlpha(250, 204, 21, alpha), false)
+			vector.StrokeCircle(screen, gx, gy, 4.6, 1.0, rgbaAlpha(254, 240, 138, alpha*0.8), true)
+		}
 	}
 	if g.npc.active {
 		g.drawSprite(screen, g.npc.frames, g.npc.x, g.npc.y, 0, dirRight, g.npc.x > g.x, g.npc.fleeing, alpha)
@@ -803,7 +845,7 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		}
 	}
 
-	moving := g.pauseFrames == 0 && g.perchFrames == 0 && g.eatingIdx < 0 && !g.friend.active
+	moving := !g.sleeping && g.pauseFrames == 0 && g.perchFrames == 0 && g.eatingIdx < 0 && !g.friend.active
 	targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
 
 	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
@@ -831,6 +873,33 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
 		text.Draw(screen, g.bubbleText, g.face, txtOp)
 	}
+}
+
+func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, x, y, spriteW float64, alpha float32) {
+	if name == "" || g.face == nil {
+		return
+	}
+	tw, _ := text.Measure(name, g.face, 0)
+	bw := float32(tw) + 14
+	bh := float32(15)
+	bx := float32(x+spriteW*0.5) - bw/2
+	if bx < 4 {
+		bx = 4
+	}
+	if bx+bw > float32(g.scrW-4) {
+		bx = float32(g.scrW) - bw - 4
+	}
+	by := float32(y) - bh - 4
+	if by < 2 {
+		by = 2
+	}
+	bg := rgbaAlpha(15, 23, 42, alpha*0.88)
+	border := rgbaAlpha(56, 189, 248, alpha)
+	drawRoundedPill(screen, bx, by, bw, bh, bg, border, 0, 0, false)
+	txtOp := &text.DrawOptions{}
+	txtOp.GeoM.Translate(float64(bx+7), float64(by+2))
+	txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
+	text.Draw(screen, name, g.face, txtOp)
 }
 
 func (g *companionGame) Layout(_, _ int) (int, int) {
@@ -868,6 +937,8 @@ func runCompanionMode() error {
 	}
 
 	game := newCompanionGame(comp, sw, barH)
+	game.prevFocus = capturePrevFocus()
+	applyOverlayWindowIcon()
 	ebiten.SetTPS(24)
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetWindowSize(sw, barH)
