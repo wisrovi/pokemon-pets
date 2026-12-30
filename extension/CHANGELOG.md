@@ -1,5 +1,12 @@
 # Change Log
 
+## [v2.1.2] - Visitor Nameplates, Taskbar Hiding, Overlay Diagnostics & Idle Sleep
+
+- **Permanent Visitor Nameplates in El Sendero**: Visiting teammates' Pokémon in El Sendero now display a dedicated sky-cyan nameplate above their sprite for their entire visit (plus a golden gift sparkle when awarding `+10G`).
+- **Custom Overlay Icon, `WM_CLASS` & Linux Taskbar Hiding**: Embedded the wPokemon window icon (`ebiten.SetWindowIcon`), set X11 `WM_CLASS` (`wpokemon`) so docks never show `Ebitengine-Application` or a generic gear icon, and enforced EWMH `_NET_WM_STATE_SKIP_TASKBAR` + `_NET_WM_STATE_SKIP_PAGER`.
+- **Overlay Launch Reliability & Diagnostics**: Extracted `embed_overlay.bin` alongside the main binary (`~/.wpokemon/bin/`) before falling back to `/tmp` (fixing `noexec /tmp` failures on Linux), captured overlay `stderr` into `/health` (`companionAlive`, `lastOverlayError`), and added `wPokemon: Check Native Overlay (Diagnostics)`.
+- **Idle Sleep & Coding Reactions**: El Sendero companions now rest with `Zzz` after ~75s of inactivity (waking immediately on typing) and show subtle `Check!` reactions when code errors are detected.
+
 ## [v2.1.0] - Living Transparent Boss, Monday LAN Sync, Commit Tracking Fix & X11 Anti-Flicker
 
 - **Living 100% Transparent Boss Overlay (`arena-native`)**: Removed the dark box/border and capsule end-circles from the Boss Hover-to-Inspect overlay; the Boss now patrols, turns (`dirLeft`/`dirRight`/`dirDown`), breathes, and pulses an aura in battle directly over your transparent desktop.
