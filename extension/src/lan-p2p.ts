@@ -130,6 +130,20 @@ export type LanRaidOutcome = {
     combat?: any;
 };
 
+export type LanTrailVisitRequest = {
+    requesterInstanceId: string;
+    requesterId: string;
+    requesterName: string;
+    durationMs: number;
+};
+
+export type LanTrailVisitResponse = {
+    accepted: boolean;
+    friendName?: string;
+    friendSpecie?: string;
+    friendSprite?: string;
+};
+
 export type LanIdentityProvider = () => {
     teamCode: string;
     trainerId: string;
@@ -171,6 +185,32 @@ export class LanP2PService {
     private readonly hubBosses = new Map<string, LanBossState>();
     private syncedBoss?: LanBossState;
     private readonly peers = new Map<string, LanPeer>();
+    private onIncomingTrailVisit?: (req: LanTrailVisitRequest) => Promise<LanTrailVisitResponse>;
+
+    public setTrailVisitHandler(handler: (req: LanTrailVisitRequest) => Promise<LanTrailVisitResponse>): void {
+        this.onIncomingTrailVisit = handler;
+    }
+
+    public async requestTrailVisit(targetNameOrId: string, durationMs = 12000): Promise<LanTrailVisitResponse> {
+        const key = targetNameOrId.trim().toLowerCase();
+        const target = this.getActivePeers().find(
+            p => p.displayName.toLowerCase() === key || p.trainerId.toLowerCase() === key || p.instanceId.toLowerCase() === key,
+        );
+        if (!target) { return { accepted: false }; }
+        const me = this.getIdentity();
+        const payload: LanTrailVisitRequest = {
+            requesterInstanceId: this.instanceId,
+            requesterId: me.trainerId,
+            requesterName: me.displayName,
+            durationMs,
+        };
+        try {
+            const resp = await this.postJson<LanTrailVisitResponse>(target.host, target.port, '/trail-visit', JSON.stringify(payload), 1200);
+            return resp ?? { accepted: false };
+        } catch {
+            return { accepted: false };
+        }
+    }
 
     constructor(
         private readonly getIdentity: LanIdentityProvider,
@@ -813,6 +853,25 @@ export class LanP2PService {
             } catch (err) {
                 res.writeHead(400, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ error: String(err) }));
+            }
+            return;
+        }
+        if (req.method === 'POST' && req.url === '/trail-visit') {
+            const chunks: Buffer[] = [];
+            for await (const c of req) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); }
+            try {
+                if (!this.onIncomingTrailVisit) {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ accepted: false }));
+                    return;
+                }
+                const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as LanTrailVisitRequest;
+                const reply = await this.onIncomingTrailVisit(payload);
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(reply));
+            } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ accepted: false }));
             }
             return;
         }
