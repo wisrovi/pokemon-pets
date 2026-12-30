@@ -8,6 +8,7 @@ export const MAX_CANDY_FED = 1000;
 
 export type PetNature = 'Energetic' | 'Lazy' | 'Curious' | 'Shy' | 'Builder';
 export const PET_NATURES: readonly PetNature[] = ['Energetic', 'Lazy', 'Curious', 'Shy', 'Builder'];
+export type PetAura = 'none' | 'gold' | 'flame' | 'starlight';
 
 export type Pet = {
     name: string;
@@ -40,6 +41,8 @@ export type Pet = {
     };
     /** Epoch timestamp until which this Pokémon has the Well-Rested night-house bonus. */
     restedUntilMs?: number;
+    /** Purely cosmetic visual aura in Garden and El Sendero (zero combat stat impact). */
+    aura?: PetAura;
 };
 
 /** Returns the effective level (0-100) from explicit XP level and candyFed. */
@@ -293,6 +296,9 @@ export class Save {
     public gymAutoAccept: boolean = false;
     public gymHistory: GymBattleHistoryEntry[] = [];
     public goldExchange?: GoldExchangeState;
+    public cashbackGoldSpent?: number = 0;
+    public prestigeLevel?: number = 0;
+    public autoHarvestCharges?: number = 0;
     public importedBackupIds?: string[];
     public consumedMcpEventIds?: string[];
     public virtualFence: VirtualFenceRect | null = null;
