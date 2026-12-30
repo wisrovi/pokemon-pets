@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+    applyPatronCashback,
     buildUnlockedExtrasList,
+    buyAutoHarvestPack,
+    buyCosmeticAura,
+    claimGoldenPrestige,
     executeGoldToSpriteCoinExchange,
     getGoldExchangeQuote,
+    openMysteryCapsule,
     resolveExtendedUnlockOrSummon,
     sortExtendedCatalogByRarity,
     type ExtendedSpeciesEntry,
 } from '../extended-shop';
+import { Save } from '../models';
 
 const SAMPLE_CATALOG: ExtendedSpeciesEntry[] = [
     {
@@ -185,5 +191,39 @@ describe('extended-shop', () => {
         expect(nextQuote.dailyCount).toBe(0);
         expect(nextQuote.discountRemaining).toBe(0);
         expect(nextQuote.finalPrice).toBe(10_000);
+    });
+
+    it('awards +1 Sprite Coin per 75,000 G spent via Patron Cashback and supports Mystery Capsules, Prestige, QoL & Auras', () => {
+        const save = new Save();
+        save.money = 700_000;
+        save.pets = [{ name: 'Pikachu', specie: 'pikachu', color: 'yellow' }];
+
+        const cb1 = applyPatronCashback(save, 50_000);
+        expect(cb1.coinsAwarded).toBe(0);
+        expect(cb1.newCashbackGoldSpent).toBe(50_000);
+
+        const cb2 = applyPatronCashback(save, 30_000);
+        expect(cb2.coinsAwarded).toBe(1);
+        expect(cb2.newCashbackGoldSpent).toBe(5_000);
+        expect(save.spriteCoins).toBe(1);
+
+        const cap = openMysteryCapsule(save, 'normal', 5, () => 0.1);
+        expect(cap.ok).toBe(true);
+        expect(cap.spentGold).toBe(25_000);
+        expect(cap.rewards.length).toBe(5);
+
+        const qol = buyAutoHarvestPack(save);
+        expect(qol.ok).toBe(true);
+        expect(qol.charges).toBe(100);
+
+        const aura = buyCosmeticAura(save, 0, 'starlight');
+        expect(aura.ok).toBe(true);
+        expect(save.pets[0].aura).toBe('starlight');
+
+        const prestige = claimGoldenPrestige(save, () => 0.2);
+        expect(prestige.ok).toBe(true);
+        expect(prestige.prestigeLevel).toBe(1);
+        expect(prestige.spriteCoinsAwarded).toBe(15);
+        expect(prestige.egg?.isShiny).toBe(true);
     });
 });
