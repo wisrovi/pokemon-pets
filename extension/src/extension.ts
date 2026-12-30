@@ -831,6 +831,7 @@ function initGame(): void {
     postGymChargeState();
     postBossRaidState();
     syncFromMcpBridge();
+    lanP2P?.broadcastBeacon();
     void syncDesktopCompanion();
 
     webview.postMessage({ type: 'init', uiFlags: getUiFlags(), preferences: getWebviewPreferences() });
@@ -1462,6 +1463,9 @@ function ensureUnifiedTick(): void {
             webview.isWebviewVisible() ? 60 : 0,
         );
         hadCodingActivityThisTick = false;
+
+        // Keep El Sendero friend/leader state synchronized with latest LAN peers
+        void syncDesktopCompanion();
 
         const focusPet = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
         if (flow.inFlow && focusPet) {
@@ -3520,6 +3524,7 @@ function handleToggleRaider(message: any): void {
     });
     postBossRaidState();
     syncFromMcpBridge();
+    lanP2P?.broadcastBeacon();
     void syncDesktopCompanion();
     webview.postMessage({
         type: 'show_message',
@@ -6070,6 +6075,17 @@ export function activate(context: vscode.ExtensionContext): void {
             sendExtendedCatalogSnapshot();
             webview.postMessage({ type: 'open_extended_shop' });
         }),
+        vscode.commands.registerCommand('wpokemon.uninstallNativeArena', async () => {
+            const nativeUrl = getNativeArenaUrl();
+            if (nativeUrl) {
+                await fetch(`${nativeUrl.replace(/\/+$/, '')}/shutdown`, { method: 'POST', signal: AbortSignal.timeout(800) }).catch(() => {});
+            }
+            const installDir = path.dirname(getNativeArenaInstallInfo().binaryPath);
+            if (fs.existsSync(installDir)) {
+                await fs.promises.rm(installDir, { recursive: true, force: true }).catch(() => {});
+            }
+            vscode.window.showInformationMessage('wPokemon Native Arena daemon stopped and binary removed.');
+        }),
         vscode.commands.registerCommand('wpokemon.configureKeybindings', () =>
             vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'wpokemon')
         ),
@@ -6213,6 +6229,10 @@ export async function deactivate(): Promise<void> {
         studyOptInTimer = undefined;
     }
     stopUnifiedTick();
+    const nativeUrl = getNativeArenaUrl();
+    if (nativeUrl) {
+        void sendNativeCompanionUpdate(nativeUrl, { enabled: false, petName: 'Pikachu', specie: 'pikachu' }).catch(() => false);
+    }
     try {
         await studyManager?.flushDelta();
         if (saveManager?.flushSave()) { await syncSaveBackup(); }
