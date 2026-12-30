@@ -80,3 +80,18 @@
 - [ ] **Mini Boss Slayers in Native Overlay (`arena-native`)**: During `Fighting` state, render assigned Boss Slayers lunging with floating damage numbers alongside the Boss at configured opacity.
 - [ ] **Real LAN Teammate Visits & Pomodoro Indicator in El Sendero**: Use live `lanP2P.getActivePeers()` species & trainer names for the `15%` friendly visit, show subtle Pomodoro countdown at matching opacity, and add `Stealth Focus` meeting-mode toggle to hide all native overlays.
 - [ ] **Multi-Repo Git Deduplication & Hybrid Cloud+LAN Boss Sync**: Deduplicate `watchGitActivity()` by `repoRoot` with repo name tags in toasts/reports, and unify weekly Boss HP between LAN P2P and Cloudflare Worker (`team_bosses`).
+
+## Productivity-Safe Gold Sink Master Plan (for >500k G Veterans)
+### Phase 1 — Immediate Gold Sinks (`v2.2.0`, 100% Passive & Zero FOMO)
+- [ ] **Passive Patron Cashback (`goldSpentTotal`)**: Automatically grant **+1 Sprite Coin** for every **75,000 G** spent in the shop (zero extra menus or timers).
+- [ ] **Instant Mystery Capsules (5,000 G & 20,000 G)**: One-click instant text result (`Abrir x1` / `Abrir x5`) with zero slot-machine animations or FOMO clocks; drops rare berries, fertilizers, XP candies, evolution stones, or rare Eggs (hatched by coding).
+- [ ] **Voluntary Golden Prestige (500,000 G)**: Optional one-click exchange for players with `>= 500k G` granting an exclusive Prestige Emblem, **+15 Sprite Coins**, and a Special/Shiny Egg (hatched by coding).
+
+### Phase 2 — Visual Prestige & Non-Expiring QoL (`v2.3.0`)
+- [ ] **Permanent Luxury Garden Decor & Weather (50k – 150k G)**: One-time permanent unlocks (Golden Statue, Starlight Fountain, Royal Path, *Starfall* ambient weather).
+- [ ] **Cosmetic Pet Auras (40k G)**: Purely visual particles (`gold`, `flame`, `starlight`) rendered in the Garden and El Sendero (zero combat stat impact).
+- [ ] **Non-Expiring Passive QoL Charges (30k G)**: Packs of **100 auto-harvest/replant charges** that never expire by wall-clock time and only consume while coding.
+
+### Phase 3 — Cooperative Social Sinks (`v2.4.0`, Worker + LAN P2P)
+- [ ] **Team Boost Patronage (50k G)**: Sponsor a 24h cooperative team buff (`+20% Garden XP` or `+15% Weekly Boss damage`) with patron credit.
+- [ ] **Golden Sendero Gifts (10k G/pack)**: Upgrade El Sendero friend visits to deliver `+50G` / rare berries with Patron badge on the visitor nameplate.
