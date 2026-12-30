@@ -25,6 +25,9 @@ func TestNativeArenaEndpoints(t *testing.T) {
 	if health["version"] != arenaBinaryVersion {
 		t.Fatalf("expected version %q, got %v", arenaBinaryVersion, health["version"])
 	}
+	if alive, ok := health["companionAlive"].(bool); !ok || alive {
+		t.Fatalf("expected companionAlive=false initially, got %v", health["companionAlive"])
+	}
 
 	body, _ := json.Marshal(types.DuelPayload{
 		RaidID:          "test_1",
