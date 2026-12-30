@@ -5,7 +5,7 @@ import * as https from 'node:https';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-export const NATIVE_ARENA_EXPECTED_VERSION = '2.1.2';
+export const NATIVE_ARENA_EXPECTED_VERSION = '2.1.3';
 
 export interface NativeArenaInstallInfo {
     binaryName: string;
