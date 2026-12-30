@@ -73,6 +73,9 @@ type trailNpcEncounter struct {
 type trailFriendVisit struct {
 	active       bool
 	leaving      bool
+	moving       bool
+	facing       int
+	flipLeft     bool
 	name         string
 	specie       string
 	x, y         float64
@@ -654,10 +657,14 @@ func (g *companionGame) updateNpcEncounter() error {
 
 func (g *companionGame) updateFriendVisit() error {
 	if g.friend.leaving {
+		g.friend.moving = true
+		g.friend.facing = dirRight
 		if g.friend.x < float64(g.scrW)*0.5 {
 			g.friend.x -= 1.6
+			g.friend.flipLeft = true
 		} else {
 			g.friend.x += 1.6
+			g.friend.flipLeft = false
 		}
 		if g.friend.x < -40 || g.friend.x > float64(g.scrW+40) {
 			g.friend.active = false
@@ -670,14 +677,23 @@ func (g *companionGame) updateFriendVisit() error {
 		meetX = g.x - 36
 	}
 	if math.Abs(g.friend.x-meetX) > 4 {
+		g.friend.moving = true
+		g.friend.facing = dirRight
 		if g.friend.x < meetX {
 			g.friend.x += 1.5
+			g.friend.flipLeft = false
 		} else {
 			g.friend.x -= 1.5
+			g.friend.flipLeft = true
 		}
+		g.facing = dirRight
+		g.flipLeft = g.friend.x < g.x
 		return nil
 	}
 
+	g.friend.moving = true
+	g.friend.facing = dirDown
+	g.friend.flipLeft = false
 	g.facing = dirDown
 	g.flipLeft = false
 	if g.friend.greetFrames == 240 {
@@ -753,6 +769,10 @@ func (g *companionGame) drawProp(screen *ebiten.Image, p edgeProp, alpha float32
 }
 
 func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Image, x, y, jumpY float64, dirRow int, flipLeft, moving bool, alpha float32) float64 {
+	if dirRow == dirRight && flipLeft && len(frames[dirLeft]) > 0 {
+		dirRow = dirLeft
+		flipLeft = false
+	}
 	rowFrames := frames[dirRow]
 	if len(rowFrames) == 0 {
 		rowFrames = frames[dirDown]
@@ -762,7 +782,9 @@ func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Ima
 	}
 	col := 0
 	if moving {
-		col = (g.frame / 10) % len(rowFrames)
+		col = (g.frame / 5) % len(rowFrames)
+	} else if !g.sleeping && len(rowFrames) > 1 {
+		col = (g.frame / 18) % 2
 	}
 	sub := rowFrames[col]
 	if sub == nil {
@@ -829,8 +851,12 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	}
 
 	if g.friend.active {
-		friendW := g.drawSprite(screen, g.friend.frames, g.friend.x, g.friend.y, 0, dirDown, false, !g.friend.leaving && g.friend.greetFrames == 240, alpha)
-		g.drawVisitorNameplate(screen, g.friend.name, g.friend.x, g.friend.y, friendW, alpha)
+		friendJumpY := 0.0
+		if !g.friend.leaving && g.friend.greetFrames > 150 && g.friend.greetFrames < 240 {
+			friendJumpY = -math.Abs(math.Sin(float64(g.frame)*0.24)) * 5.0
+		}
+		friendW := g.drawSprite(screen, g.friend.frames, g.friend.x, g.friend.y, friendJumpY, g.friend.facing, g.friend.flipLeft, g.friend.moving, alpha)
+		g.drawVisitorNameplate(screen, g.friend.name, g.friend.x, g.friend.y+friendJumpY, friendW, alpha)
 		if g.friend.gifted {
 			gx := float32((g.x+g.friend.x)*0.5 + friendW*0.5)
 			gy := float32(g.y+float64(g.comp.Size)*0.65) - float32(math.Abs(math.Sin(float64(g.frame)*0.22))*4.0)
@@ -839,13 +865,21 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		}
 	}
 	if g.npc.active {
-		g.drawSprite(screen, g.npc.frames, g.npc.x, g.npc.y, 0, dirRight, g.npc.x > g.x, g.npc.fleeing, alpha)
+		npcFlip := g.npc.x > g.x
+		if g.npc.fleeing {
+			npcFlip = g.npc.x < float64(g.scrW)*0.5
+		}
+		npcJumpY := 0.0
+		if !g.npc.fleeing && math.Abs(g.npc.x-g.x) < 60 {
+			npcJumpY = -math.Abs(math.Sin(float64(g.frame)*0.22)) * 3.5
+		}
+		g.drawSprite(screen, g.npc.frames, g.npc.x, g.npc.y, npcJumpY, dirRight, npcFlip, true, alpha)
 		for _, sp := range g.npc.sparks {
 			vector.DrawFilledCircle(screen, float32(sp[0]), float32(sp[1]), 2.5, rgbaAlpha(250, 204, 21, alpha*float32(sp[2])), false)
 		}
 	}
 
-	moving := !g.sleeping && g.pauseFrames == 0 && g.perchFrames == 0 && g.eatingIdx < 0 && !g.friend.active
+	moving := !g.sleeping && (g.eatingIdx >= 0 || (g.pauseFrames == 0 && g.perchFrames == 0 && !g.friend.active))
 	targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
 
 	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
@@ -938,11 +972,11 @@ func runCompanionMode() error {
 
 	game := newCompanionGame(comp, sw, barH)
 	game.prevFocus = capturePrevFocus()
-	applyOverlayWindowIcon()
 	ebiten.SetTPS(24)
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetWindowSize(sw, barH)
 	ebiten.SetWindowTitle("wPokemon El Sendero")
+	applyOverlayWindowIcon()
 	ebiten.SetWindowDecorated(false)
 	ebiten.SetWindowFloating(true)
 	ebiten.SetWindowMousePassthrough(true)
