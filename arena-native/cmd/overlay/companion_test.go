@@ -95,3 +95,12 @@ func TestEmbeddedWindowIconDecodes(t *testing.T) {
 		t.Fatalf("expected embedded icon.png to decode cleanly, got err=%v", err)
 	}
 }
+
+func TestRelativeSpriteScale(t *testing.T) {
+	if s32 := relativeSpriteScale(32); s32 != 1.0 {
+		t.Fatalf("expected 32px sprite scale=1.0, got %v", s32)
+	}
+	if s48 := relativeSpriteScale(48); s48 <= 1.2 {
+		t.Fatalf("expected 48px sprite (e.g. Charizard) to be visibly larger than 32px, got %v", s48)
+	}
+}
