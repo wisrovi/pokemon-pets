@@ -17,5 +17,5 @@
 1. **Unit Tests (Docker Only)**: Always run `./extension/run_tests_docker.sh` after any code change (`29` test files, `946` tests).
 2. **Packaging VSIX**: Use a temporary `npm --prefix` wrapper (`/tmp/vsce_bin/npm`) with `vsce package --no-git-tag-version --allow-missing-repository --no-dependencies -o wpokemon-<version>.vsix`.
 3. **Live Verification**: Install the `.vsix` in `code-server` containers (`code-server --install-extension ... --force`), restart, and verify `0` extension JS errors via `chrome-devtools` MCP. Also install in local VS Code (`code --install-extension ... --force`).
-4. **Publishing Updates**: Bump `version` in `package.json`, repackage, and upload the updated `.vsix` to Visual Studio Marketplace (`https://marketplace.visualstudio.com/manage/publishers/wpipe`) after every extension update.
+4. **Publishing Updates**: Bump `version` in `package.json`, repackage, and upload the updated `.vsix` to Visual Studio Marketplace (`https://marketplace.visualstudio.com/manage/publishers/wpipe`) using `chrome-devtools` MCP after every extension update.
 5. **Git Commits**: One file per commit (`git add -- <file> && git commit -m "[TAG] English message"`), never commit secrets/tokens. Push via `git -c credential.helper='!gh auth git-credential' push https://github.com/wisrovi/pokemon-pets.git main`.
