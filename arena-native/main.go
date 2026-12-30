@@ -129,6 +129,9 @@ func (a *ArenaServer) handleDuelStart(w http.ResponseWriter, r *http.Request) {
 			a.duelActive = false
 			a.activeDuel = nil
 			a.activeCmd = nil
+			if a.companion != nil && a.companion.Enabled {
+				a.startCompanionLocked()
+			}
 		}
 		a.mu.Unlock()
 	}(payload, dur, gen)
@@ -295,6 +298,38 @@ func (a *ArenaServer) handleShutdown(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (a *ArenaServer) startCompanionLocked() {
+	if a.companion == nil || !a.companion.Enabled {
+		a.lastOverlayError = ""
+		return
+	}
+	a.companionGen++
+	compGen := a.companionGen
+	hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
+	if !hasGui {
+		a.lastOverlayError = "no GUI display detected (DISPLAY and WAYLAND_DISPLAY are empty)"
+		return
+	}
+	raw, err := json.Marshal(a.companion)
+	if err != nil {
+		return
+	}
+	a.lastOverlayError = ""
+	cmd, startErr := launchOverlayProcess("companion", raw, func(errStr string) {
+		a.mu.Lock()
+		if a.companionGen == compGen {
+			a.lastOverlayError = errStr
+			a.companionCmd = nil
+		}
+		a.mu.Unlock()
+	})
+	if startErr != "" {
+		a.lastOverlayError = startErr
+	} else {
+		a.companionCmd = cmd
+	}
+}
+
 func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -325,8 +360,6 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	a.companion = &payload
-	a.companionGen++
-	compGen := a.companionGen
 	if a.companionCmd != nil && a.companionCmd.Process != nil {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
@@ -335,29 +368,7 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		_ = a.bossCmd.Process.Kill()
 		a.bossCmd = nil
 	}
-	if payload.Enabled {
-		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
-		if !hasGui {
-			a.lastOverlayError = "no GUI display detected (DISPLAY and WAYLAND_DISPLAY are empty)"
-		} else if raw, err := json.Marshal(payload); err == nil {
-			a.lastOverlayError = ""
-			cmd, startErr := launchOverlayProcess("companion", raw, func(errStr string) {
-				a.mu.Lock()
-				if a.companionGen == compGen {
-					a.lastOverlayError = errStr
-					a.companionCmd = nil
-				}
-				a.mu.Unlock()
-			})
-			if startErr != "" {
-				a.lastOverlayError = startErr
-			} else {
-				a.companionCmd = cmd
-			}
-		}
-	} else {
-		a.lastOverlayError = ""
-	}
+	a.startCompanionLocked()
 	lastErr := a.lastOverlayError
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
