@@ -132,3 +132,12 @@ CREATE TABLE IF NOT EXISTS study_daily_metrics (
 );
 
 CREATE INDEX IF NOT EXISTS idx_study_metrics_day ON study_daily_metrics(day_key, study_mode);
+
+CREATE TABLE IF NOT EXISTS team_boosts (
+    team_code TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    patron_id TEXT NOT NULL,
+    patron_name TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
