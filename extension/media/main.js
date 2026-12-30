@@ -3098,6 +3098,9 @@ function handleSpawnMessage(message) {
         case 'raider_returned':
             handleRaiderReturned(message);
             break;
+        case 'sendero_state':
+            handleSenderoState(message);
+            break;
         case 'incoming_raider':
             if (!Game.isArenaMode) { spawnIncomingRaider(message); }
             break;
@@ -3682,7 +3685,7 @@ document.body.addEventListener('dblclick', (e) => {
     const pos = Cursor.posScaled;
     for (let i = Game.pets.length - 1; i >= 0; i--) {
         const pet = Game.pets[i];
-        if (pet && !pet.insideHouse && !pet.awayRaiding && pet.isPosInBounds(pos)) {
+        if (pet && !pet.insideHouse && !pet.awayRaiding && !pet.awayInSendero && pet.isPosInBounds(pos)) {
             e.preventDefault();
             vscode.postMessage({ type: 'toggle_raider', petIndex: i });
             if (typeof pet.say === 'function') { pet.say('★ Leader!', 40); }
@@ -3698,7 +3701,7 @@ document.body.addEventListener('contextmenu', (e) => {
     const pos = Cursor.posScaled;
     for (let i = Game.pets.length - 1; i >= 0; i--) {
         const pet = Game.pets[i];
-        if (pet && !pet.insideHouse && !pet.awayRaiding && pet.isPosInBounds(pos)) {
+        if (pet && !pet.insideHouse && !pet.awayRaiding && !pet.awayInSendero && pet.isPosInBounds(pos)) {
             e.preventDefault();
             openPetInspectHud(i);
             return;
@@ -3977,7 +3980,7 @@ document.onmousemove = event => {
         const now = Date.now();
         if (now - _lastFollowCursorMs >= 180) {
             _lastFollowCursorMs = now;
-            const follower = Game.leaderPet || (Game.pets || []).find(p => p && p.active && !p.awayRaiding);
+            const follower = Game.leaderPet || (Game.pets || []).find(p => p && p.active && !p.awayRaiding && !p.awayInSendero);
             if (follower && follower.ai && typeof follower.ai.moveTowards === 'function') {
                 const offsetX = Game.followCursorMode === 'ride' ? 12 : 0;
                 const pos = Cursor.posScaled;
@@ -4704,6 +4707,38 @@ function updateHudClock() {
 }
 setInterval(updateHudClock, 5000);
 updateHudClock();
+
+let activeSenderoFlag = null;
+
+function handleSenderoState(msg) {
+    const active = Boolean(msg && msg.active);
+    const targetName = msg && msg.petName ? String(msg.petName) : '';
+    for (const p of (Game.pets || [])) {
+        if (!p) { continue; }
+        const matches = active && targetName && p.name === targetName;
+        if (matches) {
+            if (!p.awayInSendero && !p.awayRaiding) {
+                p.awayInSendero = true;
+                p.active = false;
+                if (activeSenderoFlag && typeof activeSenderoFlag.remove === 'function') {
+                    activeSenderoFlag.remove();
+                }
+                if (typeof RaidFlagObject !== 'undefined') {
+                    activeSenderoFlag = new RaidFlagObject(p.pos.x, p.pos.y, p.name, 'El Sendero');
+                }
+            }
+        } else if (p.awayInSendero) {
+            p.awayInSendero = false;
+            if (!p.awayRaiding) {
+                p.active = true;
+            }
+        }
+    }
+    if (!active && activeSenderoFlag) {
+        if (typeof activeSenderoFlag.remove === 'function') { activeSenderoFlag.remove(); }
+        activeSenderoFlag = null;
+    }
+}
 
 function handleRaiderReturned(msg) {
     let targets = msg.petName
