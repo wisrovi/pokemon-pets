@@ -290,7 +290,7 @@ Exposed tools: `get_productivity_status()`, `record_quality_gate(gate, detail=""
 ## Extended Pokédex, Visual Shop & `⭐ Extras`
 
 - **Free Gen 6–8 Starters:** All 27 forms across `Chespin`, `Fennekin`, `Froakie`, `Rowlet`, `Litten`, `Popplio`, `Grookey`, `Scorbunny`, and `Sobble` are included offline.
-- **Visual Extended Shop (`480+` families, `0 KB` VSIX Overhead):** Open **`Extended Shop (💎)`** from Actions (or click the **Sprite Coins** orb in the top HUD) to search by name, filter by Type, Rarity, Generation, or Unlocked (`✅`), preview lazy-loaded PMDCollab sprites, see **`In Garden ×N`** badges, and unlock/summon in 1 click.
+- **Visual Extended Shop (`480+` families, `0 KB` VSIX Overhead):** Open **`Extended Shop (💎)`** from Actions (or click the **Sprite Coins** orb in the top HUD) to search by name, filter by Type, Rarity (`Common: 25` · `Uncommon: 50` · `Rare: 100` · `Legendary: 200` Sprite Coins), Generation, or Unlocked (`✅`), preview lazy-loaded PMDCollab sprites, see **`In Garden ×N`** badges, and unlock/summon in 1 click.
 - **Free Re-Summoning via `⭐ Extras`:** Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker to re-summon any unlocked extended species with a custom nickname for free.
 
 ## How Passive Arena Charge Works (`90–100` pts · ~15–25 min)
