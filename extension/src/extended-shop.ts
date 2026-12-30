@@ -1,5 +1,5 @@
 import type { RarityTier } from './arena-charge';
-import { getMaxHp, getMaxStamina, type GoldExchangeState, type Pet } from './models';
+import { getMaxHp, getMaxStamina, type GoldExchangeState, type Pet, type PetAura, type PokemonEgg, type Save } from './models';
 
 export interface ExtendedFormEntry {
     id: number;
@@ -253,4 +253,162 @@ export function executeGoldToSpriteCoinExchange(params: {
         nextState,
         quote: nextQuote,
     };
+}
+
+// ── Productivity-Safe Gold Sinks (Patron Cashback, Mystery Capsules, Prestige, QoL & Auras) ──
+
+export const PATRON_CASHBACK_STEP = 75_000;
+export const MYSTERY_CAPSULE_PRICES = { normal: 5_000, golden: 20_000 } as const;
+export const GOLDEN_PRESTIGE_COST = 500_000;
+export const GOLDEN_PRESTIGE_SPRITE_COINS = 15;
+export const AUTO_HARVEST_PACK_COST = 30_000;
+export const AUTO_HARVEST_PACK_CHARGES = 100;
+export const COSMETIC_AURA_COST = 40_000;
+
+export function applyPatronCashback(
+    save: Pick<Save, 'cashbackGoldSpent' | 'spriteCoins'>,
+    spentGold: number,
+): { coinsAwarded: number; newCashbackGoldSpent: number } {
+    const safeSpent = Math.max(0, Math.floor(spentGold));
+    const prev = Math.max(0, Math.floor(save.cashbackGoldSpent ?? 0));
+    const total = prev + safeSpent;
+    const coinsAwarded = Math.floor(total / PATRON_CASHBACK_STEP);
+    const remainder = total % PATRON_CASHBACK_STEP;
+    save.cashbackGoldSpent = remainder;
+    if (coinsAwarded > 0) {
+        save.spriteCoins = Math.max(0, Math.floor(save.spriteCoins ?? 0)) + coinsAwarded;
+    }
+    return { coinsAwarded, newCashbackGoldSpent: remainder };
+}
+
+export interface MysteryCapsuleResult {
+    ok: boolean;
+    reason?: 'insufficient_gold';
+    spentGold: number;
+    cashbackCoins: number;
+    rewards: string[];
+    eggAdded?: PokemonEgg;
+}
+
+const NORMAL_CAPSULE_ITEMS = ['oran_berry', 'sitrus_berry', 'growth_mulch', 'damp_mulch', 'rare_candy'] as const;
+const GOLDEN_CAPSULE_ITEMS = ['dawn_stone', 'fire_stone', 'water_stone', 'thunder_stone', 'moon_stone', 'soothe_bell', 'everstone'] as const;
+const RARE_EGG_SPECIES = ['eevee', 'dratini', 'larvitar', 'riolu', 'ralts', 'togepi'] as const;
+
+export function openMysteryCapsule(
+    save: Save,
+    tier: 'normal' | 'golden',
+    count: 1 | 5 = 1,
+    rng: () => number = Math.random,
+): MysteryCapsuleResult {
+    const unitCost = MYSTERY_CAPSULE_PRICES[tier];
+    const totalCost = unitCost * count;
+    const gold = Math.max(0, Math.floor(save.money ?? 0));
+    if (gold < totalCost) {
+        return { ok: false, reason: 'insufficient_gold', spentGold: 0, cashbackCoins: 0, rewards: [] };
+    }
+    save.money = gold - totalCost;
+    if (!save.inventory) { save.inventory = {}; }
+    const rewards: string[] = [];
+    let eggAdded: PokemonEgg | undefined;
+
+    for (let i = 0; i < count; i++) {
+        if (tier === 'golden' && rng() < 0.08 && (save.eggs?.length ?? 0) < 6) {
+            const specie = RARE_EGG_SPECIES[Math.floor(rng() * RARE_EGG_SPECIES.length)];
+            const egg: PokemonEgg = {
+                id: `egg_${Date.now()}_${i}`,
+                x: 40 + Math.floor(rng() * 140),
+                y: 40 + Math.floor(rng() * 80),
+                specie,
+                steps: 0,
+                requiredSteps: 200,
+                isShiny: rng() < 0.15,
+            };
+            if (!Array.isArray(save.eggs)) { save.eggs = []; }
+            save.eggs.push(egg);
+            eggAdded = egg;
+            rewards.push(`🥚 ${specie} Egg`);
+            continue;
+        }
+        const pool = tier === 'golden' ? GOLDEN_CAPSULE_ITEMS : NORMAL_CAPSULE_ITEMS;
+        const item = pool[Math.floor(rng() * pool.length)];
+        save.inventory[item] = (save.inventory[item] ?? 0) + 1;
+        rewards.push(item.replace(/_/g, ' '));
+    }
+
+    const cb = applyPatronCashback(save, totalCost);
+    return {
+        ok: true,
+        spentGold: totalCost,
+        cashbackCoins: cb.coinsAwarded,
+        rewards,
+        eggAdded,
+    };
+}
+
+export function claimGoldenPrestige(
+    save: Save,
+    rng: () => number = Math.random,
+): { ok: boolean; reason?: 'insufficient_gold'; prestigeLevel: number; spriteCoinsAwarded: number; egg: PokemonEgg | null } {
+    const gold = Math.max(0, Math.floor(save.money ?? 0));
+    if (gold < GOLDEN_PRESTIGE_COST) {
+        return {
+            ok: false,
+            reason: 'insufficient_gold',
+            prestigeLevel: Math.max(0, Math.floor(save.prestigeLevel ?? 0)),
+            spriteCoinsAwarded: 0,
+            egg: null,
+        };
+    }
+    save.money = gold - GOLDEN_PRESTIGE_COST;
+    save.prestigeLevel = Math.max(0, Math.floor(save.prestigeLevel ?? 0)) + 1;
+    save.spriteCoins = Math.max(0, Math.floor(save.spriteCoins ?? 0)) + GOLDEN_PRESTIGE_SPRITE_COINS;
+
+    const specie = RARE_EGG_SPECIES[Math.floor(rng() * RARE_EGG_SPECIES.length)];
+    const egg: PokemonEgg = {
+        id: `prestige_egg_${Date.now()}`,
+        x: 80,
+        y: 60,
+        specie,
+        steps: 0,
+        requiredSteps: 250,
+        isShiny: true,
+    };
+    if (!Array.isArray(save.eggs)) { save.eggs = []; }
+    save.eggs.push(egg);
+    return {
+        ok: true,
+        prestigeLevel: save.prestigeLevel,
+        spriteCoinsAwarded: GOLDEN_PRESTIGE_SPRITE_COINS,
+        egg,
+    };
+}
+
+export function buyAutoHarvestPack(save: Save): { ok: boolean; reason?: 'insufficient_gold'; charges: number; cashbackCoins: number } {
+    const gold = Math.max(0, Math.floor(save.money ?? 0));
+    if (gold < AUTO_HARVEST_PACK_COST) {
+        return { ok: false, reason: 'insufficient_gold', charges: Math.max(0, Math.floor(save.autoHarvestCharges ?? 0)), cashbackCoins: 0 };
+    }
+    save.money = gold - AUTO_HARVEST_PACK_COST;
+    save.autoHarvestCharges = Math.max(0, Math.floor(save.autoHarvestCharges ?? 0)) + AUTO_HARVEST_PACK_CHARGES;
+    const cb = applyPatronCashback(save, AUTO_HARVEST_PACK_COST);
+    return { ok: true, charges: save.autoHarvestCharges, cashbackCoins: cb.coinsAwarded };
+}
+
+export function buyCosmeticAura(
+    save: Save,
+    petIndex: number,
+    aura: Exclude<PetAura, 'none'>,
+): { ok: boolean; reason?: 'insufficient_gold' | 'invalid_pet'; cashbackCoins: number } {
+    const pet = save.pets?.[petIndex];
+    if (!pet) {
+        return { ok: false, reason: 'invalid_pet', cashbackCoins: 0 };
+    }
+    const gold = Math.max(0, Math.floor(save.money ?? 0));
+    if (gold < COSMETIC_AURA_COST) {
+        return { ok: false, reason: 'insufficient_gold', cashbackCoins: 0 };
+    }
+    save.money = gold - COSMETIC_AURA_COST;
+    pet.aura = aura;
+    const cb = applyPatronCashback(save, COSMETIC_AURA_COST);
+    return { ok: true, cashbackCoins: cb.coinsAwarded };
 }
