@@ -162,7 +162,7 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		g.face = &text.GoTextFace{Source: src, Size: 10}
 		g.nameFace = &text.GoTextFace{Source: src, Size: 12}
 	}
-	spritePath := resolveOrDownloadSprite(comp.Specie, comp.Specie, "", "")
+	spritePath := resolveOrDownloadSprite(comp.Specie, comp.Specie, "", comp.PmdId)
 	if spritePath != "" {
 		g.frames = loadAllDirFrames(spritePath)
 	}
@@ -314,7 +314,7 @@ func (g *companionGame) startFriendVisit() {
 		y:           g.y,
 		greetFrames: 240, // 4 seconds
 	}
-	if path := resolveOrDownloadSprite(f.Specie, f.Specie, "", ""); path != "" {
+	if path := resolveOrDownloadSprite(f.Specie, f.Specie, "", f.PmdId); path != "" {
 		g.friend.frames = loadAllDirFrames(path)
 	}
 }
