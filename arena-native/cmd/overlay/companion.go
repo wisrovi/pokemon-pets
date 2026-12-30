@@ -768,6 +768,13 @@ func (g *companionGame) drawProp(screen *ebiten.Image, p edgeProp, alpha float32
 	}
 }
 
+func relativeSpriteScale(fh int) float64 {
+	if fh <= 0 {
+		return 1.0
+	}
+	return math.Max(0.88, math.Min(1.32, float64(fh)/32.0))
+}
+
 func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Image, x, y, jumpY float64, dirRow int, flipLeft, moving bool, alpha float32) float64 {
 	if dirRow == dirRight && flipLeft && len(frames[dirLeft]) > 0 {
 		dirRow = dirLeft
@@ -802,16 +809,17 @@ func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Ima
 	if !moving && jumpY == 0 && (g.frame/30)%2 == 1 {
 		idleBreath = -1.0
 	}
-	targetH := float64(g.comp.Size) * depthT
+	targetH := float64(g.comp.Size) * relativeSpriteScale(fh) * depthT
 	scale := targetH / float64(max(1, fh))
 	targetW := float64(fw) * scale
+	feetAlignY := float64(g.comp.Size) - targetH
 	op := &ebiten.DrawImageOptions{}
 	if flipLeft {
 		op.GeoM.Scale(-scale, scale)
-		op.GeoM.Translate(x+targetW, y+jumpY+idleBreath)
+		op.GeoM.Translate(x+targetW, y+feetAlignY+jumpY+idleBreath)
 	} else {
 		op.GeoM.Scale(scale, scale)
-		op.GeoM.Translate(x, y+jumpY+idleBreath)
+		op.GeoM.Translate(x, y+feetAlignY+jumpY+idleBreath)
 	}
 	op.ColorScale.Scale(alpha, alpha, alpha, alpha)
 	screen.DrawImage(sub, op)
@@ -989,7 +997,7 @@ func runCompanionMode() error {
 	if sizePx < 24 || sizePx > 96 {
 		sizePx = 36
 	}
-	barH := sizePx + 42
+	barH := int(math.Round(float64(sizePx)*1.32)) + 42
 	yPos := sh - barH
 	if comp.Edge == "top" {
 		yPos = 0
