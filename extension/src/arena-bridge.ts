@@ -5,7 +5,7 @@ import * as https from 'node:https';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-export const NATIVE_ARENA_EXPECTED_VERSION = '2.0.0';
+export const NATIVE_ARENA_EXPECTED_VERSION = '2.1.2';
 
 export interface NativeArenaInstallInfo {
     binaryName: string;
@@ -15,11 +15,18 @@ export interface NativeArenaInstallInfo {
     installCommand: string;
 }
 
+export interface NativeArenaHealthInfo {
+    ok: boolean;
+    version?: string;
+    companionAlive?: boolean;
+    lastOverlayError?: string;
+}
+
 /**
  * Checks whether the optional native Arena overlay binary is running at `baseUrl/health`
- * and returns its reported version if available.
+ * and returns its reported version and overlay diagnostics if available.
  */
-export function checkNativeArenaHealthInfo(baseUrl: string, timeoutMs = 220): Promise<{ ok: boolean; version?: string }> {
+export function checkNativeArenaHealthInfo(baseUrl: string, timeoutMs = 220): Promise<NativeArenaHealthInfo> {
     if (!baseUrl || !baseUrl.trim()) { return Promise.resolve({ ok: false }); }
     return new Promise(resolve => {
         try {
@@ -34,8 +41,18 @@ export function checkNativeArenaHealthInfo(baseUrl: string, timeoutMs = 220): Pr
                         return;
                     }
                     try {
-                        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { ok?: boolean; version?: string };
-                        resolve({ ok: body.ok !== false, version: typeof body.version === 'string' ? body.version : undefined });
+                        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                            ok?: boolean;
+                            version?: string;
+                            companionAlive?: boolean;
+                            lastOverlayError?: string;
+                        };
+                        resolve({
+                            ok: body.ok !== false,
+                            version: typeof body.version === 'string' ? body.version : undefined,
+                            companionAlive: typeof body.companionAlive === 'boolean' ? body.companionAlive : undefined,
+                            lastOverlayError: typeof body.lastOverlayError === 'string' && body.lastOverlayError ? body.lastOverlayError : undefined,
+                        });
                     } catch {
                         resolve({ ok: true });
                     }
