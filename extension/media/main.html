@@ -33,6 +33,7 @@
                 <span id="hudSpriteCoinsText">0</span>
             </button>
             <button type="button" id="nativeArenaBadge" class="hudNativeBadge" title="Arena mode: Farm fallback (click to install/start Native Arena)">🌿 Farm</button>
+            <button type="button" id="nativeLedBtn" class="nativeLed led-offline" title="Native Overlay offline — click to start" aria-label="Native Overlay status"></button>
         </div>
         <!-- Game -->
         <div id="background">
@@ -279,6 +280,16 @@
                         <input type="checkbox" id="extShopUnlockedOnly" />
                         <span>Unlocked ✅</span>
                     </label>
+                </div>
+                <div id="patronSinksBar" class="patronSinksBar">
+                    <span id="patronCashbackTxt" class="patronCashbackTxt">Cashback: 0/75k G → +1 💎</span>
+                    <button type="button" id="patronCapNormalBtn" class="menuTopButton" title="Instant Mystery Capsule (5,000 G)">🎁 5k</button>
+                    <button type="button" id="patronCapNormal5Btn" class="menuTopButton" title="Open 5x Mystery Capsules (25,000 G)">x5</button>
+                    <button type="button" id="patronCapGoldBtn" class="menuTopButton" title="Golden Mystery Capsule (20,000 G)">✨ 20k</button>
+                    <button type="button" id="patronCapGold5Btn" class="menuTopButton" title="Open 5x Golden Capsules (100,000 G)">x5</button>
+                    <button type="button" id="patronAutoHarvestBtn" class="menuTopButton" title="Buy +100 Non-Expiring Auto-Harvest Charges (30,000 G)">🤖 30k</button>
+                    <button type="button" id="patronTeamBoostBtn" class="menuTopButton" title="Sponsor 24h Team Boost (+20% XP, 50,000 G)">🤝 50k</button>
+                    <button type="button" id="patronPrestigeBtn" class="menuTopButton" title="Voluntary Golden Prestige: +15 💎 &amp; Shiny Egg (500,000 G)">👑 500k</button>
                 </div>
                 <div id="extendedShopGrid" class="extShopGrid" scrollable>
                     <!-- Populated by JS -->
