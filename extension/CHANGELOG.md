@@ -1,5 +1,10 @@
 # Change Log
 
+## [v2.1.3] - Smooth El Sendero Animations, Force Binary Update & Updated Icon
+
+- **Lively El Sendero Animations & Turning**: Fixed `friend` visitor and `npc` encounter animations so they walk, turn (`dirLeft`/`dirRight`/`dirDown`), hop when greeting/sparring, and animate at ~4.8 FPS with subtle idle breathing instead of sliding frozen.
+- **Force Update Native Arena Binary (`wpokemon.forceUpdateNativeArena`)**: Added a dedicated command to shut down the running daemon, clear `.wpokemon-arena.version`, and force-download + restart the latest `wpokemon-arena` binary from Cloudflare.
+
 ## [v2.1.2] - Visitor Nameplates, Taskbar Hiding, Overlay Diagnostics & Idle Sleep
 
 - **Permanent Visitor Nameplates in El Sendero**: Visiting teammates' Pokémon in El Sendero now display a dedicated sky-cyan nameplate above their sprite for their entire visit (plus a golden gift sparkle when awarding `+10G`).
