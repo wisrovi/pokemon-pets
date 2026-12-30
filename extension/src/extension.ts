@@ -374,6 +374,7 @@ function announceEvolution(petIndex: number, newFormName: string, showToast: boo
     const pet = saveManager.save.pets[petIndex];
     if (!pet) { return; }
     const { form, sprite, spriteSize } = normalizePet(pet);
+    void syncDesktopCompanion();
     webview.postMessage({
         type: 'evolution',
         index: petIndex,
@@ -1766,6 +1767,7 @@ function handleSummonStoredBall(message: any): void {
     saveManager.scheduleSave();
 
     const { form, sprite, spriteSize } = normalizePet(pet);
+    void syncDesktopCompanion();
     webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
     webview.postMessage({
         type: 'spawn_pet',
@@ -3536,7 +3538,7 @@ async function syncDesktopCompanion(): Promise<void> {
     await sendNativeCompanionUpdate(nativeUrl, {
         enabled: enabled && Boolean(leader),
         petName: leader?.name ?? 'Pikachu',
-        specie: leader?.specie ?? 'pikachu',
+        specie: (leader?.sprite || leader?.form || leader?.specie || 'pikachu').toLowerCase(),
         edge: cfg.get<'bottom' | 'top'>('desktopCompanionEdge', 'bottom'),
         opacity: Math.max(0.05, Math.min(1.0, Number(cfg.get<number>('desktopCompanionOpacity', 0.45)))),
         size: Math.max(24, Math.min(96, Math.round(Number(cfg.get<number>('desktopCompanionSize', 36))))),
@@ -3549,14 +3551,17 @@ async function syncDesktopCompanion(): Promise<void> {
         friends: (lanP2P?.getActivePeers?.() ?? [])
             .filter(p => Boolean(p.raider?.specie))
             .slice(0, 6)
-            .map(p => ({ name: p.displayName || p.trainerId, specie: String(p.raider?.specie || 'pikachu').toLowerCase() })),
+            .map(p => ({ name: p.displayName || p.trainerId, specie: String(p.raider?.sprite || p.raider?.specie || 'pikachu').toLowerCase() })),
     });
-    if (enabled) {
-        const health = await checkNativeArenaHealthInfo(nativeUrl);
-        if (health.lastOverlayError) {
-            log(`Native Overlay error: ${health.lastOverlayError}`);
-        }
+    const health = await checkNativeArenaHealthInfo(nativeUrl);
+    if (enabled && health.lastOverlayError) {
+        log(`Native Overlay error: ${health.lastOverlayError}`);
     }
+    webview?.postMessage({
+        type: 'sendero_state',
+        active: Boolean(enabled && leader && health.ok && !health.lastOverlayError),
+        petName: leader?.name,
+    });
 }
 
 async function pollTrailEventsFromNative(): Promise<void> {
