@@ -1,5 +1,16 @@
 # Change Log
 
+## [v2.2.0] - Smart Overlay LED, Gold Sinks (Cashback, Capsules & Prestige), Cosmetic Auras & Cooperative Boss Assault
+
+- **Smart Native Overlay Status LED (`8×8 px`)**: Added a tiny non-intrusive status dot in the Garden HUD (`🟢` active, `🟡` outdated vs Cloudflare `arenaVersion` or `lastOverlayError`, `🔴` offline, `🔵` updating, `⚪`/hidden on unsupported headless/remote) with 1-click start/update/QuickPick actions.
+- **Productivity-Safe Gold Sinks (`extended-shop.ts`)**:
+  - **Patron Cashback (`goldSpentTotal`)**: Automatically awards `+1 Sprite Coin` for every `75,000 G` spent in the shop.
+  - **Instant Mystery Capsules (`5k G` / `20k G`, `x1` / `x5`)**: Zero-animation instant rewards (berries, fertilizers, XP candies, evolution stones, or rare Eggs hatched by coding).
+  - **Voluntary Golden Prestige (`500k G`)**: Grants a Prestige Emblem, `+15 Sprite Coins`, and a Shiny Egg.
+  - **Non-Expiring Auto-Harvest Pack (`30k G`)** & **Cosmetic Pet Auras (`40k G`)** (`gold`, `flame`, `starlight`) rendered in El Sendero.
+  - **Team Boost Patronage (`50k G`)**: Sponsor a 24h team buff (`+20% Garden XP` or `+15% Boss Damage`) via Cloudflare Worker (`/api/team/boost`).
+- **Cooperative Boss Assault Auto-Deploy**: Automatically deploys Slayer assault waves at `100% bossCharge` when `Boss Portal` and Slayers are active, awarding Sprite Coins and XP on Boss defeat.
+
 ## [v2.1.3] - Smooth El Sendero Animations, Force Binary Update & Updated Icon
 
 - **Lively El Sendero Animations & Turning**: Fixed `friend` visitor and `npc` encounter animations so they walk, turn (`dirLeft`/`dirRight`/`dirDown`), hop when greeting/sparring, and animate at ~4.8 FPS with subtle idle breathing instead of sliding frozen.
