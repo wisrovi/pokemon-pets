@@ -5499,6 +5499,12 @@ Menus.onClose = (name) => {
 // Keyboard shortcuts for quick in-webview controls
 document.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w' && Menus.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        Menus.close();
+        return;
+    }
     if (e.key === 'Escape') {
         if (virtualFenceDrawing) {
             virtualFenceDrawing = false;
