@@ -93,6 +93,26 @@ func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	if g.sleeping || g.idleFrames != 0 {
 		t.Fatalf("expected companion to wake up immediately when TypingActive=true")
 	}
+
+	// 7. Outgoing trail visit hides companion behind portal door and returns cleanly
+	g.startOutgoingVisit("Bob", 2)
+	if !g.awayActive || g.awayPhase != "walking_out" {
+		t.Fatalf("expected awayActive=true and awayPhase=walking_out, got %v %s", g.awayActive, g.awayPhase)
+	}
+	g.x = g.awayDoorX
+	_ = g.Update()
+	if g.awayPhase != "away" {
+		t.Fatalf("expected awayPhase=away upon reaching door, got %s", g.awayPhase)
+	}
+	_ = g.Update()
+	_ = g.Update()
+	if g.awayPhase != "returning" {
+		t.Fatalf("expected awayPhase=returning after awayFramesLeft expires, got %s", g.awayPhase)
+	}
+	_ = g.Update()
+	if g.awayActive {
+		t.Fatalf("expected awayActive=false after returning")
+	}
 }
 
 func TestEmbeddedWindowIconDecodes(t *testing.T) {
