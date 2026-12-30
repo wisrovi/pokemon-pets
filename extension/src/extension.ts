@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Pokemons, Consumables, PlantTypes, UTILITY_HELD_ITEMS, getDailyMerchantDeals, type Consumable, type PlantType } from './game-data';
 import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NATURES, PetItem, PlantInstance, PokemonEgg, PokemonGym, PokemonHouse, PRISMATIC_BALL_SPRITE_COIN_COST, Save, SAVE_VERSION, VALID_MULCH_IDS, normalizePet, getMaxHp, getMaxStamina, getCombatStats, getPetLevel, grantPetXp, resolveEggHatchNature, resolveEpicShinyCapture } from './models';
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, checkNativeArenaHealth, checkNativeArenaHealthInfo, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, getNativeArenaPlatformSupport, checkNativeArenaHealth, checkNativeArenaHealthInfo, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
@@ -3481,6 +3482,12 @@ async function syncDesktopCompanion(): Promise<void> {
             .slice(0, 6)
             .map(p => ({ name: p.displayName || p.trainerId, specie: String(p.raider?.specie || 'pikachu').toLowerCase() })),
     });
+    if (enabled) {
+        const health = await checkNativeArenaHealthInfo(nativeUrl);
+        if (health.lastOverlayError) {
+            log(`Native Overlay error: ${health.lastOverlayError}`);
+        }
+    }
 }
 
 async function pollTrailEventsFromNative(): Promise<void> {
@@ -5495,6 +5502,30 @@ export function activate(context: vscode.ExtensionContext): void {
                 await hideNativeArena(url);
             }
             webview.postMessage({ type: 'hide_farm_duel' });
+        }),
+        vscode.commands.registerCommand('wpokemon.checkNativeOverlay', async () => {
+            const url = getNativeArenaUrl();
+            const remoteName = (vscode.env as unknown as { remoteName?: string }).remoteName;
+            const support = getNativeArenaPlatformSupport(process.platform, process.arch, process.env, remoteName);
+            const info = getNativeArenaInstallInfo();
+            const binExists = fs.existsSync(info.binaryPath);
+            const health = await checkNativeArenaHealthInfo(url);
+            const summary = [
+                `Platform: ${process.platform}/${process.arch} (${support.supported ? 'supported' : support.reason ?? 'unsupported'})`,
+                `Binary: ${binExists ? 'installed' : 'missing'} (${info.binaryPath})`,
+                `Daemon: ${health.ok ? `running v${health.version ?? '?'}` : 'not reachable'} (${url || 'no URL'})`,
+                `El Sendero: ${health.companionAlive ? 'active' : 'inactive'}`,
+                health.lastOverlayError ? `Last error: ${health.lastOverlayError}` : undefined,
+            ].filter(Boolean).join(' | ');
+            log(`[Native Overlay Check] ${summary}`);
+            if (!support.supported || !health.ok || health.lastOverlayError) {
+                const action = await vscode.window.showWarningMessage(summary, 'Install / Restart Overlay');
+                if (action === 'Install / Restart Overlay') {
+                    await vscode.commands.executeCommand('wpokemon.installNativeArena');
+                }
+            } else {
+                void vscode.window.showInformationMessage(`✅ ${summary}`);
+            }
         }),
         vscode.commands.registerCommand('wpokemon.installNativeArena', async () => {
             const url = getNativeArenaUrl();
