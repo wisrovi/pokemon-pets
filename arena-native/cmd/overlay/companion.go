@@ -10,6 +10,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 	"wpokemon-arena/types"
 
@@ -79,6 +80,7 @@ type trailFriendVisit struct {
 	name         string
 	specie       string
 	x, y         float64
+	doorX        float64
 	greetFrames  int
 	gifted       bool
 	frames       [4][]*ebiten.Image
@@ -110,9 +112,15 @@ type companionGame struct {
 	footprints  []trailFootprint
 	butterfly   trailButterfly
 	cloud       trailCloud
-	npc         trailNpcEncounter
-	friend      trailFriendVisit
-	giftedToday map[string]bool
+	npc            trailNpcEncounter
+	friend         trailFriendVisit
+	awayActive     bool
+	awayPhase      string // walking_out | away | returning
+	awayDoorX      float64
+	awayTargetName string
+	awayFramesLeft int
+	cmdQueue       chan types.TrailVisitCommand
+	giftedToday    map[string]bool
 	nextPropIn  int
 	nextEventIn int
 	bubbleText  string
@@ -153,6 +161,7 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		facing:      dirRight,
 		jumpDur:     36,
 		eatingIdx:   -1,
+		cmdQueue:    make(chan types.TrailVisitCommand, 16),
 		giftedToday: make(map[string]bool),
 		nextPropIn:  45,
 		nextEventIn: 240,
@@ -173,7 +182,35 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 	} else {
 		g.setBubble("Ready!", color.RGBA{250, 204, 21, 255}, 120)
 	}
+	if strings.HasSuffix(comp.EventsUrl, "/companion/event") {
+		cmdUrl := strings.TrimSuffix(comp.EventsUrl, "/companion/event") + "/companion/command"
+		go g.pollCompanionCommands(cmdUrl)
+	}
 	return g
+}
+
+func (g *companionGame) pollCompanionCommands(cmdUrl string) {
+	client := &http.Client{Timeout: 800 * time.Millisecond}
+	ticker := time.NewTicker(600 * time.Millisecond)
+	defer ticker.Stop()
+	for range ticker.C {
+		resp, err := client.Get(cmdUrl)
+		if err != nil || resp == nil {
+			continue
+		}
+		var body struct {
+			Commands []types.TrailVisitCommand `json:"commands"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&body) == nil {
+			for _, cmd := range body.Commands {
+				select {
+				case g.cmdQueue <- cmd:
+				default:
+				}
+			}
+		}
+		_ = resp.Body.Close()
+	}
 }
 
 func trailYBounds(barH, sizePx int) (float64, float64) {
@@ -295,27 +332,68 @@ func (g *companionGame) startNpcEncounter() {
 }
 
 func (g *companionGame) startFriendVisit() {
-	if g.friend.active || g.npc.active || len(g.comp.Friends) == 0 {
+	if g.friend.active || g.npc.active || g.awayActive || len(g.comp.Friends) == 0 {
 		return
+	}
+	f := g.comp.Friends[rand.Intn(len(g.comp.Friends))]
+	if g.comp.EventsUrl != "" {
+		g.emitTrailEvent("friend_visit_request", f.Name, 0, 0)
+		return
+	}
+	g.startIncomingVisit(f, 240)
+}
+
+func (g *companionGame) startIncomingVisit(f types.CompanionFriend, greetFrames int) {
+	if g.friend.active || g.npc.active {
+		return
+	}
+	if greetFrames <= 0 {
+		greetFrames = 240
 	}
 	g.sleeping = false
 	g.idleFrames = 0
 	g.sleepFrames = 0
-	f := g.comp.Friends[rand.Intn(len(g.comp.Friends))]
-	startX := 12.0
+	doorX := 28.0
 	if g.x < float64(g.scrW)*0.5 {
-		startX = float64(g.scrW - 52)
+		doorX = float64(g.scrW - 68)
 	}
 	g.friend = trailFriendVisit{
 		active:      true,
 		name:        f.Name,
 		specie:      f.Specie,
-		x:           startX,
+		x:           doorX,
+		doorX:       doorX,
 		y:           g.y,
-		greetFrames: 240, // 4 seconds
+		greetFrames: greetFrames,
 	}
 	if path := resolveOrDownloadSprite(f.Specie, f.Specie, "", f.PmdId); path != "" {
 		g.friend.frames = loadAllDirFrames(path)
+	}
+}
+
+func (g *companionGame) startOutgoingVisit(targetName string, durationFrames int) {
+	if g.awayActive {
+		return
+	}
+	if durationFrames <= 0 {
+		durationFrames = 288 // ~12s at 24 TPS
+	}
+	g.sleeping = false
+	g.idleFrames = 0
+	g.sleepFrames = 0
+	g.eatingIdx = -1
+	g.npc.active = false
+	doorX := float64(g.scrW - 68)
+	if g.x < float64(g.scrW)*0.5 {
+		doorX = 28.0
+	}
+	g.awayActive = true
+	g.awayPhase = "walking_out"
+	g.awayDoorX = doorX
+	g.awayTargetName = targetName
+	g.awayFramesLeft = durationFrames
+	if targetName != "" {
+		g.setBubble("-> "+targetName, color.RGBA{56, 189, 248, 255}, 90)
 	}
 }
 
@@ -329,6 +407,24 @@ func (g *companionGame) currentJumpOffsetY() float64 {
 
 func (g *companionGame) Update() error {
 	g.frame++
+	for {
+		select {
+		case cmd := <-g.cmdQueue:
+			durFrames := int(float64(cmd.DurationMs) * 24.0 / 1000.0)
+			if cmd.Action == "depart" {
+				g.startOutgoingVisit(cmd.TargetName, durFrames)
+			} else if cmd.Action == "arrive" && cmd.FriendName != "" {
+				g.startIncomingVisit(types.CompanionFriend{
+					Name:   cmd.FriendName,
+					Specie: cmd.FriendSpecie,
+					PmdId:  cmd.FriendPmdId,
+				}, durFrames)
+			}
+		default:
+			goto drainedCmds
+		}
+	}
+drainedCmds:
 	if g.frame == 1 || g.frame == 2 || g.frame == 4 {
 		enforceNoFocus(g.prevFocus, "wPokemon El Sendero")
 	}
@@ -399,6 +495,11 @@ func (g *companionGame) Update() error {
 			g.startFriendVisit()
 		}
 		g.nextEventIn = 360 + rand.Intn(360)
+	}
+
+	// Outgoing visit through portal door (exclusive presence rule)
+	if g.awayActive {
+		return g.updateOutgoingVisit()
 	}
 
 	// Active NPC encounter (10-15s)
@@ -683,19 +784,57 @@ func (g *companionGame) updateNpcEncounter() error {
 	return nil
 }
 
+func (g *companionGame) updateOutgoingVisit() error {
+	switch g.awayPhase {
+	case "walking_out":
+		dx := g.awayDoorX - g.x
+		if math.Abs(dx) <= 4 {
+			g.x = g.awayDoorX
+			g.awayPhase = "away"
+			g.bubbleTimer = 0
+			return nil
+		}
+		g.facing = dirRight
+		g.flipLeft = dx < 0
+		if dx > 0 {
+			g.x += 2.0
+		} else {
+			g.x -= 2.0
+		}
+	case "away":
+		g.awayFramesLeft--
+		if g.awayFramesLeft <= 0 {
+			g.awayPhase = "returning"
+		}
+	case "returning":
+		g.awayActive = false
+		g.awayPhase = ""
+		g.facing = dirDown
+		g.flipLeft = false
+		g.jumpTimer = 16
+		g.setBubble("Back!", color.RGBA{74, 222, 128, 255}, 90)
+	}
+	return nil
+}
+
 func (g *companionGame) updateFriendVisit() error {
 	if g.friend.leaving {
 		g.friend.moving = true
 		g.friend.facing = dirRight
-		if g.friend.x < float64(g.scrW)*0.5 {
+		doorX := g.friend.doorX
+		if doorX <= 0 {
+			doorX = -40
+		}
+		if math.Abs(g.friend.x-doorX) <= 4 {
+			g.friend.active = false
+			return nil
+		}
+		if g.friend.x > doorX {
 			g.friend.x -= 1.6
 			g.friend.flipLeft = true
 		} else {
 			g.friend.x += 1.6
 			g.friend.flipLeft = false
-		}
-		if g.friend.x < -40 || g.friend.x > float64(g.scrW+40) {
-			g.friend.active = false
 		}
 		return nil
 	}
@@ -804,6 +943,13 @@ func relativeSpriteScale(fh int) float64 {
 }
 
 func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Image, x, y, jumpY float64, dirRow int, flipLeft, moving bool, alpha float32) float64 {
+	return g.drawSpriteScaled(screen, frames, x, y, jumpY, dirRow, flipLeft, moving, alpha, 1.0)
+}
+
+func (g *companionGame) drawSpriteScaled(screen *ebiten.Image, frames [4][]*ebiten.Image, x, y, jumpY float64, dirRow int, flipLeft, moving bool, alpha float32, extraScale float64) float64 {
+	if extraScale <= 0 {
+		extraScale = 1.0
+	}
 	if dirRow == dirRight && flipLeft && len(frames[dirLeft]) > 0 {
 		dirRow = dirLeft
 		flipLeft = false
@@ -837,7 +983,7 @@ func (g *companionGame) drawSprite(screen *ebiten.Image, frames [4][]*ebiten.Ima
 	if !moving && jumpY == 0 && (g.frame/30)%2 == 1 {
 		idleBreath = -1.0
 	}
-	targetH := float64(g.comp.Size) * relativeSpriteScale(fh) * depthT
+	targetH := float64(g.comp.Size) * relativeSpriteScale(fh) * depthT * extraScale
 	scale := targetH / float64(max(1, fh))
 	targetW := float64(fw) * scale
 	feetAlignY := float64(g.comp.Size) - targetH
@@ -887,6 +1033,9 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 	}
 
 	if g.friend.active {
+		if g.friend.doorX > 0 {
+			g.drawPortalDoor(screen, g.friend.doorX, g.friend.y, "", alpha)
+		}
 		friendJumpY := 0.0
 		if !g.friend.leaving && g.friend.greetFrames > 150 && g.friend.greetFrames < 240 {
 			friendJumpY = -math.Abs(math.Sin(float64(g.frame)*0.24)) * 5.0
@@ -909,42 +1058,66 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		if !g.npc.fleeing && math.Abs(g.npc.x-g.x) < 60 {
 			npcJumpY = -math.Abs(math.Sin(float64(g.frame)*0.22)) * 3.5
 		}
-		g.drawSprite(screen, g.npc.frames, g.npc.x, g.npc.y, npcJumpY, dirRight, npcFlip, true, alpha)
+		npcW := g.drawSpriteScaled(screen, g.npc.frames, g.npc.x, g.npc.y, npcJumpY, dirRight, npcFlip, true, alpha, 0.72)
+		wildLabel := "Wild"
+		if len(g.npc.name) > 0 {
+			wildLabel = "Wild " + strings.ToUpper(g.npc.name[:1]) + g.npc.name[1:]
+		}
+		npcTopOffset := float64(g.comp.Size) * (1.0 - 0.72)
+		g.drawNameplate(screen, wildLabel, g.npc.x, g.npc.y+npcTopOffset+npcJumpY, npcW, alpha, color.RGBA{249, 115, 22, 255})
 		for _, sp := range g.npc.sparks {
 			vector.DrawFilledCircle(screen, float32(sp[0]), float32(sp[1]), 2.5, rgbaAlpha(250, 204, 21, alpha*float32(sp[2])), false)
 		}
 	}
 
-	moving := !g.sleeping && (g.eatingIdx >= 0 || (g.pauseFrames == 0 && g.perchFrames == 0 && !g.friend.active))
-	targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
-	if g.comp.Aura != "" && g.comp.Aura != "none" {
-		g.drawCompanionAura(screen, g.x, g.y+g.currentJumpOffsetY(), targetW, alpha)
+	if g.awayActive {
+		g.drawPortalDoor(screen, g.awayDoorX, g.y, g.awayTargetName, alpha)
 	}
+	if !(g.awayActive && g.awayPhase == "away") {
+		moving := !g.sleeping && (g.eatingIdx >= 0 || (g.pauseFrames == 0 && g.perchFrames == 0 && !g.friend.active))
+		targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
+		if g.comp.Aura != "" && g.comp.Aura != "none" {
+			g.drawCompanionAura(screen, g.x, g.y+g.currentJumpOffsetY(), targetW, alpha)
+		}
 
-	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
-		tw, _ := text.Measure(g.bubbleText, g.face, 0)
-		bw := float32(tw) + 22
-		bh := float32(18)
-		bcx := float32(g.x + targetW*0.5)
-		bx := bcx - bw/2
-		if bx < 4 {
-			bx = 4
+		if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
+			tw, _ := text.Measure(g.bubbleText, g.face, 0)
+			bw := float32(tw) + 22
+			bh := float32(18)
+			bcx := float32(g.x + targetW*0.5)
+			bx := bcx - bw/2
+			if bx < 4 {
+				bx = 4
+			}
+			if bx+bw > float32(g.scrW-4) {
+				bx = float32(g.scrW) - bw - 4
+			}
+			by := float32(g.y+g.currentJumpOffsetY()) - bh - 6
+			if by < 2 {
+				by = 2
+			}
+			bg := rgbaAlpha(15, 23, 42, alpha*0.92)
+			border := rgbaAlpha(g.bubbleCol.R, g.bubbleCol.G, g.bubbleCol.B, alpha)
+			drawRoundedPill(screen, bx, by, bw, bh, bg, border, bcx, by+bh+4, true)
+			vector.DrawFilledCircle(screen, bx+9, by+9, 3, border, false)
+			txtOp := &text.DrawOptions{}
+			txtOp.GeoM.Translate(float64(bx+15), float64(by+3))
+			txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
+			text.Draw(screen, g.bubbleText, g.face, txtOp)
 		}
-		if bx+bw > float32(g.scrW-4) {
-			bx = float32(g.scrW) - bw - 4
-		}
-		by := float32(g.y+g.currentJumpOffsetY()) - bh - 6
-		if by < 2 {
-			by = 2
-		}
-		bg := rgbaAlpha(15, 23, 42, alpha*0.92)
-		border := rgbaAlpha(g.bubbleCol.R, g.bubbleCol.G, g.bubbleCol.B, alpha)
-		drawRoundedPill(screen, bx, by, bw, bh, bg, border, bcx, by+bh+4, true)
-		vector.DrawFilledCircle(screen, bx+9, by+9, 3, border, false)
-		txtOp := &text.DrawOptions{}
-		txtOp.GeoM.Translate(float64(bx+15), float64(by+3))
-		txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
-		text.Draw(screen, g.bubbleText, g.face, txtOp)
+	}
+}
+
+func (g *companionGame) drawPortalDoor(screen *ebiten.Image, x, y float64, targetName string, alpha float32) {
+	dx := float32(x + float64(g.comp.Size)*0.2)
+	dy := float32(y + float64(g.comp.Size)*0.15)
+	dw := float32(22)
+	dh := float32(g.comp.Size) * 0.85
+	vector.DrawFilledRect(screen, dx-2, dy-2, dw+4, dh+2, rgbaAlpha(56, 189, 248, alpha*0.75), false)
+	vector.DrawFilledRect(screen, dx, dy, dw, dh, rgbaAlpha(120, 53, 15, alpha*0.95), false)
+	vector.DrawFilledCircle(screen, dx+dw-4, dy+dh*0.55, 2.0, rgbaAlpha(250, 204, 21, alpha), false)
+	if targetName != "" {
+		g.drawVisitorNameplate(screen, "-> "+targetName, x, y, float64(g.comp.Size), alpha)
 	}
 }
 
@@ -971,6 +1144,10 @@ func (g *companionGame) drawCompanionAura(screen *ebiten.Image, x, y, spriteW fl
 }
 
 func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, x, y, spriteW float64, alpha float32) {
+	g.drawNameplate(screen, name, x, y, spriteW, alpha, color.RGBA{56, 189, 248, 255})
+}
+
+func (g *companionGame) drawNameplate(screen *ebiten.Image, name string, x, y, spriteW float64, alpha float32, borderCol color.RGBA) {
 	face := g.nameFace
 	if face == nil {
 		face = g.face
@@ -978,7 +1155,7 @@ func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, 
 	if name == "" || face == nil {
 		return
 	}
-	// Keep visitor nameplate crisp and legible even when companion opacity is low (e.g. 0.45)
+	// Keep nameplate crisp and legible even when companion opacity is low (e.g. 0.45)
 	labelAlpha := float32(math.Max(float64(alpha), 0.92))
 	if alpha <= 0.1 {
 		labelAlpha = 0.45
@@ -998,7 +1175,7 @@ func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, 
 		by = 2
 	}
 	bg := rgbaAlpha(15, 23, 42, labelAlpha*0.95)
-	border := rgbaAlpha(56, 189, 248, labelAlpha)
+	border := rgbaAlpha(borderCol.R, borderCol.G, borderCol.B, labelAlpha)
 	drawRoundedPill(screen, bx, by, bw, bh, bg, border, 0, 0, false)
 	txtOp := &text.DrawOptions{}
 	txtOp.GeoM.Translate(float64(bx+8), float64(by+3))
