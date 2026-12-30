@@ -2,7 +2,7 @@
     "name": "wpokemon",
     "displayName": "wPokemon",
     "description": "wPokemon — Level up your Pokémon as you code, battle coworkers' teams in the Terminal Battle Arena for 500-coin wagers over zero-setup Office LAN P2P, and build your pixel-art garden inside VS Code.",
-    "version": "2.1.2",
+    "version": "2.1.3",
     "publisher": "wpipe",
     "author": {
         "name": "Wisrovi Rodriguez",
@@ -677,6 +677,10 @@
             {
                 "command": "wpokemon.checkNativeOverlay",
                 "title": "wPokemon: Check Native Overlay (Diagnostics)"
+            },
+            {
+                "command": "wpokemon.forceUpdateNativeArena",
+                "title": "wPokemon: Force Update Native Arena Binary"
             },
             {
                 "command": "wpokemon.hideArena",
