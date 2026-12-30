@@ -17,31 +17,34 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 	"wpokemon-arena/types"
 )
 
-const arenaBinaryVersion = "2.0.0"
+const arenaBinaryVersion = "2.1.2"
 
 //go:embed embed_overlay.bin
 var embeddedOverlay []byte
 
 type ArenaServer struct {
-	mu            sync.Mutex
-	port          int
-	activeDuel    *types.DuelPayload
-	companion     *types.EdgeCompanionPayload
-	trailEvents   []types.TrailEvent
-	activeCmd     *exec.Cmd
-	companionCmd  *exec.Cmd
-	bossCmd       *exec.Cmd
-	duelActive    bool
-	duelGen       uint64
-	duelsReceived int
-	lastSummary   string
-	onShutdown    func()
+	mu               sync.Mutex
+	port             int
+	activeDuel       *types.DuelPayload
+	companion        *types.EdgeCompanionPayload
+	trailEvents      []types.TrailEvent
+	activeCmd        *exec.Cmd
+	companionCmd     *exec.Cmd
+	bossCmd          *exec.Cmd
+	duelActive       bool
+	duelGen          uint64
+	companionGen     uint64
+	duelsReceived    int
+	lastSummary      string
+	lastOverlayError string
+	onShutdown       func()
 }
 
 func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -49,13 +52,23 @@ func (a *ArenaServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	a.mu.Lock()
+	companionAlive := a.companionCmd != nil && a.companionCmd.Process != nil && a.companionCmd.ProcessState == nil
+	lastErr := a.lastOverlayError
+	a.mu.Unlock()
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":       true,
-		"mode":     "native-overlay",
-		"platform": runtime.GOOS,
-		"version":  arenaBinaryVersion,
-	})
+	resp := map[string]any{
+		"ok":             true,
+		"mode":           "native-overlay",
+		"platform":       runtime.GOOS,
+		"version":        arenaBinaryVersion,
+		"companionAlive": companionAlive,
+	}
+	if lastErr != "" {
+		resp["lastOverlayError"] = lastErr
+	}
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 func (a *ArenaServer) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -160,14 +173,60 @@ func ensureOverlayBinary() string {
 	if runtime.GOOS == "windows" {
 		ext = ".exe"
 	}
-	outPath := filepath.Join(os.TempDir(), fmt.Sprintf("wpokemon_ebiten_overlay_%s%s", tag, ext))
-	if st, err := os.Stat(outPath); err == nil && st.Size() == int64(len(embeddedOverlay)) {
-		return outPath
+	filename := fmt.Sprintf("wpokemon_ebiten_overlay_%s%s", tag, ext)
+
+	var candidates []string
+	if exePath, err := os.Executable(); err == nil && exePath != "" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(exePath), filename))
 	}
-	if err := os.WriteFile(outPath, embeddedOverlay, 0o755); err != nil {
-		return ""
+	candidates = append(candidates, filepath.Join(os.TempDir(), filename))
+
+	for _, outPath := range candidates {
+		if st, err := os.Stat(outPath); err == nil && st.Size() == int64(len(embeddedOverlay)) {
+			if runtime.GOOS != "windows" {
+				_ = os.Chmod(outPath, 0o755)
+			}
+			return outPath
+		}
+		if err := os.WriteFile(outPath, embeddedOverlay, 0o755); err == nil {
+			if runtime.GOOS != "windows" {
+				_ = os.Chmod(outPath, 0o755)
+			}
+			return outPath
+		}
 	}
-	return outPath
+	return ""
+}
+
+func launchOverlayProcess(mode string, raw []byte, onExit func(errStr string)) (*exec.Cmd, string) {
+	binPath := ensureOverlayBinary()
+	if binPath == "" {
+		return nil, "failed to extract overlay binary (check write permissions)"
+	}
+	cmd := exec.Command(binPath)
+	if mode != "" {
+		cmd.Env = append(os.Environ(), "WPOKEMON_OVERLAY_MODE="+mode)
+	}
+	cmd.Stdin = bytes.NewReader(raw)
+	var stderrBuf bytes.Buffer
+	cmd.Stderr = &stderrBuf
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Sprintf("failed to start overlay (%s): %v", binPath, err)
+	}
+	go func(c *exec.Cmd, buf *bytes.Buffer) {
+		err := c.Wait()
+		if err != nil && onExit != nil {
+			msg := strings.TrimSpace(buf.String())
+			if msg == "" {
+				msg = err.Error()
+			}
+			if len(msg) > 240 {
+				msg = msg[:240]
+			}
+			onExit(msg)
+		}
+	}(cmd, &stderrBuf)
+	return cmd, ""
 }
 
 func (a *ArenaServer) showOverlayIfDisplay(d *types.DuelPayload, durationMs int) *exec.Cmd {
@@ -266,6 +325,8 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	a.companion = &payload
+	a.companionGen++
+	compGen := a.companionGen
 	if a.companionCmd != nil && a.companionCmd.Process != nil {
 		_ = a.companionCmd.Process.Kill()
 		a.companionCmd = nil
@@ -276,23 +337,35 @@ func (a *ArenaServer) handleCompanionUpdate(w http.ResponseWriter, r *http.Reque
 	}
 	if payload.Enabled {
 		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
-		if hasGui {
-			if binPath := ensureOverlayBinary(); binPath != "" {
-				if raw, err := json.Marshal(payload); err == nil {
-					cmd := exec.Command(binPath)
-					cmd.Env = append(os.Environ(), "WPOKEMON_OVERLAY_MODE=companion")
-					cmd.Stdin = bytes.NewReader(raw)
-					if err := cmd.Start(); err == nil {
-						a.companionCmd = cmd
-						go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
-					}
+		if !hasGui {
+			a.lastOverlayError = "no GUI display detected (DISPLAY and WAYLAND_DISPLAY are empty)"
+		} else if raw, err := json.Marshal(payload); err == nil {
+			a.lastOverlayError = ""
+			cmd, startErr := launchOverlayProcess("companion", raw, func(errStr string) {
+				a.mu.Lock()
+				if a.companionGen == compGen {
+					a.lastOverlayError = errStr
+					a.companionCmd = nil
 				}
+				a.mu.Unlock()
+			})
+			if startErr != "" {
+				a.lastOverlayError = startErr
+			} else {
+				a.companionCmd = cmd
 			}
 		}
+	} else {
+		a.lastOverlayError = ""
 	}
+	lastErr := a.lastOverlayError
 	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "companion": payload})
+	resp := map[string]any{"ok": true, "companion": payload}
+	if lastErr != "" {
+		resp["lastOverlayError"] = lastErr
+	}
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 func (a *ArenaServer) handleCompanionEvent(w http.ResponseWriter, r *http.Request) {
@@ -366,15 +439,10 @@ func (a *ArenaServer) handleBossInspect(w http.ResponseWriter, r *http.Request) 
 	if payload.Show {
 		hasGui := (runtime.GOOS == "windows") || (os.Getenv("DISPLAY") != "") || (os.Getenv("WAYLAND_DISPLAY") != "")
 		if hasGui {
-			if binPath := ensureOverlayBinary(); binPath != "" {
-				if raw, err := json.Marshal(payload); err == nil {
-					cmd := exec.Command(binPath)
-					cmd.Env = append(os.Environ(), "WPOKEMON_OVERLAY_MODE=boss_inspect")
-					cmd.Stdin = bytes.NewReader(raw)
-					if err := cmd.Start(); err == nil {
-						a.bossCmd = cmd
-						go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
-					}
+			if raw, err := json.Marshal(payload); err == nil {
+				cmd, startErr := launchOverlayProcess("boss_inspect", raw, nil)
+				if startErr == "" {
+					a.bossCmd = cmd
 				}
 			}
 		}
