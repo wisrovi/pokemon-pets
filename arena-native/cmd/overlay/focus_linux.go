@@ -62,6 +62,34 @@ static void applyNoFocusAndRestore(Window prevWin, const char *title) {
 		Atom wmType = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE", False);
 		Atom wmNotification = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_NOTIFICATION", False);
 		XChangeProperty(dpy, overlay, wmType, XA_ATOM, 32, PropModeReplace, (unsigned char *)&wmNotification, 1);
+
+		// Set WM_CLASS so docks/taskbars never display "Ebitengine-Application"
+		XClassHint *classHint = XAllocClassHint();
+		if (classHint) {
+			classHint->res_name = "wpokemon";
+			classHint->res_class = (char *)title;
+			XSetClassHint(dpy, overlay, classHint);
+			XFree(classHint);
+		}
+
+		// Request EWMH skip taskbar & skip pager (both property and ClientMessage for mapped windows)
+		Atom wmState = XInternAtom(dpy, "_NET_WM_STATE", False);
+		Atom skipTaskbar = XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", False);
+		Atom skipPager = XInternAtom(dpy, "_NET_WM_STATE_SKIP_PAGER", False);
+		Atom states[2] = { skipTaskbar, skipPager };
+		XChangeProperty(dpy, overlay, wmState, XA_ATOM, 32, PropModeAppend, (unsigned char *)states, 2);
+
+		XEvent xev;
+		memset(&xev, 0, sizeof(xev));
+		xev.type = ClientMessage;
+		xev.xclient.window = overlay;
+		xev.xclient.message_type = wmState;
+		xev.xclient.format = 32;
+		xev.xclient.data.l[0] = 1; // _NET_WM_STATE_ADD
+		xev.xclient.data.l[1] = (long)skipTaskbar;
+		xev.xclient.data.l[2] = (long)skipPager;
+		xev.xclient.data.l[3] = 1;
+		XSendEvent(dpy, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &xev);
 	}
 	if (prevWin != 0 && prevWin != overlay) {
 		XSetInputFocus(dpy, prevWin, RevertToParent, CurrentTime);
