@@ -16,6 +16,8 @@ export interface WorkerEnv {
     STUDY_ADMIN_KEY?: string;
 }
 
+export const LATEST_ARENA_VERSION = '2.2.0';
+
 const BOSS_ROSTER = [
     { specie: 'mewtwo', name: 'Mewtwo Shadow', maxHp: 500 },
     { specie: 'rayquaza', name: 'Sky Rayquaza', maxHp: 600 },
@@ -131,7 +133,7 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
     const path = url.pathname;
 
     if (path === '/health') {
-        return jsonResponse({ ok: true, service: 'wpokemon-team-worker' });
+        return jsonResponse({ ok: true, service: 'wpokemon-team-worker', arenaVersion: LATEST_ARENA_VERSION });
     }
 
     if (request.method === 'GET' && path.startsWith('/arena/download/')) {
@@ -245,6 +247,9 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
         const latestTournament = await env.DB.prepare(
             'SELECT * FROM tournaments WHERE team_code = ? AND day_key = ?'
         ).bind(teamCode, dayKey).first();
+        const activeBoost = await env.DB.prepare(
+            'SELECT team_code, kind, patron_id, patron_name, expires_at FROM team_boosts WHERE team_code = ? AND expires_at > ?'
+        ).bind(teamCode, nowMs).first();
 
         return jsonResponse({
             etag: currentTag,
@@ -254,7 +259,20 @@ export async function handleWorkerRequest(request: Request, env: WorkerEnv, nowM
             mission,
             leaderboard: leaderboard.results,
             latestTournament,
+            teamBoost: activeBoost ?? null,
         }, 200, { ETag: currentTag });
+    }
+
+    if (path === '/api/team/boost' && request.method === 'POST') {
+        const body = await request.json() as { kind?: string; patronName?: string };
+        const kind = body.kind === 'boss_damage' ? 'boss_damage' : 'xp';
+        const patronName = (body.patronName ?? existing.display_name ?? trainerId).trim().slice(0, 40) || trainerId;
+        const expiresAt = nowMs + 24 * 60 * 60 * 1000;
+        await env.DB.prepare(
+            'INSERT INTO team_boosts (team_code, kind, patron_id, patron_name, expires_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(team_code) DO UPDATE SET kind = excluded.kind, patron_id = excluded.patron_id, patron_name = excluded.patron_name, expires_at = excluded.expires_at, updated_at = excluded.updated_at'
+        ).bind(teamCode, kind, trainerId, patronName, expiresAt, nowMs).run();
+        bumpTeamVersion(teamCode);
+        return jsonResponse({ ok: true, teamBoost: { team_code: teamCode, kind, patron_id: trainerId, patron_name: patronName, expires_at: expiresAt } });
     }
 
     if (path === '/api/save/sync' && request.method === 'POST') {
