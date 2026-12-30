@@ -51,8 +51,8 @@ func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	if len(g.props[0].berries) != 8 {
 		t.Fatalf("expected 1 berry eaten (8 left), got %d", len(g.props[0].berries))
 	}
-	if g.eatCooldown < 180 || g.eatCooldown > 480 {
-		t.Fatalf("expected next berry cooldown in 3..8s (180..480 frames), got %d", g.eatCooldown)
+	if g.eatCooldown < 72 || g.eatCooldown > 192 {
+		t.Fatalf("expected next berry cooldown in 3..8s at 24 TPS (72..192 frames), got %d", g.eatCooldown)
 	}
 
 	// 3. NPC encounter finishes after 10-15s
@@ -74,7 +74,7 @@ func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	screen := ebiten.NewImage(1280, 108)
 	g.drawVisitorNameplate(screen, g.friend.name, g.friend.x, g.friend.y, 36, 0.8)
 
-	// 6. Idle sleep activates after 1800 idle frames and wakes on TypingActive
+	// 6. Idle sleep activates after 1800 idle frames, wakes after 240 nap frames or immediately on TypingActive
 	g.friend.active = false
 	g.idleFrames = 1799
 	g.comp.TypingActive = false
@@ -82,6 +82,12 @@ func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	if !g.sleeping {
 		t.Fatalf("expected companion to enter idle sleep after 1800 idle frames")
 	}
+	g.sleepFrames = 239
+	_ = g.Update()
+	if g.sleeping || g.idleFrames != 0 {
+		t.Fatalf("expected companion to wake automatically after short nap")
+	}
+	g.sleeping = true
 	g.comp.TypingActive = true
 	_ = g.Update()
 	if g.sleeping || g.idleFrames != 0 {
