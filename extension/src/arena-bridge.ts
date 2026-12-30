@@ -481,6 +481,7 @@ export async function sendNativeCompanionUpdate(
         enabled: boolean;
         petName: string;
         specie: string;
+        pmdId?: string;
         edge?: 'bottom' | 'top' | 'right';
         opacity?: number;
         size?: number;
@@ -492,7 +493,7 @@ export async function sendNativeCompanionUpdate(
         typingActive?: boolean;
         hasCodeErrors?: boolean;
         aura?: string;
-        friends?: Array<{ name: string; specie: string }>;
+        friends?: Array<{ name: string; specie: string; pmdId?: string }>;
     },
 ): Promise<boolean> {
     const cleanBase = baseUrl.replace(/\/+$/, '');
@@ -515,6 +516,7 @@ export async function sendNativeBossInspect(
         show: boolean;
         bossName: string;
         bossSpecie: string;
+        bossPmdId?: string;
         hpPct: number;
         bossCharge: number;
         fighting: boolean;
