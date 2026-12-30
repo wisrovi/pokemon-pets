@@ -24,7 +24,7 @@ import (
 	"wpokemon-arena/types"
 )
 
-const arenaBinaryVersion = "2.1.2"
+const arenaBinaryVersion = "2.1.3"
 
 //go:embed embed_overlay.bin
 var embeddedOverlay []byte
