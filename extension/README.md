@@ -121,7 +121,7 @@ For bug reports, feature requests, or contributions, please use the official rep
 
 ## Extended Pokédex, Visual Shop & `⭐ Extras`
 
-- **Visual Extended Shop (`Actions -> Extended Shop (💎)` or `wPokemon: Open Visual Extended Pokédex Shop`):** Browse **480+** extended Pokémon families with live search by name, filters by **Type**, **Rarity**, **Generation**, and **Unlocked (`✅`)**, plus lazy-loaded PMDCollab sprite previews (`0 KB` added to the `.vsix`).
+- **Visual Extended Shop (`Actions -> Extended Shop (💎)` or `wPokemon: Open Visual Extended Pokédex Shop`):** Browse **480+** extended Pokémon families with live search by name, filters by **Type**, **Rarity** (`Common: 25` · `Uncommon: 50` · `Rare: 100` · `Legendary: 200` Sprite Coins), **Generation**, and **Unlocked (`✅`)**, plus lazy-loaded PMDCollab sprite previews (`0 KB` added to the `.vsix`).
 - **Unlock Once with Sprite Coins, Summon Anytime via `⭐ Extras`:** Purchasing an extended species deducts its **Sprite Coin** cost once and permanently unlocks it in your save. Clicking **`+` (Add Pokémon)** shows **`⭐ Extras`** at the top of the generation picker so you can re-summon any unlocked species with a custom nickname for free.
 - **On-Demand Sprite Caching:** Full walking spritesheets are downloaded lazily into `globalStorageUri/sprites/` on first unlock or battle encounter and work offline afterwards.
 
