@@ -54,6 +54,15 @@ type CompanionFriend struct {
 	PmdId  string `json:"pmdId,omitempty"`
 }
 
+type TrailVisitCommand struct {
+	Action       string `json:"action"` // depart | arrive
+	TargetName   string `json:"targetName,omitempty"`
+	FriendName   string `json:"friendName,omitempty"`
+	FriendSpecie string `json:"friendSpecie,omitempty"`
+	FriendPmdId  string `json:"friendPmdId,omitempty"`
+	DurationMs   int    `json:"durationMs,omitempty"`
+}
+
 type TrailEvent struct {
 	ID        string `json:"id"`
 	Kind      string `json:"kind"` // berries | npc_win | friend_visit | souvenir
