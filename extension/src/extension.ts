@@ -3443,6 +3443,7 @@ function handleBossHoverInspect(message: any): void {
         show: Boolean(message?.show),
         bossName,
         bossSpecie,
+        bossPmdId: findPokemonForm(bossSpecie)?.pmdId,
         hpPct,
         bossCharge,
         fighting,
@@ -3535,10 +3536,13 @@ async function syncDesktopCompanion(): Promise<void> {
     if (enabled) {
         await triggerNativeArenaAutoStart();
     }
+    const leaderSpecie = (leader?.sprite || leader?.form || leader?.specie || 'pikachu').toLowerCase();
+    const leaderForm = findPokemonForm(String(leader?.form || leader?.specie || leaderSpecie)) ?? findPokemonForm(leaderSpecie);
     await sendNativeCompanionUpdate(nativeUrl, {
         enabled: enabled && Boolean(leader),
         petName: leader?.name ?? 'Pikachu',
-        specie: (leader?.sprite || leader?.form || leader?.specie || 'pikachu').toLowerCase(),
+        specie: (leaderForm?.sprite || leaderSpecie).toLowerCase().replace(/\s+/g, '_'),
+        pmdId: leaderForm?.pmdId,
         edge: cfg.get<'bottom' | 'top'>('desktopCompanionEdge', 'bottom'),
         opacity: Math.max(0.05, Math.min(1.0, Number(cfg.get<number>('desktopCompanionOpacity', 0.45)))),
         size: Math.max(24, Math.min(96, Math.round(Number(cfg.get<number>('desktopCompanionSize', 36))))),
@@ -3551,7 +3555,15 @@ async function syncDesktopCompanion(): Promise<void> {
         friends: (lanP2P?.getActivePeers?.() ?? [])
             .filter(p => Boolean(p.raider?.specie))
             .slice(0, 6)
-            .map(p => ({ name: p.displayName || p.trainerId, specie: String(p.raider?.sprite || p.raider?.specie || 'pikachu').toLowerCase() })),
+            .map(p => {
+                const rawSpecie = String(p.raider?.sprite || p.raider?.specie || 'pikachu');
+                const form = findPokemonForm(String(p.raider?.specie || rawSpecie)) ?? findPokemonForm(rawSpecie);
+                return {
+                    name: p.displayName || p.trainerId,
+                    specie: (form?.sprite || rawSpecie).toLowerCase().replace(/\s+/g, '_'),
+                    pmdId: form?.pmdId,
+                };
+            }),
     });
     const health = await checkNativeArenaHealthInfo(nativeUrl);
     if (enabled && health.lastOverlayError) {
