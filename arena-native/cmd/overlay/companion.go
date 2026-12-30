@@ -881,6 +881,9 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 
 	moving := !g.sleeping && (g.eatingIdx >= 0 || (g.pauseFrames == 0 && g.perchFrames == 0 && !g.friend.active))
 	targetW := g.drawSprite(screen, g.frames, g.x, g.y, g.currentJumpOffsetY(), g.facing, g.flipLeft, moving, alpha)
+	if g.comp.Aura != "" && g.comp.Aura != "none" {
+		g.drawCompanionAura(screen, g.x, g.y+g.currentJumpOffsetY(), targetW, alpha)
+	}
 
 	if g.bubbleTimer > 0 && g.bubbleText != "" && g.face != nil {
 		tw, _ := text.Measure(g.bubbleText, g.face, 0)
@@ -906,6 +909,28 @@ func (g *companionGame) Draw(screen *ebiten.Image) {
 		txtOp.GeoM.Translate(float64(bx+15), float64(by+3))
 		txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
 		text.Draw(screen, g.bubbleText, g.face, txtOp)
+	}
+}
+
+func (g *companionGame) drawCompanionAura(screen *ebiten.Image, x, y, spriteW float64, alpha float32) {
+	var col color.RGBA
+	switch g.comp.Aura {
+	case "gold":
+		col = color.RGBA{250, 204, 21, 255}
+	case "flame":
+		col = color.RGBA{249, 115, 22, 255}
+	case "starlight":
+		col = color.RGBA{168, 85, 247, 255}
+	default:
+		return
+	}
+	cx := x + spriteW*0.5
+	cy := y + float64(g.comp.Size)*0.55
+	for i := 0; i < 3; i++ {
+		ang := float64(g.frame)*0.09 + float64(i)*2.094
+		px := float32(cx + math.Cos(ang)*(spriteW*0.48))
+		py := float32(cy + math.Sin(ang*1.3)*(float64(g.comp.Size)*0.36))
+		vector.DrawFilledCircle(screen, px, py, 1.8, rgbaAlpha(col.R, col.G, col.B, alpha*0.85), false)
 	}
 }
 
