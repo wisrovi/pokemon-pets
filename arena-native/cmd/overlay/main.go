@@ -2064,6 +2064,7 @@ func runOverlayMode() error {
 		return err
 	}
 	game.prevFocus = capturePrevFocus()
+	applyOverlayWindowIcon()
 
 	ebiten.SetWindowSize(primaryW, sh)
 	ebiten.SetWindowTitle("wPokemon Arena")
