@@ -25,9 +25,10 @@ type bossInspectGame struct {
 	bossX   float64
 	bossVX  float64
 	bossDir int
-	pauseF  int
-	face    *text.GoTextFace
-	frames  [4][]*ebiten.Image
+	pauseF    int
+	face      *text.GoTextFace
+	frames    [4][]*ebiten.Image
+	prevFocus uintptr
 }
 
 func bossOverlayLayout(info types.BossInspectPayload, sw, sh int) (w, h, posX, posY, sizePx int) {
@@ -88,6 +89,9 @@ func newBossInspectGame(info types.BossInspectPayload, w, h, sizePx int) *bossIn
 
 func (g *bossInspectGame) Update() error {
 	g.frame++
+	if g.frame == 1 || g.frame == 2 || g.frame == 4 {
+		enforceNoFocus(g.prevFocus, "wPokemon Boss Inspect")
+	}
 	minX := 16.0
 	maxX := math.Max(minX+10, float64(g.w)-float64(g.sizePx)-16.0)
 	if g.pauseF > 0 {
@@ -226,6 +230,8 @@ func runBossInspectMode() error {
 	}
 	w, h, posX, posY, sizePx := bossOverlayLayout(info, sw, sh)
 	game := newBossInspectGame(info, w, h, sizePx)
+	game.prevFocus = capturePrevFocus()
+	applyOverlayWindowIcon()
 	ebiten.SetTPS(24)
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetWindowSize(w, h)
