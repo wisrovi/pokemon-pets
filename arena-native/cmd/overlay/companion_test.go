@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	_ "image/png"
 	"testing"
 	"wpokemon-arena/types"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
@@ -63,5 +68,30 @@ func TestCompanion2DTrailBerriesNpcAndFriendVisit(t *testing.T) {
 	g.startFriendVisit()
 	if !g.friend.active || g.friend.greetFrames != 240 {
 		t.Fatalf("expected friend visit greetFrames=240 (4s), got %d", g.friend.greetFrames)
+	}
+
+	// 5. Visitor nameplate renders without panic when friend is active
+	screen := ebiten.NewImage(1280, 108)
+	g.drawVisitorNameplate(screen, g.friend.name, g.friend.x, g.friend.y, 36, 0.8)
+
+	// 6. Idle sleep activates after 1800 idle frames and wakes on TypingActive
+	g.friend.active = false
+	g.idleFrames = 1799
+	g.comp.TypingActive = false
+	_ = g.Update()
+	if !g.sleeping {
+		t.Fatalf("expected companion to enter idle sleep after 1800 idle frames")
+	}
+	g.comp.TypingActive = true
+	_ = g.Update()
+	if g.sleeping || g.idleFrames != 0 {
+		t.Fatalf("expected companion to wake up immediately when TypingActive=true")
+	}
+}
+
+func TestEmbeddedWindowIconDecodes(t *testing.T) {
+	img, _, err := image.Decode(bytes.NewReader(embeddedWindowIconPNG))
+	if err != nil || img == nil {
+		t.Fatalf("expected embedded icon.png to decode cleanly, got err=%v", err)
 	}
 }
