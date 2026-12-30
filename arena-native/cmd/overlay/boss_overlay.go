@@ -81,7 +81,7 @@ func newBossInspectGame(info types.BossInspectPayload, w, h, sizePx int) *bossIn
 	if src, err := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF)); err == nil {
 		g.face = &text.GoTextFace{Source: src, Size: fontSize}
 	}
-	if path := resolveOrDownloadSprite(info.BossSpecie, info.BossSpecie, "", ""); path != "" {
+	if path := resolveOrDownloadSprite(info.BossSpecie, info.BossSpecie, "", info.BossPmdId); path != "" {
 		g.frames = loadAllDirFrames(path)
 	}
 	return g
