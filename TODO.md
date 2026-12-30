@@ -80,6 +80,8 @@
 - [ ] **Mini Boss Slayers in Native Overlay (`arena-native`)**: During `Fighting` state, render assigned Boss Slayers lunging with floating damage numbers alongside the Boss at configured opacity.
 - [ ] **Real LAN Teammate Visits & Pomodoro Indicator in El Sendero**: Use live `lanP2P.getActivePeers()` species & trainer names for the `15%` friendly visit, show subtle Pomodoro countdown at matching opacity, and add `Stealth Focus` meeting-mode toggle to hide all native overlays.
 - [ ] **Multi-Repo Git Deduplication & Hybrid Cloud+LAN Boss Sync**: Deduplicate `watchGitActivity()` by `repoRoot` with repo name tags in toasts/reports, and unify weekly Boss HP between LAN P2P and Cloudflare Worker (`team_bosses`).
+- [ ] **Smart Native Overlay Status LED (8×8 px)**: Tiny corner LED in the Garden Webview (`🟢` active, `🟡` outdated vs Cloudflare `arenaVersion` or `lastOverlayError`, `🔴` offline, `🔵` updating, `⚪`/hidden on unsupported headless/remote), with 1-click smart actions (start/update/QuickPick) and zero UI clutter.
+- [ ] **Cloudflare Worker `arenaVersion` Endpoint Field (`worker/src/index.ts`)**: Expose latest `arenaVersion` in `/health` so the LED detects new binary releases on Cloudflare immediately without waiting for a VSIX update.
 
 ## Productivity-Safe Gold Sink Master Plan (for >500k G Veterans)
 ### Phase 1 — Immediate Gold Sinks (`v2.2.0`, 100% Passive & Zero FOMO)
