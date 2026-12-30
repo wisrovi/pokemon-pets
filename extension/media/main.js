@@ -3145,6 +3145,27 @@ function handleSpawnMessage(message) {
             }
             break;
         }
+        case 'patron_sink_state': {
+            const txt = document.getElementById('patronCashbackTxt');
+            if (txt) {
+                const cur = Math.floor((Number(message.cashbackGoldSpent) || 0) / 1000);
+                const step = Math.floor((Number(message.cashbackStep) || 75000) / 1000);
+                txt.textContent = `Cashback: ${cur}k/${step}k G → +1 💎`;
+            }
+            break;
+        }
+        case 'native_led_state': {
+            const led = document.getElementById('nativeLedBtn');
+            if (led) {
+                const st = String(message.state || 'offline');
+                led.classList.remove('led-active', 'led-outdated', 'led-offline', 'led-updating', 'led-unsupported');
+                led.classList.add(`led-${st}`);
+                if (message.tooltip) {
+                    led.title = String(message.tooltip);
+                }
+            }
+            break;
+        }
         case 'duel_active_state': {
             window._wpDuelActive = Boolean(message.active);
             const badge = document.getElementById('nativeArenaBadge');
@@ -4592,6 +4613,16 @@ function toggleFocusTimer() {
         }
         vscode.postMessage({ type: 'install_native_arena' });
     });
+    on('nativeLedBtn', () => {
+        vscode.postMessage({ type: 'native_led_click' });
+    });
+    on('patronCapNormalBtn', () => vscode.postMessage({ type: 'open_mystery_capsule', tier: 'normal', count: 1 }));
+    on('patronCapNormal5Btn', () => vscode.postMessage({ type: 'open_mystery_capsule', tier: 'normal', count: 5 }));
+    on('patronCapGoldBtn', () => vscode.postMessage({ type: 'open_mystery_capsule', tier: 'golden', count: 1 }));
+    on('patronCapGold5Btn', () => vscode.postMessage({ type: 'open_mystery_capsule', tier: 'golden', count: 5 }));
+    on('patronAutoHarvestBtn', () => vscode.postMessage({ type: 'buy_auto_harvest_pack' }));
+    on('patronTeamBoostBtn', () => vscode.postMessage({ type: 'sponsor_team_boost', kind: 'xp' }));
+    on('patronPrestigeBtn', () => vscode.postMessage({ type: 'claim_golden_prestige' }));
 }
 
 const raiderFallbackTimers = new Map();
