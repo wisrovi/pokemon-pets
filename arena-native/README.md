@@ -18,8 +18,8 @@ chmod +x run_tests_docker.sh
 ./run_tests_docker.sh
 ```
 This runs:
-- `go test -v . ./types` (`TestNativeArenaEndpoints`)
-- `xvfb-run -a go test -v ./cmd/overlay` (`TestOverlayGameInitAndHelpers`)
+- `go test -v . ./types` (`TestCompanionUpdateEndpoint`, `TestNativeArenaEndpoints`)
+- `xvfb-run -a go test -v ./cmd/overlay` (`TestBossOverlayLayoutAndDefaults`, `TestCompanion2DTrailBerriesNpcAndFriendVisit`, `TestEmbeddedWindowIconDecodes`, `TestRelativeSpriteScale`, `TestDetectWalkSheetCols`)
 
 And produces:
 - `wpokemon-arena-linux-x64`
