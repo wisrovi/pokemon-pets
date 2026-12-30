@@ -51,6 +51,7 @@ type DuelPayload struct {
 type CompanionFriend struct {
 	Name   string `json:"name"`
 	Specie string `json:"specie"`
+	PmdId  string `json:"pmdId,omitempty"`
 }
 
 type TrailEvent struct {
@@ -66,6 +67,7 @@ type EdgeCompanionPayload struct {
 	Enabled        bool              `json:"enabled"`
 	PetName        string            `json:"petName"`
 	Specie         string            `json:"specie"`
+	PmdId          string            `json:"pmdId,omitempty"`
 	Edge           string            `json:"edge"`           // bottom | top | right
 	Opacity        float64           `json:"opacity"`        // default 0.45
 	Size           int               `json:"size,omitempty"` // default 36 (24..96)
@@ -85,6 +87,7 @@ type BossInspectPayload struct {
 	Show        bool     `json:"show"`
 	BossName    string   `json:"bossName"`
 	BossSpecie  string   `json:"bossSpecie"`
+	BossPmdId   string   `json:"bossPmdId,omitempty"`
 	HpPct       int      `json:"hpPct"`
 	BossCharge  int      `json:"bossCharge"`
 	Fighting    bool     `json:"fighting"`
