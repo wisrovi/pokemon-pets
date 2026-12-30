@@ -102,6 +102,7 @@ type companionGame struct {
 	eatingIdx          int
 	perchFrames        int
 	idleFrames         int
+	sleepFrames        int
 	sleeping           bool
 	errorReactCooldown int
 	bushCount          int
@@ -118,6 +119,7 @@ type companionGame struct {
 	bubbleTimer int
 	bubbleCol   color.RGBA
 	face        *text.GoTextFace
+	nameFace    *text.GoTextFace
 	frames      [4][]*ebiten.Image
 	prevFocus   uintptr
 }
@@ -152,12 +154,13 @@ func newCompanionGame(comp types.EdgeCompanionPayload, scrW, barH int) *companio
 		jumpDur:     36,
 		eatingIdx:   -1,
 		giftedToday: make(map[string]bool),
-		nextPropIn:  110,
-		nextEventIn: 480,
+		nextPropIn:  45,
+		nextEventIn: 240,
 		bubbleCol:   color.RGBA{250, 204, 21, 255},
 	}
 	if src, err := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF)); err == nil {
 		g.face = &text.GoTextFace{Source: src, Size: 10}
+		g.nameFace = &text.GoTextFace{Source: src, Size: 12}
 	}
 	spritePath := resolveOrDownloadSprite(comp.Specie, comp.Specie, "", "")
 	if spritePath != "" {
@@ -227,7 +230,7 @@ func (g *companionGame) pickNewWaypoint() {
 }
 
 func (g *companionGame) spawnRandomProp() {
-	if len(g.props) >= 2 || g.scrW < 240 {
+	if len(g.props) >= 3 || g.scrW < 240 {
 		return
 	}
 	minY, maxY := trailYBounds(g.barH, g.comp.Size)
@@ -267,6 +270,9 @@ func (g *companionGame) startNpcEncounter() {
 	if g.npc.active || g.friend.active {
 		return
 	}
+	g.sleeping = false
+	g.idleFrames = 0
+	g.sleepFrames = 0
 	specie := npcCandidates[rand.Intn(len(npcCandidates))]
 	sideX := 16.0
 	if g.x < float64(g.scrW)*0.5 {
@@ -292,6 +298,9 @@ func (g *companionGame) startFriendVisit() {
 	if g.friend.active || g.npc.active || len(g.comp.Friends) == 0 {
 		return
 	}
+	g.sleeping = false
+	g.idleFrames = 0
+	g.sleepFrames = 0
 	f := g.comp.Friends[rand.Intn(len(g.comp.Friends))]
 	startX := 12.0
 	if g.x < float64(g.scrW)*0.5 {
@@ -377,7 +386,7 @@ func (g *companionGame) Update() error {
 		g.nextPropIn--
 	} else {
 		g.spawnRandomProp()
-		g.nextPropIn = 240 + rand.Intn(260)
+		g.nextPropIn = 120 + rand.Intn(140)
 	}
 
 	if g.nextEventIn > 0 {
@@ -389,7 +398,7 @@ func (g *companionGame) Update() error {
 		} else if roll < 20 && len(g.comp.Friends) > 0 {
 			g.startFriendVisit()
 		}
-		g.nextEventIn = 600 + rand.Intn(600)
+		g.nextEventIn = 360 + rand.Intn(360)
 	}
 
 	// Active NPC encounter (10-15s)
@@ -409,17 +418,33 @@ func (g *companionGame) Update() error {
 		return g.updateBerryEating()
 	}
 
-	// Idle sleep ("Zzz") when inactive for ~75s; wakes immediately on typing or events
+	// Idle sleep ("Zzz") nap when inactive; wakes on typing or after ~10s so El Sendero stays alive
 	if g.comp.TypingActive {
 		g.idleFrames = 0
+		g.sleepFrames = 0
 		g.sleeping = false
+	} else if g.sleeping {
+		g.sleepFrames++
+		if g.sleepFrames >= 240 {
+			g.sleeping = false
+			g.idleFrames = 0
+			g.sleepFrames = 0
+		} else {
+			g.facing = dirDown
+			g.flipLeft = false
+			if g.bubbleTimer == 0 && (g.frame%120 == 0) {
+				g.setBubble("Zzz", color.RGBA{148, 163, 184, 255}, 90)
+			}
+			return nil
+		}
 	} else {
 		g.idleFrames++
 		if g.idleFrames >= 1800 {
 			g.sleeping = true
+			g.sleepFrames = 0
 			g.facing = dirDown
 			g.flipLeft = false
-			if g.bubbleTimer == 0 && (g.frame%160 == 0) {
+			if g.bubbleTimer == 0 {
 				g.setBubble("Zzz", color.RGBA{148, 163, 184, 255}, 90)
 			}
 			return nil
@@ -459,7 +484,7 @@ func (g *companionGame) Update() error {
 	// Check if a berry bush is nearby to approach and eat
 	for i := range g.props {
 		if g.props[i].kind == propBerryBush && len(g.props[i].berries) > 0 {
-			if math.Abs(g.x-g.props[i].x) < 180 {
+			if math.Abs(g.x-g.props[i].x) < 420 {
 				g.targetX = g.props[i].x - 14
 				g.targetY = g.props[i].y - float64(g.comp.Size)*0.75
 				break
@@ -509,6 +534,9 @@ func (g *companionGame) Update() error {
 				y:    g.y + float64(g.comp.Size)*0.92,
 				life: 0.9,
 			})
+		}
+		if g.jumpTimer == 0 && rand.Intn(180) == 0 {
+			g.jumpTimer = g.jumpDur
 		}
 	}
 
@@ -582,13 +610,13 @@ func (g *companionGame) updateBerryEating() error {
 		g.eatCooldown--
 		return nil
 	}
-	// Eat 1 red berry every 3..8 seconds (180..480 frames)
+	// Eat 1 red berry every 3..8 seconds (72..192 frames at 24 TPS)
 	p.berries = p.berries[:len(p.berries)-1]
 	remaining := len(p.berries)
 	eaten := p.totalBerry - remaining
 	g.jumpTimer = 14
 	g.setBubble(fmt.Sprintf("%d/%d Yum!", eaten, p.totalBerry), color.RGBA{244, 63, 94, 255}, 105)
-	g.eatCooldown = 180 + rand.Intn(301)
+	g.eatCooldown = 72 + rand.Intn(121)
 	return nil
 }
 
@@ -943,12 +971,21 @@ func (g *companionGame) drawCompanionAura(screen *ebiten.Image, x, y, spriteW fl
 }
 
 func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, x, y, spriteW float64, alpha float32) {
-	if name == "" || g.face == nil {
+	face := g.nameFace
+	if face == nil {
+		face = g.face
+	}
+	if name == "" || face == nil {
 		return
 	}
-	tw, _ := text.Measure(name, g.face, 0)
-	bw := float32(tw) + 14
-	bh := float32(15)
+	// Keep visitor nameplate crisp and legible even when companion opacity is low (e.g. 0.45)
+	labelAlpha := float32(math.Max(float64(alpha), 0.92))
+	if alpha <= 0.1 {
+		labelAlpha = 0.45
+	}
+	tw, th := text.Measure(name, face, 0)
+	bw := float32(tw) + 16
+	bh := float32(math.Max(18, th+6))
 	bx := float32(x+spriteW*0.5) - bw/2
 	if bx < 4 {
 		bx = 4
@@ -956,17 +993,17 @@ func (g *companionGame) drawVisitorNameplate(screen *ebiten.Image, name string, 
 	if bx+bw > float32(g.scrW-4) {
 		bx = float32(g.scrW) - bw - 4
 	}
-	by := float32(y) - bh - 4
+	by := float32(y) - bh - 6
 	if by < 2 {
 		by = 2
 	}
-	bg := rgbaAlpha(15, 23, 42, alpha*0.88)
-	border := rgbaAlpha(56, 189, 248, alpha)
+	bg := rgbaAlpha(15, 23, 42, labelAlpha*0.95)
+	border := rgbaAlpha(56, 189, 248, labelAlpha)
 	drawRoundedPill(screen, bx, by, bw, bh, bg, border, 0, 0, false)
 	txtOp := &text.DrawOptions{}
-	txtOp.GeoM.Translate(float64(bx+7), float64(by+2))
-	txtOp.ColorScale.Scale(alpha, alpha, alpha, alpha)
-	text.Draw(screen, name, g.face, txtOp)
+	txtOp.GeoM.Translate(float64(bx+8), float64(by+3))
+	txtOp.ColorScale.Scale(labelAlpha, labelAlpha, labelAlpha, labelAlpha)
+	text.Draw(screen, name, face, txtOp)
 }
 
 func (g *companionGame) Layout(_, _ int) (int, int) {
