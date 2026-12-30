@@ -76,6 +76,7 @@ type EdgeCompanionPayload struct {
 	DeepWork       bool              `json:"deepWork,omitempty"`
 	TypingActive   bool              `json:"typingActive,omitempty"`
 	HasCodeErrors  bool              `json:"hasCodeErrors,omitempty"`
+	Aura           string            `json:"aura,omitempty"`
 	Friends        []CompanionFriend `json:"friends,omitempty"`
 	EventsUrl      string            `json:"eventsUrl,omitempty"`
 }
