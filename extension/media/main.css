@@ -39,6 +39,64 @@ body[cursor="none"] {
     cursor: none;
 }
 
+.patronSinksBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    background: rgba(15, 23, 42, 0.72);
+    border-bottom: 1px solid rgba(250, 204, 21, 0.25);
+    font-size: 11px;
+}
+.patronCashbackTxt {
+    color: #fde047;
+    margin-right: 4px;
+}
+
+.nativeLed {
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+    min-height: 8px;
+    padding: 0;
+    margin: 0 2px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.nativeLed:hover {
+    transform: scale(1.25);
+}
+.nativeLed.led-active {
+    background-color: #22c55e;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.85);
+}
+.nativeLed.led-outdated {
+    background-color: #facc15;
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.85);
+}
+.nativeLed.led-offline {
+    background-color: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
+}
+.nativeLed.led-updating {
+    background-color: #38bdf8;
+    box-shadow: 0 0 7px rgba(56, 189, 248, 0.95);
+    animation: nativeLedPulse 0.8s infinite alternate;
+}
+.nativeLed.led-unsupported {
+    background-color: #64748b;
+    opacity: 0.55;
+    box-shadow: none;
+}
+@keyframes nativeLedPulse {
+    from { opacity: 0.45; transform: scale(0.95); }
+    to { opacity: 1.0; transform: scale(1.2); }
+}
+
 /* Background */
 #background,
 #background[background="grass"] {
