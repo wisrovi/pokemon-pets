@@ -6,11 +6,19 @@ import { BallTier, CapturedBall, Decoration, EPIC_LEGENDARY_SPECIES, Pet, PET_NA
 import { GYM_BUILD_COST, GYM_DEMOLISH_REFUND, GYM_MAX_COUNT, GYM_MAX_DEFENDERS, GYM_MAX_LEVEL, buildGymFighterTeam, getGymUpgradeCost, simulateGymChallenge, simulateGymPvpBattle, type GymPvpBattleResult } from './gym';
 import { createSeededRng, resolveElementalCombat } from './elemental';
 import { evaluateLocalAiFocus } from './ai-usage';
-import { routeDuel, getNativeArenaInstallInfo, getNativeArenaPlatformSupport, checkNativeArenaHealth, checkNativeArenaHealthInfo, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
+import { routeDuel, getNativeArenaInstallInfo, getNativeArenaPlatformSupport, checkNativeArenaHealth, checkNativeArenaHealthInfo, fetchCloudflareArenaVersion, ensureNativeArenaRunning, hideNativeArena, sendNativeCompanionUpdate, sendNativeBossInspect, NATIVE_ARENA_EXPECTED_VERSION } from './arena-bridge';
 import { LEGACY_EXTENSION_ID, findLegacyStorageDir, migrateLegacySaveIfNeeded } from './legacy-migration';
 import { encryptWpkBackup, decryptWpkBackup, recordImportedBackupId } from './wpk-vault';
 import { createEmptyWeeklyMetrics, getIsoWeekKey, renderWeeklyMarkdownSummary, renderWeeklySvgCard } from './productivity-report';
 import { assignExclusiveRole, BossChargeTracker, BossQualityGate, canDeployBossRaid, getWeeklyBossForDate } from './boss-raid';
+import {
+    applyPatronCashback,
+    buyAutoHarvestPack,
+    buyCosmeticAura,
+    claimGoldenPrestige,
+    openMysteryCapsule,
+    PATRON_CASHBACK_STEP,
+} from './extended-shop';
 import { consumePendingMcpEvents, syncExtensionToMcpState } from './mcp-bridge';
 
 function getUiFlags() {
@@ -94,8 +102,52 @@ function showActiveDuelControls(durationMs: number): void {
 
 function refreshNativeArenaStatus(): void {
     const url = getNativeArenaUrl();
-    void checkNativeArenaHealth(url).then(active => {
-        webview?.postMessage({ type: 'native_arena_status', active, url });
+    const remoteName = (vscode.env as unknown as { remoteName?: string }).remoteName;
+    const support = getNativeArenaPlatformSupport(process.platform, process.arch, process.env, remoteName);
+    if (!support.supported) {
+        webview?.postMessage({ type: 'native_arena_status', active: false, url });
+        webview?.postMessage({
+            type: 'native_led_state',
+            state: 'unsupported',
+            tooltip: `Native Overlay unavailable (${support.reason ?? 'unsupported environment'})`,
+        });
+        return;
+    }
+    void Promise.all([
+        checkNativeArenaHealthInfo(url),
+        fetchCloudflareArenaVersion(),
+    ]).then(([health, remoteVer]) => {
+        const expected = remoteVer || NATIVE_ARENA_EXPECTED_VERSION;
+        webview?.postMessage({ type: 'native_arena_status', active: health.ok, url });
+        if (!health.ok) {
+            webview?.postMessage({
+                type: 'native_led_state',
+                state: 'offline',
+                tooltip: 'Native Overlay offline — click to start / install',
+            });
+            return;
+        }
+        if (health.lastOverlayError) {
+            webview?.postMessage({
+                type: 'native_led_state',
+                state: 'outdated',
+                tooltip: `Native Overlay warning: ${health.lastOverlayError} (click to repair)`,
+            });
+            return;
+        }
+        if (health.version && health.version !== expected) {
+            webview?.postMessage({
+                type: 'native_led_state',
+                state: 'outdated',
+                tooltip: `Update available (v${health.version} → v${expected}) — click to update`,
+            });
+            return;
+        }
+        webview?.postMessage({
+            type: 'native_led_state',
+            state: 'active',
+            tooltip: `Native Overlay v${health.version ?? expected} active — click for options`,
+        });
     });
 }
 import { CloudSyncService, getDefaultCloudIdentity, type CloudConfig, type IncomingRaid } from './cloud-sync';
@@ -465,11 +517,27 @@ function chargeBossFromQualityGate(gate: BossQualityGate, sourceLabel: string): 
     const cfg = vscode.workspace.getConfiguration('wpokemon');
     const hasPortal = saveManager.save.decoration.some(d => d.name === 'boss_portal');
     const slayers = saveManager.save.pets.filter(p => p.isBossSlayer);
-    if (cfg.get<boolean>('bossLanSync', true) && canDeployBossRaid(hasPortal, slayers, saveManager.save.bossCharge).ok) {
+    if (canDeployBossRaid(hasPortal, slayers, saveManager.save.bossCharge).ok) {
+        tracker.consumeForDeployment();
+        saveManager.save.bossCharge = 0;
         const trainerName = cfg.get<string>('trainerDisplayName', '') || 'Trainer';
         const baseHp = Math.max(500, Math.min(5000, Math.round(Number(cfg.get<number>('bossBaseHp', 1000)))));
-        const dmg = Math.max(25, delta * 2);
-        void lanP2P?.reportLanBossDamage(dmg, trainerName, baseHp).then(() => postBossRaidState());
+        const slayerAtk = slayers.reduce((sum, p) => sum + getCombatStats(p).atk, 0);
+        const dmg = Math.max(50, slayerAtk * 2);
+        if (cfg.get<boolean>('bossLanSync', true) && lanP2P) {
+            void lanP2P.reportLanBossDamage(dmg, trainerName, baseHp).then((boss) => {
+                if (boss && boss.hp <= 0) {
+                    saveManager.save.spriteCoins = (saveManager.save.spriteCoins ?? 0) + 3;
+                    slayers.forEach(s => grantPetXpWithItem(s, 50));
+                    saveManager.scheduleSave();
+                    webview?.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+                    webview?.postMessage({ type: 'show_message', text: `🏆 Weekly Boss defeated! +3 💎 Sprite Coins & +50 XP to Slayers!` });
+                }
+                postBossRaidState();
+            });
+        } else {
+            webview?.postMessage({ type: 'show_message', text: `⚡ Boss Slayer Assault deployed (${dmg} DMG)!` });
+        }
     }
     postBossRaidState();
     webview?.postMessage({
@@ -3477,6 +3545,7 @@ async function syncDesktopCompanion(): Promise<void> {
         stealthDoor: 'none',
         deepWork: Boolean(leader && (leader.friendship ?? 0) >= 120),
         hasCodeErrors: vscode.languages.getDiagnostics().some(([, diags]) => diags.some(d => d.severity === vscode.DiagnosticSeverity.Error)),
+        aura: leader?.aura ?? 'none',
         friends: (lanP2P?.getActivePeers?.() ?? [])
             .filter(p => Boolean(p.raider?.specie))
             .slice(0, 6)
@@ -4069,7 +4138,159 @@ const messageHandlers: Record<string, (message: any) => void | Promise<void>> = 
         });
     },
     install_native_arena: () => { void vscode.commands.executeCommand('wpokemon.installNativeArena'); },
+    native_led_click: async () => {
+        const url = getNativeArenaUrl();
+        const remoteName = (vscode.env as unknown as { remoteName?: string }).remoteName;
+        const support = getNativeArenaPlatformSupport(process.platform, process.arch, process.env, remoteName);
+        if (!support.supported) {
+            void vscode.window.showInformationMessage(`Native Overlay is not supported in this environment (${support.reason ?? 'headless/remote'}).`);
+            return;
+        }
+        const [health, remoteVer] = await Promise.all([
+            checkNativeArenaHealthInfo(url),
+            fetchCloudflareArenaVersion(),
+        ]);
+        const expected = remoteVer || NATIVE_ARENA_EXPECTED_VERSION;
+        if (!health.ok) {
+            webview?.postMessage({ type: 'native_led_state', state: 'updating', tooltip: 'Starting Native Overlay...' });
+            await vscode.commands.executeCommand('wpokemon.installNativeArena');
+            refreshNativeArenaStatus();
+            return;
+        }
+        if (health.lastOverlayError || (health.version && health.version !== expected)) {
+            webview?.postMessage({ type: 'native_led_state', state: 'updating', tooltip: 'Updating Native Overlay from Cloudflare...' });
+            await vscode.commands.executeCommand('wpokemon.forceUpdateNativeArena');
+            refreshNativeArenaStatus();
+            return;
+        }
+        const pick = await vscode.window.showQuickPick(
+            [
+                { label: '🐾 Toggle El Sendero', id: 'toggle' },
+                { label: '🩺 Check Native Overlay Diagnostics', id: 'diag' },
+                { label: '🔄 Force Update Binary', id: 'update' },
+            ],
+            { placeHolder: `Native Overlay v${health.version ?? expected} is active` },
+        );
+        if (pick?.id === 'toggle') {
+            await vscode.commands.executeCommand('wpokemon.toggleDesktopCompanion');
+        } else if (pick?.id === 'diag') {
+            await vscode.commands.executeCommand('wpokemon.checkNativeOverlay');
+        } else if (pick?.id === 'update') {
+            webview?.postMessage({ type: 'native_led_state', state: 'updating', tooltip: 'Updating Native Overlay...' });
+            await vscode.commands.executeCommand('wpokemon.forceUpdateNativeArena');
+        }
+        refreshNativeArenaStatus();
+    },
     hide_arena: () => { void vscode.commands.executeCommand('wpokemon.hideArena'); },
+    open_mystery_capsule: (message: { tier?: 'normal' | 'golden'; count?: 1 | 5 }) => {
+        if (!canEditGame()) { return; }
+        const tier = message.tier === 'golden' ? 'golden' : 'normal';
+        const count = message.count === 5 ? 5 : 1;
+        const res = openMysteryCapsule(saveManager.save, tier, count);
+        if (!res.ok) {
+            webview.postMessage({ type: 'show_message', text: `Need more Gold for ${tier} capsule!` });
+            return;
+        }
+        saveManager.updateMoney(saveManager.save.money);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'money', value: saveManager.save.money });
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+        webview.postMessage({
+            type: 'patron_sink_state',
+            cashbackGoldSpent: saveManager.save.cashbackGoldSpent ?? 0,
+            cashbackStep: PATRON_CASHBACK_STEP,
+            prestigeLevel: saveManager.save.prestigeLevel ?? 0,
+            autoHarvestCharges: saveManager.save.autoHarvestCharges ?? 0,
+        });
+        const cbTxt = res.cashbackCoins > 0 ? ` (+${res.cashbackCoins} 💎 Cashback!)` : '';
+        webview.postMessage({ type: 'show_message', text: `🎁 Opened ${count}x: ${res.rewards.join(', ')}${cbTxt}` });
+    },
+    claim_golden_prestige: () => {
+        if (!canEditGame()) { return; }
+        const res = claimGoldenPrestige(saveManager.save);
+        if (!res.ok) {
+            webview.postMessage({ type: 'show_message', text: 'Need 500,000 G for Golden Prestige!' });
+            return;
+        }
+        saveManager.updateMoney(saveManager.save.money);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'money', value: saveManager.save.money });
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+        webview.postMessage({
+            type: 'patron_sink_state',
+            cashbackGoldSpent: saveManager.save.cashbackGoldSpent ?? 0,
+            cashbackStep: PATRON_CASHBACK_STEP,
+            prestigeLevel: res.prestigeLevel,
+            autoHarvestCharges: saveManager.save.autoHarvestCharges ?? 0,
+        });
+        webview.postMessage({ type: 'show_message', text: `👑 Golden Prestige Lv.${res.prestigeLevel}! +${res.spriteCoinsAwarded} 💎 & Shiny Egg!` });
+    },
+    buy_auto_harvest_pack: () => {
+        if (!canEditGame()) { return; }
+        const res = buyAutoHarvestPack(saveManager.save);
+        if (!res.ok) {
+            webview.postMessage({ type: 'show_message', text: 'Need 30,000 G for +100 Auto-Harvests!' });
+            return;
+        }
+        saveManager.updateMoney(saveManager.save.money);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'money', value: saveManager.save.money });
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+        webview.postMessage({
+            type: 'patron_sink_state',
+            cashbackGoldSpent: saveManager.save.cashbackGoldSpent ?? 0,
+            cashbackStep: PATRON_CASHBACK_STEP,
+            prestigeLevel: saveManager.save.prestigeLevel ?? 0,
+            autoHarvestCharges: res.charges,
+        });
+        webview.postMessage({ type: 'show_message', text: `🤖 +100 Auto-Harvest Charges! (Total: ${res.charges})` });
+    },
+    buy_cosmetic_aura: (message: { petIndex?: number; aura?: 'gold' | 'flame' | 'starlight' }) => {
+        if (!canEditGame()) { return; }
+        const idx = typeof message.petIndex === 'number' ? message.petIndex : 0;
+        const aura = message.aura ?? 'gold';
+        const res = buyCosmeticAura(saveManager.save, idx, aura);
+        if (!res.ok) {
+            webview.postMessage({ type: 'show_message', text: res.reason === 'invalid_pet' ? 'No Pokémon selected.' : 'Need 40,000 G for Cosmetic Aura!' });
+            return;
+        }
+        saveManager.updateMoney(saveManager.save.money);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'money', value: saveManager.save.money });
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+        void syncDesktopCompanion();
+        webview.postMessage({ type: 'show_message', text: `✨ Equipped ${aura} aura!` });
+    },
+    sponsor_team_boost: async (message: { kind?: 'xp' | 'boss_damage' }) => {
+        if (!canEditGame()) { return; }
+        const cost = 50_000;
+        if ((saveManager.save.money ?? 0) < cost) {
+            webview.postMessage({ type: 'show_message', text: 'Need 50,000 G to sponsor a 24h Team Boost!' });
+            return;
+        }
+        saveManager.updateMoney(saveManager.save.money - cost);
+        const cb = applyPatronCashback(saveManager.save, cost);
+        saveManager.scheduleSave();
+        webview.postMessage({ type: 'money', value: saveManager.save.money });
+        webview.postMessage({ type: 'sprite_coins', value: saveManager.save.spriteCoins });
+        const kind = message.kind === 'boss_damage' ? 'boss_damage' : 'xp';
+        const cfg = vscode.workspace.getConfiguration('wpokemon');
+        const workerUrl = cfg.get<string>('cloudWorkerUrl', '').trim();
+        const teamCode = cfg.get<string>('teamCode', '').trim();
+        const trainerId = cfg.get<string>('trainerId', '').trim();
+        const token = await extContext?.secrets.get('wpokemon.cloudToken') ?? extContext?.globalState.get<string>('wpokemon.cloudTokenFallback');
+        if (workerUrl && teamCode && trainerId && token) {
+            try {
+                await fetch(`${workerUrl.replace(/\/+$/, '')}/api/team/boost`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-team-code': teamCode, 'x-trainer-id': trainerId, 'x-trainer-token': token },
+                    body: JSON.stringify({ kind, patronName: cfg.get<string>('trainerDisplayName', '') || trainerId }),
+                });
+            } catch { /* ignore */ }
+        }
+        const cbTxt = cb.coinsAwarded > 0 ? ` (+${cb.coinsAwarded} 💎 Cashback!)` : '';
+        webview.postMessage({ type: 'show_message', text: `🤝 Sponsored 24h Team Boost (${kind === 'boss_damage' ? '+15% Boss DMG' : '+20% Garden XP'})!${cbTxt}` });
+    },
     save_cloud_setup: handleSaveCloudSetup,
     request_team_sync: handleRequestTeamSync,
     cloud_save_upload: handleCloudSaveUpload,
