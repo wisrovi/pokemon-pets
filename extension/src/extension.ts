@@ -374,6 +374,7 @@ function announceEvolution(petIndex: number, newFormName: string, showToast: boo
     const pet = saveManager.save.pets[petIndex];
     if (!pet) { return; }
     const { form, sprite, spriteSize } = normalizePet(pet);
+    lanP2P?.broadcastBeacon();
     void syncDesktopCompanion();
     webview.postMessage({
         type: 'evolution',
@@ -1771,6 +1772,7 @@ function handleSummonStoredBall(message: any): void {
     saveManager.scheduleSave();
 
     const { form, sprite, spriteSize } = normalizePet(pet);
+    lanP2P?.broadcastBeacon();
     void syncDesktopCompanion();
     webview.postMessage({ type: 'stored_balls', value: saveManager.save.storedBalls });
     webview.postMessage({
@@ -3562,7 +3564,7 @@ async function syncDesktopCompanion(): Promise<void> {
             .slice(0, 6)
             .map(p => {
                 const rawSpecie = String(p.raider?.sprite || p.raider?.specie || 'pikachu');
-                const form = findPokemonForm(String(p.raider?.specie || rawSpecie)) ?? findPokemonForm(rawSpecie);
+                const form = findPokemonForm(rawSpecie) ?? findPokemonForm(String(p.raider?.specie || rawSpecie));
                 return {
                     name: p.displayName || p.trainerId,
                     specie: (form?.sprite || rawSpecie).toLowerCase().replace(/\s+/g, '_'),
@@ -3581,6 +3583,8 @@ async function syncDesktopCompanion(): Promise<void> {
     });
 }
 
+let awayVisitingUntilMs = 0;
+
 async function pollTrailEventsFromNative(): Promise<void> {
     if (!canEditGame()) { return; }
     const nativeUrl = getNativeArenaUrl();
@@ -3593,9 +3597,32 @@ async function pollTrailEventsFromNative(): Promise<void> {
         if (events.length === 0) { return; }
         let goldGain = 0;
         let xpGain = 0;
+        let lastVisibleDetail = '';
         for (const ev of events) {
+            if (ev.kind === 'friend_visit_request' && ev.detail && lanP2P) {
+                if (Date.now() < awayVisitingUntilMs) { continue; }
+                const visitResp = await lanP2P.requestTrailVisit(ev.detail, 12000);
+                if (visitResp.accepted && visitResp.friendName) {
+                    const rawSpecie = String(visitResp.friendSprite || visitResp.friendSpecie || 'pikachu');
+                    const form = findPokemonForm(rawSpecie) ?? findPokemonForm(String(visitResp.friendSpecie || rawSpecie));
+                    const spriteKey = (form?.sprite || rawSpecie).toLowerCase().replace(/\s+/g, '_');
+                    await fetch(`${nativeUrl.replace(/\/+$/, '')}/companion/trail-visit`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'arrive',
+                            friendName: visitResp.friendName,
+                            friendSpecie: spriteKey,
+                            friendPmdId: form?.pmdId,
+                            durationMs: 10000,
+                        }),
+                    }).catch(() => {});
+                }
+                continue;
+            }
             goldGain += Math.min(25, Math.max(0, Math.floor(Number(ev.goldDelta) || 0)));
             xpGain += Math.min(20, Math.max(0, Math.floor(Number(ev.xpDelta) || 0)));
+            if (ev.detail) { lastVisibleDetail = ev.detail; }
         }
         if (goldGain > 0) {
             saveManager.updateMoney(saveManager.save.money + goldGain);
@@ -3605,11 +3632,12 @@ async function pollTrailEventsFromNative(): Promise<void> {
         if (leader && xpGain > 0) {
             grantPetXpWithItem(leader, xpGain);
         }
-        const lastDetail = events[events.length - 1]?.detail;
-        if (lastDetail) {
-            webview.postMessage({ type: 'show_message', text: `🐾 ${lastDetail}` });
+        if (lastVisibleDetail) {
+            webview.postMessage({ type: 'show_message', text: `🐾 ${lastVisibleDetail}` });
         }
-        saveManager.scheduleSave();
+        if (goldGain > 0 || xpGain > 0) {
+            saveManager.scheduleSave();
+        }
     } catch {
         // Native server not running
     }
@@ -5600,6 +5628,48 @@ export function activate(context: vscode.ExtensionContext): void {
         },
         handleIncomingLanGymChallenge,
     );
+    lanP2P.setTrailVisitHandler(async (req) => {
+        if (!canEditGame() || Date.now() < awayVisitingUntilMs) {
+            return { accepted: false };
+        }
+        const vsCfg = vscode.workspace.getConfiguration('wpokemon');
+        if (!vsCfg.get<boolean>('desktopCompanion', false)) {
+            return { accepted: false };
+        }
+        const leader = saveManager.save.pets.find(p => p.isRaider) ?? saveManager.save.pets[0];
+        if (!leader) {
+            return { accepted: false };
+        }
+        const nativeUrl = getNativeArenaUrl();
+        if (!nativeUrl) {
+            return { accepted: false };
+        }
+        const durMs = Math.max(6000, Math.min(20000, Math.floor(req.durationMs || 12000)));
+        awayVisitingUntilMs = Date.now() + durMs;
+        const ok = await fetch(`${nativeUrl.replace(/\/+$/, '')}/companion/trail-visit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'depart',
+                targetName: req.requesterName || 'Teammate',
+                durationMs: durMs,
+            }),
+            signal: AbortSignal.timeout(800),
+        }).then(r => r.ok).catch(() => false);
+        if (!ok) {
+            awayVisitingUntilMs = 0;
+            return { accepted: false };
+        }
+        const norm = normalizePet(leader);
+        const defaults = getDefaultCloudIdentity();
+        const myName = (vsCfg.get<string>('trainerName', '') ?? '').trim() || defaults.trainerName;
+        return {
+            accepted: true,
+            friendName: myName,
+            friendSpecie: leader.specie,
+            friendSprite: norm.sprite,
+        };
+    });
     if (getSyncBackend() === 'lan') {
         void lanP2P.start(true);
     }
