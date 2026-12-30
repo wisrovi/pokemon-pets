@@ -5527,6 +5527,36 @@ export function activate(context: vscode.ExtensionContext): void {
                 void vscode.window.showInformationMessage(`✅ ${summary}`);
             }
         }),
+        vscode.commands.registerCommand('wpokemon.forceUpdateNativeArena', async () => {
+            const url = getNativeArenaUrl();
+            const info = getNativeArenaInstallInfo();
+            const versionFile = path.join(info.installDir, '.wpokemon-arena.version');
+            const health = await checkNativeArenaHealthInfo(url);
+            if (health.ok) {
+                try { await fetch(`${url.replace(/\/+$/, '')}/shutdown`, { method: 'POST' }); } catch { /* ignore */ }
+                await new Promise(r => setTimeout(r, 300));
+            }
+            try { if (fs.existsSync(versionFile)) { fs.unlinkSync(versionFile); } } catch { /* ignore */ }
+            const res = await ensureNativeArenaRunning({
+                nativeArenaUrl: url,
+                autoStart: true,
+                autoDownload: true,
+                expectedVersion: NATIVE_ARENA_EXPECTED_VERSION,
+                logFn: (msg) => log(msg),
+            });
+            if (res.status === 'started' || res.status === 'already_running') {
+                await syncDesktopCompanion();
+                void vscode.window.showInformationMessage(`✅ Native Arena updated to v${NATIVE_ARENA_EXPECTED_VERSION} and restarted!`);
+            } else {
+                const pick = await vscode.window.showWarningMessage(
+                    `Force update failed (${res.reason ?? res.status}). Copy manual install command?`,
+                    'Copy Install Command',
+                );
+                if (pick === 'Copy Install Command') {
+                    await vscode.env.clipboard.writeText(info.installCommand);
+                }
+            }
+        }),
         vscode.commands.registerCommand('wpokemon.installNativeArena', async () => {
             const url = getNativeArenaUrl();
             const health = await checkNativeArenaHealthInfo(url);
