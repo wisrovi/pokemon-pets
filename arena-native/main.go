@@ -35,6 +35,7 @@ type ArenaServer struct {
 	activeDuel       *types.DuelPayload
 	companion        *types.EdgeCompanionPayload
 	trailEvents      []types.TrailEvent
+	trailCommands    []types.TrailVisitCommand
 	activeCmd        *exec.Cmd
 	companionCmd     *exec.Cmd
 	bossCmd          *exec.Cmd
@@ -451,6 +452,44 @@ func (a *ArenaServer) handleCompanionEventsList(w http.ResponseWriter, r *http.R
 	_ = json.NewEncoder(w).Encode(map[string]any{"events": events})
 }
 
+func (a *ArenaServer) handleCompanionTrailVisit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var cmd types.TrailVisitCommand
+	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if cmd.Action != "depart" && cmd.Action != "arrive" {
+		http.Error(w, "invalid action", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	a.lastClientActivity = time.Now()
+	a.trailCommands = append(a.trailCommands, cmd)
+	if len(a.trailCommands) > 10 {
+		a.trailCommands = a.trailCommands[len(a.trailCommands)-10:]
+	}
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+func (a *ArenaServer) handleCompanionCommand(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	a.mu.Lock()
+	cmds := append([]types.TrailVisitCommand(nil), a.trailCommands...)
+	a.trailCommands = nil
+	a.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"commands": cmds})
+}
+
 func (a *ArenaServer) handleBossInspect(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -505,6 +544,8 @@ func newMux(srv *ArenaServer) *http.ServeMux {
 	mux.HandleFunc("/companion/update", srv.handleCompanionUpdate)
 	mux.HandleFunc("/companion/event", srv.handleCompanionEvent)
 	mux.HandleFunc("/companion/events", srv.handleCompanionEventsList)
+	mux.HandleFunc("/companion/trail-visit", srv.handleCompanionTrailVisit)
+	mux.HandleFunc("/companion/command", srv.handleCompanionCommand)
 	mux.HandleFunc("/boss/inspect", srv.handleBossInspect)
 	mux.HandleFunc("/shutdown", srv.handleShutdown)
 	return mux
